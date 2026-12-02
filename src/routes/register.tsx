@@ -105,6 +105,10 @@ function RegisterPage() {
             : "Your registration couldn't be sent. Try again in a moment.",
         );
       }
+      // "Registration received" email. Best effort: the registration is saved either way.
+      void supabase.functions
+        .invoke("send-email", { body: { action: "registration_received", email } })
+        .catch(() => undefined);
       setDone(firstName);
       window.scrollTo({ top: 0 });
     } catch (e) {
