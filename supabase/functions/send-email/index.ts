@@ -10,6 +10,12 @@
 //   { action: "send_template", templateId, playerIds }
 //       Fills the email template for each player and sends it to their email
 //       address. Returns { sent, skipped, failed }.
+//
+// Public action (no sign-in; the register page calls it right after sign-up):
+//   { action: "registration_received", email }
+//       Sends the "Registration received" template to a registration made in
+//       the last 15 minutes with that email address, once. Nothing else can be
+//       sent this way, and only to the address on the registration.
 
 import { createClient } from "npm:@supabase/supabase-js@2.49.8";
 import nodemailer from "npm:nodemailer@6.9.16";
@@ -249,18 +255,70 @@ async function sendTemplate(templateId: unknown, playerIds: unknown) {
   return json({ sent, skipped, failed });
 }
 
+const RECEIVED_WINDOW_MS = 15 * 60 * 1000;
+
+async function registrationReceived(email: unknown) {
+  if (typeof email !== "string" || !EMAIL.test(email.trim()))
+    return json({ error: "Invalid email." }, 400);
+  const since = new Date(Date.now() - RECEIVED_WINDOW_MS).toISOString();
+  const { data: player, error } = await admin
+    .from("players")
+    .select("id")
+    .eq("status", "pending")
+    .ilike("email", email.trim())
+    .is("registration_email_sent_at", null)
+    .gte("registered_at", since)
+    .order("registered_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  // Same answer either way, so this can't be used to check who registered.
+  if (!player) return json({ ok: true });
+
+  // Claim it first so two calls can't both send.
+  const { data: claimed } = await admin
+    .from("players")
+    .update({ registration_email_sent_at: new Date().toISOString() })
+    .eq("id", player.id)
+    .is("registration_email_sent_at", null)
+    .select("id");
+  if (!claimed?.length) return json({ ok: true });
+
+  const { data: template } = await admin
+    .from("message_templates")
+    .select("id")
+    .eq("channel", "email")
+    .eq("purpose", "registration_received")
+    .maybeSingle();
+  if (!template) return json({ ok: true });
+
+  const response = await sendTemplate(template.id, [player.id]);
+  const result = await response
+    .clone()
+    .json()
+    .catch(() => null);
+  if (!result || result.sent !== 1) {
+    // Let a retry try again.
+    await admin.from("players").update({ registration_email_sent_at: null }).eq("id", player.id);
+    console.error("registration_received not sent", result);
+  }
+  return json({ ok: true });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
+    const body = await req.json().catch(() => ({}));
+    if (body.action === "registration_received") return await registrationReceived(body.email);
+
     const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
     const { data: caller, error: callerError } = await admin.auth.getUser(token);
     if (callerError || !caller.user) return json({ error: "Sign in again." }, 401);
     if (!(await callerMaySendEmail(caller.user.id)))
       return json({ error: "You don't have permission to send email." }, 403);
 
-    const body = await req.json().catch(() => ({}));
     switch (body.action) {
       case "test":
         return await sendTest(body.to);

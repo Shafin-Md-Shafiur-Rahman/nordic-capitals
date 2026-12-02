@@ -626,7 +626,7 @@ function ApproveFields({
           <input
             type="checkbox"
             name="send_email"
-            defaultChecked={false}
+            defaultChecked={hasEmail && canEmail}
             disabled={!hasEmail || !canEmail}
             className="size-4"
           />

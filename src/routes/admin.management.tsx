@@ -84,7 +84,11 @@ function ManagementPage() {
                 key={member.id}
                 className="flex gap-4 rounded-xl border border-border bg-card shadow-card p-4"
               >
-                <MemberPhoto name={member.name} photo_path={member.photo_path} />
+                <MemberPhoto
+                  name={member.name}
+                  photo_path={member.photo_path}
+                  player_photo_path={member.player_photo_path}
+                />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-muted-foreground">{member.role}</p>
                   <p className="font-semibold text-navy">{member.name}</p>
@@ -213,7 +217,7 @@ function MemberDialog({
           name="player_id"
           defaultValue={member?.player_id ?? ""}
           onChange={(e) => fillFromPlayer(e.currentTarget, players)}
-          help="Fills in their name and contact details from the player profile; check them before saving, as they're shown publicly. Their squad photo is used if you don't add one here."
+          help="Fills in their name and contact details from the player profile; check them before saving, as they're shown publicly. Their profile photo is used if you don't add one here, and later changes to their photo and contact details follow automatically."
         >
           <option value="">Not a player</option>
           {players.map((p) => (

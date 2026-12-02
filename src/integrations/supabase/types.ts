@@ -497,6 +497,7 @@ export type Database = {
           phone: string | null
           photo_path: string | null
           player_id: string | null
+          player_photo_path: string | null
           role: string
           sort_order: number
           updated_at: string
@@ -512,6 +513,7 @@ export type Database = {
           phone?: string | null
           photo_path?: string | null
           player_id?: string | null
+          player_photo_path?: string | null
           role: string
           sort_order?: number
           updated_at?: string
@@ -526,6 +528,7 @@ export type Database = {
           phone?: string | null
           photo_path?: string | null
           player_id?: string | null
+          player_photo_path?: string | null
           role?: string
           sort_order?: number
           updated_at?: string
@@ -777,6 +780,7 @@ export type Database = {
           postal_code: string | null
           reference_number: string
           registered_at: string | null
+          registration_email_sent_at: string | null
           registration_photo_path: string | null
           selfie_path: string | null
           show_in_squad: boolean
@@ -806,6 +810,7 @@ export type Database = {
           postal_code?: string | null
           reference_number?: string
           registered_at?: string | null
+          registration_email_sent_at?: string | null
           registration_photo_path?: string | null
           selfie_path?: string | null
           show_in_squad?: boolean
@@ -834,6 +839,7 @@ export type Database = {
           postal_code?: string | null
           reference_number?: string
           registered_at?: string | null
+          registration_email_sent_at?: string | null
           registration_photo_path?: string | null
           selfie_path?: string | null
           show_in_squad?: boolean
