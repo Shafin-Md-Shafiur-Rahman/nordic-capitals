@@ -133,7 +133,7 @@ function reportBulk(verb: string, done: number, problems: string[]) {
 
 function RegistrationsPage() {
   const { data, isPending, error } = useRegistrations();
-  const [link, setLink] = useState<{ email: string; url: string } | null>(null);
+  const [link, setLink] = useState<{ email: string; url: string; playerId: string } | null>(null);
   const pendingSelection = useSelection((data?.pending ?? []).map((p) => p.id));
   const rejectedSelection = useSelection((data?.rejected ?? []).map((p) => p.id));
 
@@ -145,7 +145,12 @@ function RegistrationsPage() {
       />
       {link && (
         <div className="mt-6">
-          <InviteLink email={link.email} url={link.url} onClose={() => setLink(null)} />
+          <InviteLink
+            email={link.email}
+            url={link.url}
+            playerId={link.playerId}
+            onClose={() => setLink(null)}
+          />
         </div>
       )}
       {isPending ? (
@@ -380,7 +385,7 @@ function RegistrationCard({
   player: Player;
   subscriptions: Subscriptions;
   approvedTemplateId: string | null;
-  onLink: (link: { email: string; url: string }) => void;
+  onLink: (link: { email: string; url: string; playerId: string }) => void;
   selectBox: ReactNode;
 }) {
   const queryClient = useQueryClient();
@@ -536,6 +541,19 @@ async function approvePlayer(player: Player, options: ApproveOptions) {
       problems.push(e instanceof Error ? e.message : "the sign-in link couldn't be created");
     }
   }
+  // The link follows by email 30 seconds later, after the approval email.
+  if (link && options.sendEmail && options.approvedTemplateId) {
+    try {
+      await callFunction("send-email", {
+        action: "sign_in_link",
+        playerId: player.id,
+        link,
+        delaySeconds: 30,
+      });
+    } catch (e) {
+      problems.push(e instanceof Error ? e.message : "the sign-in link email wasn't sent");
+    }
+  }
   if (options.sendEmail && options.approvedTemplateId && player.email) {
     try {
       const result = await callFunction<{ sent: number; failed: { error: string }[] }>(
@@ -630,7 +648,7 @@ function ApproveFields({
             disabled={!hasEmail || !canEmail}
             className="size-4"
           />
-          Email them the “Registration approved” message
+          Email them the “Registration approved” message, and their sign-in link 30 seconds later
           {!canEmail && <span className="text-muted-foreground">(needs Notifications access)</span>}
         </label>
       </fieldset>
@@ -648,7 +666,7 @@ function ApproveButton({
   player: Player;
   subscriptions: Subscriptions;
   approvedTemplateId: string | null;
-  onLink: (link: { email: string; url: string }) => void;
+  onLink: (link: { email: string; url: string; playerId: string }) => void;
   disabled: boolean;
 }) {
   const queryClient = useQueryClient();
@@ -672,7 +690,8 @@ function ApproveButton({
         } catch (e) {
           return e instanceof Error ? e.message : "Couldn't approve.";
         }
-        if (result.link && player.email) onLink({ email: player.email, url: result.link });
+        if (result.link && player.email)
+          onLink({ email: player.email, url: result.link, playerId: player.id });
         await queryClient.invalidateQueries();
         if (result.problems.length)
           toast.warning(`Approved, but ${result.problems.join(" and ")}.`);

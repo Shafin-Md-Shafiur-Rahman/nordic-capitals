@@ -68,11 +68,16 @@ async function findUserByEmail(email: string) {
   return null;
 }
 
+// The club's own domain may be served over plain HTTP until its certificate is issued.
+const HTTP_ALLOWED_HOSTS = new Set(["nordiccapitals.fi", "www.nordiccapitals.fi", "localhost"]);
+
 function safeRedirect(value: unknown) {
   if (typeof value !== "string") return undefined;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" || url.hostname === "localhost" ? url.toString() : undefined;
+    return url.protocol === "https:" || HTTP_ALLOWED_HOSTS.has(url.hostname)
+      ? url.toString()
+      : undefined;
   } catch {
     return undefined;
   }
@@ -100,6 +105,7 @@ async function invite(playerId: unknown, redirectInput: unknown) {
 
   let userId: string;
   let link: string | null = null;
+  let keepRole = false;
   const existing = player.user_id
     ? (await admin.auth.admin.getUserById(player.user_id)).data.user
     : await findUserByEmail(email);
@@ -111,9 +117,9 @@ async function invite(playerId: unknown, redirectInput: unknown) {
       .select("role")
       .eq("user_id", userId)
       .maybeSingle();
-    if (current && current.role !== "player")
-      return json({ error: "This email belongs to an admin account." }, 400);
-    if (existing.banned_until)
+    // An admin can also be a player: link the account but keep the admin role.
+    keepRole = !!current && current.role !== "player";
+    if (existing.banned_until && !keepRole)
       await admin.auth.admin.updateUserById(userId, { ban_duration: "none" });
     // A new link either way, so a player who lost theirs can get another.
     const { data, error } = await admin.auth.admin.generateLink({
@@ -143,10 +149,12 @@ async function invite(playerId: unknown, redirectInput: unknown) {
     .maybeSingle();
   if (other) return json({ error: "This email is already used by another player." }, 400);
 
-  const { error: roleError } = await admin
-    .from("user_roles")
-    .upsert({ user_id: userId, role: "player", is_active: true }, { onConflict: "user_id" });
-  if (roleError) throw roleError;
+  if (!keepRole) {
+    const { error: roleError } = await admin
+      .from("user_roles")
+      .upsert({ user_id: userId, role: "player", is_active: true }, { onConflict: "user_id" });
+    if (roleError) throw roleError;
+  }
 
   const { error: linkError } = await admin
     .from("players")
@@ -168,8 +176,8 @@ async function setActive(playerId: unknown, isActive: unknown) {
     .select("role")
     .eq("user_id", player.user_id)
     .maybeSingle();
-  if (role && role.role !== "player")
-    return json({ error: "That account isn't a player account." }, 400);
+  // An admin who is also a player keeps their admin sign-in.
+  if (role && role.role !== "player") return json({ ok: true });
 
   const { error } = await admin
     .from("user_roles")
