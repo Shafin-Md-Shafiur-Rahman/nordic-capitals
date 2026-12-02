@@ -30,9 +30,22 @@ function text(form: FormData, name: string) {
   return value === "" ? null : value;
 }
 
+/**
+ * A random version 4 UUID. crypto.randomUUID only exists on HTTPS pages, so this
+ * builds one from crypto.getRandomValues, which also works over plain HTTP.
+ * The storage policy only accepts file names in this format.
+ */
+function randomUuid() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 /** Uploads a sign-up photo to the private bucket. Visitors can add files but never read them. */
 async function uploadPrivate(file: File) {
-  const path = `registrations/${crypto.randomUUID()}.${IMAGE_TYPES[file.type]}`;
+  const path = `registrations/${randomUuid()}.${IMAGE_TYPES[file.type]}`;
   const { error } = await supabase.storage
     .from(PLAYER_FILES_BUCKET)
     .upload(path, file, { contentType: file.type });
