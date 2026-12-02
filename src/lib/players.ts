@@ -17,10 +17,57 @@ export const IMAGE_TYPES: Record<string, string> = {
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 export const playingRoleLabels: Record<Enums<"playing_role">, string> = {
-  batter: "Batter",
+  batter: "Batsman",
   all_rounder: "All-rounder",
   bowler: "Bowler",
 };
+
+export const battingStyles = ["Right-hand bat", "Left-hand bat"] as const;
+
+export const bowlingStyles = [
+  "Right-arm fast",
+  "Right-arm fast-medium",
+  "Right-arm medium",
+  "Right-arm off-spin",
+  "Right-arm leg-spin",
+  "Left-arm fast",
+  "Left-arm fast-medium",
+  "Left-arm medium",
+  "Left-arm orthodox spin",
+  "Left-arm wrist spin",
+] as const;
+
+/** "Right-hand bat" + "Right-arm fast" -> "Right-hand bat, right-arm fast". */
+export function composePlayingStyle(batting: string | null, bowling: string | null) {
+  const parts = [
+    batting,
+    bowling && (batting ? bowling[0].toLowerCase() + bowling.slice(1) : bowling),
+  ];
+  const text = parts.filter(Boolean).join(", ");
+  return text === "" ? null : text;
+}
+
+/**
+ * Splits a stored playing style back into the two lists. Text written before
+ * the lists existed comes back as `other`, so forms can keep it.
+ */
+export function parsePlayingStyle(value: string | null | undefined) {
+  const text = (value ?? "").trim();
+  if (!text) return { batting: "", bowling: "", other: "" };
+  // Ignore case, spaces and hyphens, so "Right Hand bat" matches "Right-hand bat".
+  const key = (v: string) => v.toLowerCase().replace(/[\s-]+/g, "");
+  const parts = text
+    .split(",")
+    .map((part) => key(part))
+    .filter(Boolean);
+  const batting = battingStyles.find((b) => key(b) === parts[0]) ?? "";
+  const bowlingPart = batting ? parts[1] : parts[0];
+  const bowling = bowlingPart ? (bowlingStyles.find((b) => key(b) === bowlingPart) ?? "") : "";
+  const expected = (batting ? 1 : 0) + (bowling ? 1 : 0);
+  return expected > 0 && expected === parts.length
+    ? { batting, bowling, other: "" }
+    : { batting: "", bowling: "", other: text };
+}
 
 export const leadershipLabels: Record<Enums<"player_leadership">, string> = {
   captain: "Captain",

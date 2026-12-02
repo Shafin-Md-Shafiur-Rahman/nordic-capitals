@@ -20,7 +20,7 @@ export const honours = [
   },
 ] as const;
 
-export type PlayerRole = "Batter" | "All-rounder" | "Bowler";
+export type PlayerRole = "Batsman" | "All-rounder" | "Bowler";
 
 export type Player = {
   name: string;
@@ -39,12 +39,12 @@ export const squad: Player[] = [
     style: "Left-hand bat, right-arm fast",
     leadership: "Vice-captain",
   },
-  { name: "Ashik E Alahi", role: "Batter", style: "Right-hand bat" },
-  { name: "Sk Reedoy", role: "Batter", style: "Right-hand bat" },
-  { name: "Md Osama", role: "Batter", style: "Right-hand bat" },
-  { name: "Md Zihad Hossain", role: "Batter", style: "Right-hand bat" },
-  { name: "Shamimul Islam", role: "Batter", style: "Right-hand bat", wicketkeeper: true },
-  { name: "Rakibul Islam Rakib", role: "Batter", style: "Right-hand bat" },
+  { name: "Ashik E Alahi", role: "Batsman", style: "Right-hand bat" },
+  { name: "Sk Reedoy", role: "Batsman", style: "Right-hand bat" },
+  { name: "Md Osama", role: "Batsman", style: "Right-hand bat" },
+  { name: "Md Zihad Hossain", role: "Batsman", style: "Right-hand bat" },
+  { name: "Shamimul Islam", role: "Batsman", style: "Right-hand bat", wicketkeeper: true },
+  { name: "Rakibul Islam Rakib", role: "Batsman", style: "Right-hand bat" },
   { name: "Mahbubun Nabi Shakil", role: "All-rounder", style: "Right-handed" },
   { name: "Md Sumon", role: "All-rounder", style: "Right-handed" },
   { name: "Tonmoy Roy Tonu", role: "All-rounder", style: "Right-handed" },

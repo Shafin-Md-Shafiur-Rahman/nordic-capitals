@@ -1,3 +1,4 @@
+import { PlayingStyleFields, readPlayingStyle } from "@/components/PlayingStyleFields";
 import type { Enums, Tables } from "@/integrations/supabase/types";
 import { emptyToNull } from "@/lib/admin";
 import { leadershipLabels, playingRoleLabels } from "@/lib/players";
@@ -114,15 +115,7 @@ export function PlayerFields({ player }: { player?: Player }) {
           </option>
         ))}
       </SelectField>
-      <Field
-        label="Playing style"
-        name="playing_style"
-        placeholder="e.g. Right-hand bat, right-arm fast"
-        autoComplete="off"
-        maxLength={100}
-        help="e.g. Right-hand bat, right-arm fast"
-        defaultValue={player?.playing_style ?? ""}
-      />
+      <PlayingStyleFields idPrefix="player" defaultValue={player?.playing_style} />
       <SelectField label="Leadership" name="leadership" defaultValue={player?.leadership ?? ""}>
         <option value="">None</option>
         {Object.entries(leadershipLabels).map(([value, label]) => (
@@ -169,7 +162,7 @@ export function readPlayerForm(data: FormData) {
     postal_code: emptyToNull(data.get("postal_code")),
     city: emptyToNull(data.get("city")),
     playing_role: emptyToNull(data.get("playing_role")) as Enums<"playing_role"> | null,
-    playing_style: emptyToNull(data.get("playing_style")),
+    playing_style: readPlayingStyle(data),
     leadership: emptyToNull(data.get("leadership")) as Enums<"player_leadership"> | null,
     is_wicketkeeper: data.get("is_wicketkeeper") === "on",
     show_in_squad: data.get("show_in_squad") === "on",

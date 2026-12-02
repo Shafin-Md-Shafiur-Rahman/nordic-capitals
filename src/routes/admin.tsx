@@ -7,7 +7,7 @@ import {
   useRouter,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
   Building2,
@@ -217,6 +217,8 @@ function AdminLayout() {
   const superAdmin = isSuperAdmin(account);
   const club = useClubProfile();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { data: pending = {} } = usePendingCounts(account);
+  const pendingTotal = Object.values(pending).reduce((sum, n) => sum + n, 0);
 
   // Add this month's subscription fees to players who don't have them yet.
   // The database skips charges that already exist, so running it on every visit is safe.
@@ -274,13 +276,19 @@ function AdminLayout() {
           </div>
           <button
             type="button"
-            className="rounded-lg p-2 text-white/80 hover:bg-white/10 md:hidden"
+            className="relative rounded-lg p-2 text-white/80 hover:bg-white/10 md:hidden"
             aria-expanded={menuOpen}
             aria-controls="admin-nav"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
             onClick={() => setMenuOpen((v) => !v)}
           >
             {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+            {!menuOpen && pendingTotal > 0 && (
+              <span
+                className="absolute top-1 right-1 size-2.5 rounded-full bg-gold ring-2 ring-navy"
+                aria-hidden
+              />
+            )}
           </button>
         </div>
 
@@ -313,6 +321,14 @@ function AdminLayout() {
                         aria-hidden
                       />
                       {label}
+                      {pending[to] ? (
+                        <span
+                          className="ml-auto min-w-6 rounded-full bg-gold px-1.5 py-0.5 text-center text-xs font-bold text-navy tabular-nums"
+                          aria-label={`${pending[to]} waiting`}
+                        >
+                          {pending[to]}
+                        </span>
+                      ) : null}
                     </Link>
                   ))}
                 </div>
@@ -429,4 +445,37 @@ function AdminError({ error, reset }: ErrorComponentProps) {
       </div>
     </AdminMessage>
   );
+}
+
+/**
+ * Items waiting for an admin: new registrations and expense claims. Shown as a
+ * count next to the menu entry. Refreshes every minute and after any change.
+ */
+function usePendingCounts(account: Account) {
+  const registrations = canUse(account, "registrations");
+  const claims = canUse(account, "expense_claims");
+  return useQuery({
+    queryKey: ["pending-counts", registrations, claims],
+    refetchInterval: 60 * 1000,
+    queryFn: async () => {
+      const [r, c] = await Promise.all([
+        registrations
+          ? supabase
+              .from("players")
+              .select("id", { count: "exact", head: true })
+              .eq("status", "pending")
+          : null,
+        claims
+          ? supabase
+              .from("expense_claims")
+              .select("id", { count: "exact", head: true })
+              .eq("status", "pending")
+          : null,
+      ]);
+      const counts: Record<string, number> = {};
+      if (r?.count) counts["/admin/registrations"] = r.count;
+      if (c?.count) counts["/admin/claims"] = c.count;
+      return counts;
+    },
+  });
 }

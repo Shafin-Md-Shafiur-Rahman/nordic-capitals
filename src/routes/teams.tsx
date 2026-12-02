@@ -9,7 +9,7 @@ import { squadQuery, type SquadPlayer } from "@/lib/site-content";
 
 const title = "Squad — Nordic Capitals Cricket Club";
 const description =
-  "Meet the Nordic Capitals squad: batters, all-rounders and bowlers playing cricket in Finland.";
+  "Meet the Nordic Capitals squad: batsmen, all-rounders and bowlers playing cricket in Finland.";
 
 export const Route = createFileRoute("/teams")({
   head: () => ({
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/teams")({
 });
 
 const groups: { role: Enums<"playing_role">; heading: string }[] = [
-  { role: "batter", heading: "Batters" },
+  { role: "batter", heading: "Batsmen" },
   { role: "all_rounder", heading: "All-rounders" },
   { role: "bowler", heading: "Bowlers" },
 ];
