@@ -289,3 +289,59 @@
     opacity: 0.55;
   }
 }
+
+/* Home header: the badge rises into place once, with a light passing across it. */
+@keyframes badge-enter {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem) scale(0.86) rotate(-4deg);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes badge-shine {
+  from {
+    transform: translateX(-130%) skewX(-18deg);
+  }
+  to {
+    transform: translateX(230%) skewX(-18deg);
+  }
+}
+
+@utility animate-badge-enter {
+  animation: badge-enter 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both;
+}
+
+@utility badge-shine {
+  position: relative;
+  overflow: hidden;
+  -webkit-mask-image: var(--badge-mask);
+  mask-image: var(--badge-mask);
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 35%;
+    background: linear-gradient(90deg, transparent, oklch(1 0 0 / 0.45), transparent);
+    animation: badge-shine 1.2s ease-in-out 1.1s both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-badge-enter,
+  .badge-shine::after {
+    animation: none;
+  }
+}

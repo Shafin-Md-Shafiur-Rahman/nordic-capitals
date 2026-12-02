@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { ListRow, PageHeader } from "@/components/site/ui";
 import { textLink } from "@/components/site/styles";
-import { club, news } from "@/lib/club-data";
+import { club } from "@/lib/club-data";
+import { newsDate, newsQuery, siteMediaUrl } from "@/lib/site-content";
 
 const title = "News — Nordic Capitals Cricket Club";
 const description =
@@ -17,10 +18,12 @@ export const Route = createFileRoute("/news")({
       { property: "og:description", content: description },
     ],
   }),
+  loader: ({ context }) => context.queryClient.fetchQuery(newsQuery),
   component: NewsPage,
 });
 
 function NewsPage() {
+  const news = Route.useLoaderData();
   return (
     <div>
       <PageHeader title="Club news">
@@ -35,16 +38,36 @@ function NewsPage() {
         </a>
       </PageHeader>
       <div className="mx-auto max-w-6xl px-4 pt-8 pb-24">
-        <ol>
-          {news.map((item) => (
-            <ListRow
-              key={item.title}
-              when={item.date}
-              title={item.title}
-              detail={<p className="max-w-2xl">{item.summary}</p>}
-            />
-          ))}
-        </ol>
+        {news.length === 0 ? (
+          <p className="py-8 text-lg text-muted-foreground">No news yet.</p>
+        ) : (
+          <ol>
+            {news.map((post) => {
+              const image = siteMediaUrl(post.image_path);
+              return (
+                <ListRow
+                  key={post.id}
+                  when={newsDate(post)}
+                  title={post.title}
+                  detail={
+                    <div className="max-w-2xl space-y-3">
+                      <p>{post.summary}</p>
+                      {image && (
+                        <img
+                          src={image}
+                          alt=""
+                          loading="lazy"
+                          className="aspect-[16/9] w-full rounded-md object-cover"
+                        />
+                      )}
+                      {post.body && <p className="whitespace-pre-line">{post.body}</p>}
+                    </div>
+                  }
+                />
+              );
+            })}
+          </ol>
+        )}
         <p className="mt-10 text-lg text-muted-foreground">
           Looking for older posts?{" "}
           <a href={club.facebook} target="_blank" rel="noreferrer" className={textLink}>

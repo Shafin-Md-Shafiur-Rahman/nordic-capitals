@@ -17,7 +17,10 @@ export function siteMediaUrl(path: string | null | undefined) {
 }
 
 /** Uploads a management photo or partner logo and returns its path. */
-export async function uploadSiteMedia(folder: "management" | "partners", file: File) {
+export async function uploadSiteMedia(
+  folder: "management" | "partners" | "home" | "news",
+  file: File,
+) {
   const problem = checkImage(file);
   if (problem) throw new Error(problem);
   const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${IMAGE_TYPES[file.type]}`;
@@ -48,6 +51,54 @@ export type ManagementMember = Tables<"management_members">;
 export type MediaPartner = Tables<"media_partners">;
 export type ClubEvent = Tables<"events">;
 export type SquadPlayer = Tables<"public_squad">;
+export type Achievement = Tables<"achievements">;
+export type NewsPost = Tables<"news_posts">;
+export type HomePicture = Tables<"home_pictures">;
+
+export const achievementsQuery = queryOptions({
+  queryKey: ["site", "achievements"],
+  staleTime: 60 * 1000,
+  queryFn: () =>
+    list<Achievement>("achievements", () =>
+      supabase.from("achievements").select("*").order("achieved_on", { ascending: false }),
+    ),
+});
+
+/** Published news, newest first. Admin pages load drafts separately. */
+export const newsQuery = queryOptions({
+  queryKey: ["site", "news"],
+  staleTime: 60 * 1000,
+  queryFn: () =>
+    list<NewsPost>("news", () =>
+      supabase
+        .from("news_posts")
+        .select("*")
+        .eq("is_published", true)
+        .order("published_on", { ascending: false })
+        .order("created_at", { ascending: false }),
+    ),
+});
+
+export const homePicturesQuery = queryOptions({
+  queryKey: ["site", "home-pictures"],
+  staleTime: 60 * 1000,
+  queryFn: () =>
+    list<HomePicture>("home pictures", () =>
+      supabase.from("home_pictures").select("*").order("sort_order").order("created_at"),
+    ),
+});
+
+const newsDateFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** "30 November 2026", or the post's own label when only the month is known. */
+export function newsDate(post: Pick<NewsPost, "published_on" | "date_label">) {
+  return post.date_label ?? newsDateFormat.format(new Date(`${post.published_on}T00:00:00Z`));
+}
 
 export const managementQuery = queryOptions({
   queryKey: ["site", "management"],

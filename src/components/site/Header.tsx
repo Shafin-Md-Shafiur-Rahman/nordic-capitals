@@ -58,7 +58,15 @@ export function Header() {
               {item.label}
             </Link>
           ))}
-          <Link to="/register" className={`${button.primary} ml-2 py-2.5`}>
+          <span aria-hidden className="h-5 w-px bg-border" />
+          <Link
+            to="/signin"
+            activeProps={{ className: activeClass, "aria-current": "page" }}
+            className={linkClass}
+          >
+            Sign in
+          </Link>
+          <Link to="/register" className={`${button.primary} py-2.5`}>
             Join the club
           </Link>
         </nav>
@@ -104,6 +112,14 @@ export function Header() {
               {item.label}
             </Link>
           ))}
+          <Link
+            to="/signin"
+            activeProps={{ className: "text-navy border-l-gold", "aria-current": "page" }}
+            onClick={() => setOpen(false)}
+            className="block border-l-[3px] border-transparent py-3 pl-3 font-display text-2xl font-semibold text-muted-foreground"
+          >
+            Sign in
+          </Link>
           <Link
             to="/register"
             onClick={() => setOpen(false)}

@@ -94,75 +94,10 @@ export const results: Match[] = [
     opponent: "Helsinki Fighters",
     venue: "Myllypuro Halli",
   },
-  {
-    when: "Summer 2026",
-    title: "Finn-Bangla Cricket Tournament 2026",
-    outcome: "Runner-up",
-  },
   { when: "2026", title: "Friendly Tournament '26" },
 ];
 
-export type NewsItem = { date: string; title: string; summary: string };
-
-export const news: NewsItem[] = [
-  {
-    date: "30 November 2026",
-    title: "Cricket moves indoors for winter",
-    summary:
-      "The squad is keeping its rhythm through the Finnish winter with indoor sessions until the outdoor season returns.",
-  },
-  {
-    date: "28 November 2026",
-    title: "Practice match against Helsinki Fighters",
-    summary:
-      "An indoor practice match against Helsinki Fighters at Myllypuro Halli on Sunday 29 November, starting at 20:00.",
-  },
-  {
-    date: "November 2026",
-    title: "Media partners for the 2027 season",
-    summary:
-      "Somoy News TV joins as official electronic media partner and Daily Jugantor as official multimedia partner.",
-  },
-  {
-    date: "November 2026",
-    title: "Kamrul Hasan joins the club",
-    summary: "All-rounder Kamrul Hasan has officially joined Nordic Capitals.",
-  },
-  {
-    date: "31 October 2026",
-    title: "Managing Board 2027 announced",
-    summary:
-      "Md Santo Hossan continues as captain with Md Mahmudur Rahman as vice-captain, and the club named two club managers for 2027.",
-  },
-  {
-    date: "29 October 2026",
-    title: "Fall Soiree featured on Channel i",
-    summary:
-      "Channel i and Somoy TV covered the club's autumn celebration for audiences in Bangladesh.",
-  },
-  {
-    date: "27 October 2026",
-    title: "Proud Players 2026",
-    summary: "Fifteen players were recognised for the performances that made the 2026 season.",
-  },
-  {
-    date: "26 October 2026",
-    title: "Nordic Fall Soiree",
-    summary:
-      "Members and families came together on 25 October for an evening of colours, culture and a gala dinner.",
-  },
-  {
-    date: "13 October 2026",
-    title: "Annual General Meeting 2026",
-    summary: "Members met for the 2026 Annual General Meeting.",
-  },
-  {
-    date: "31 July 2026",
-    title: "Runner-up at Finn-Bangla 2026",
-    summary:
-      "Nordic Capitals finished as runner-up at the Finn-Bangla Cricket Tournament 2026, in the club's first season.",
-  },
-];
+// Club news is in the database (news_posts) and published from the dashboard.
 
 export const partners = [
   { name: "Somoy News TV", role: "Official electronic media partner" },

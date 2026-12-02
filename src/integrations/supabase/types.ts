@@ -14,6 +14,43 @@ export type Database = {
   }
   public: {
     Tables: {
+      achievements: {
+        Row: {
+          achieved_on: string
+          competition: string
+          created_at: string
+          id: string
+          is_best: boolean
+          notes: string | null
+          season: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          achieved_on: string
+          competition: string
+          created_at?: string
+          id?: string
+          is_best?: boolean
+          notes?: string | null
+          season?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          achieved_on?: string
+          competition?: string
+          created_at?: string
+          id?: string
+          is_best?: boolean
+          notes?: string | null
+          season?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       club_profile: {
         Row: {
           banner_path: string | null
@@ -292,6 +329,31 @@ export type Database = {
           },
         ]
       }
+      home_pictures: {
+        Row: {
+          alt: string | null
+          created_at: string
+          id: string
+          image_path: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          alt?: string | null
+          created_at?: string
+          id?: string
+          image_path: string
+          sort_order?: number
+        }
+        Update: {
+          alt?: string | null
+          created_at?: string
+          id?: string
+          image_path?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
       income_categories: {
         Row: {
           created_at: string
@@ -550,6 +612,46 @@ export type Database = {
           name?: string | null
           purpose?: string
           subject?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      news_posts: {
+        Row: {
+          body: string | null
+          created_at: string
+          date_label: string | null
+          id: string
+          image_path: string | null
+          is_published: boolean
+          published_on: string
+          summary: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string | null
+          created_at?: string
+          date_label?: string | null
+          id?: string
+          image_path?: string | null
+          is_published?: boolean
+          published_on?: string
+          summary: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          date_label?: string | null
+          id?: string
+          image_path?: string | null
+          is_published?: boolean
+          published_on?: string
+          summary?: string
+          title?: string
           updated_at?: string
         }
         Relationships: []
@@ -984,6 +1086,10 @@ export type Database = {
         Returns: string
       }
       reject_registration: { Args: { p_player_id: string }; Returns: undefined }
+      set_best_achievement: {
+        Args: { p_achievement_id: string }
+        Returns: undefined
+      }
       set_email_secret: {
         Args: {
           p_provider: Database["public"]["Enums"]["email_provider"]
