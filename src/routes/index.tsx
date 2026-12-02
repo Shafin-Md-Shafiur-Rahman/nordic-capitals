@@ -1,11 +1,20 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
+import { ClubBadge } from "@/components/site/ClubBadge";
 import { Initials } from "@/components/site/Initials";
 import { PartnerList } from "@/components/site/PartnerList";
+import { ListRow, ResultTag, SectionHeading } from "@/components/site/ui";
+import { button, textLink } from "@/components/site/styles";
 import { club, honours, news, results } from "@/lib/club-data";
 import { useClubProfile } from "@/lib/club-profile";
 import { leadershipLabels, squadPhotoUrl } from "@/lib/players";
-import { partnersQuery, squadQuery } from "@/lib/site-content";
+import {
+  eventsQuery,
+  formatEventWhen,
+  partnersQuery,
+  squadQuery,
+  upcomingEvents,
+} from "@/lib/site-content";
 
 const title = "Nordic Capitals Cricket Club, Finland";
 const description =
@@ -21,189 +30,198 @@ export const Route = createFileRoute("/")({
     ],
   }),
   loader: async ({ context }) => {
-    const [squad, partners] = await Promise.all([
+    const [squad, partners, events] = await Promise.all([
       context.queryClient.fetchQuery(squadQuery),
       context.queryClient.fetchQuery(partnersQuery),
+      context.queryClient.fetchQuery(eventsQuery),
     ]);
-    return { squad, partners };
+    return { squad, partners, upcoming: upcomingEvents(events) };
   },
   component: Index,
 });
 
-const buttonPrimary =
-  "inline-flex items-center rounded-full bg-primary px-6 py-3 font-semibold text-primary-foreground shadow-glow transition-all hover:-translate-y-0.5 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-const buttonSecondary =
-  "inline-flex items-center rounded-full border border-navy/20 bg-card px-6 py-3 font-semibold text-navy shadow-sm transition-all hover:-translate-y-0.5 hover:border-navy/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-
 function Index() {
   const honour = honours[0];
-  const latest = results[0];
-  const { squad, partners } = Route.useLoaderData();
+  const { squad, partners, upcoming } = Route.useLoaderData();
+  const next = upcoming[0];
   const leaders = squad
     .filter((player) => player.leadership)
     .sort((a, b) => (a.leadership === "captain" ? 0 : 1) - (b.leadership === "captain" ? 0 : 1));
   const profile = useClubProfile();
 
+  // The scoreboard under the hero: three facts about the club, read left to right.
+  const scoreboard = [
+    { label: "Best finish", value: honour.title, detail: honour.event },
+    next
+      ? { label: "Next match", value: next.name, detail: formatEventWhen(next) }
+      : { label: "Next match", value: "2027 season", detail: "Fixtures to be announced" },
+    { label: "Founded", value: club.foundedLabel, detail: "Finland" },
+  ];
+
   return (
     <div>
-      <section className="overflow-hidden">
-        <div className="mx-auto grid max-w-6xl items-end gap-12 px-4 pt-16 pb-20 lg:grid-cols-[1.35fr_1fr] lg:pt-24">
+      <section className="bg-navy text-white">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-14 pb-28 sm:pt-20 lg:grid-cols-[1.25fr_1fr] lg:pb-36">
           <div>
-            <p className="font-semibold text-primary">
-              Cricket club in Finland, founded {club.foundedLabel}
-            </p>
-            <h1 className="mt-5 text-[clamp(2.75rem,7vw,4.75rem)] text-navy">
-              <span className="block">Nordic</span>{" "}
-              <span className="brush-band inline-block pr-3">Capitals</span>
+            <h1 className="text-[clamp(4rem,11vw,8.5rem)]">
+              Nordic
+              <br />
+              Capitals
             </h1>
-            <p className="mt-8 max-w-xl text-lg text-muted-foreground">{club.intro}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link to="/teams" className={buttonPrimary}>
-                Meet the squad
+            <p className="mt-7 max-w-lg text-xl leading-relaxed text-white/75">{club.intro}</p>
+            <div className="mt-9 flex flex-wrap gap-3">
+              <Link to="/register" className={button.onDark}>
+                Join the club
               </Link>
-              <a href={club.facebook} target="_blank" rel="noreferrer" className={buttonSecondary}>
-                Follow on Facebook
-              </a>
+              <Link to="/fixtures" className={button.outlineOnDark}>
+                See matches
+              </Link>
             </div>
           </div>
-
-          <aside className="relative rounded-xl bg-navy p-7 text-white shadow-glow">
-            <span aria-hidden className="absolute top-0 right-7 h-full w-1.5 bg-gold" />
-            <p className="font-semibold text-gold">{honour.season}</p>
-            <p className="mt-3 font-display text-4xl">{honour.title}</p>
-            <p className="mt-2 text-xl text-white/85">{honour.event}</p>
-            <p className="mt-6 border-t border-white/15 pt-4 text-sm text-white/70">
-              A podium finish in the club's first season.
-            </p>
-          </aside>
+          <div className="order-first flex justify-start lg:order-none lg:justify-end">
+            <ClubBadge
+              src={profile?.logoUrl}
+              alt={`${profile?.clubName ?? club.name} badge`}
+              className="size-36 drop-shadow-[0_20px_40px_rgb(0_0_0/0.35)] sm:size-48 lg:size-[26rem]"
+            />
+          </div>
         </div>
       </section>
 
-      {profile?.bannerUrl && (
-        <img
-          src={profile.bannerUrl}
-          alt={`${profile.clubName} team photo`}
-          className="aspect-[21/9] max-h-[32rem] w-full object-cover"
-        />
-      )}
-
-      <section aria-label="Club motto" className="bg-navy">
-        <ul className="mx-auto flex max-w-6xl flex-wrap justify-between gap-x-8 gap-y-2 px-4 py-6">
-          {club.motto.map((line) => (
-            <li key={line} className="font-display text-2xl text-white sm:text-3xl">
-              {line}
-            </li>
+      <section aria-label="Club at a glance" className="px-4">
+        <dl className="relative mx-auto -mt-16 grid max-w-6xl border-t-4 border-gold bg-card shadow-[0_24px_48px_-24px_oklch(0.22_0.05_262/0.35)] ring-1 ring-border md:grid-cols-3">
+          {scoreboard.map((cell) => (
+            <div
+              key={cell.label}
+              className="border-b border-border px-7 py-6 last:border-b-0 md:border-r md:border-b-0 md:last:border-r-0"
+            >
+              <dt className="text-sm text-muted-foreground">{cell.label}</dt>
+              <dd className="mt-1 font-display text-[2rem] leading-tight font-semibold text-navy">
+                {cell.value}
+              </dd>
+              <dd className="mt-0.5 text-muted-foreground">{cell.detail}</dd>
+            </div>
           ))}
-        </ul>
+        </dl>
       </section>
 
-      <section className="mx-auto grid max-w-6xl gap-12 px-4 py-20 lg:grid-cols-2">
-        <div>
-          <h2 className="text-3xl text-navy">Latest match</h2>
-          <article className="mt-6 rounded-xl border border-border bg-card shadow-card p-6">
-            <p className="font-semibold text-primary">{latest.when}</p>
-            <p className="mt-3 font-display text-3xl text-navy">
-              {club.name} <span className="text-muted-foreground">v</span> {latest.opponent}
-            </p>
-            <p className="mt-2 text-muted-foreground">
-              {latest.title}, {latest.venue}
-            </p>
-          </article>
-          <Link
-            to="/fixtures"
-            className="mt-5 inline-block font-semibold text-primary hover:underline"
-          >
-            All matches
-          </Link>
-        </div>
+      <section className="mx-auto max-w-6xl px-4 pt-24">
+        <SectionHeading
+          title="Matches"
+          action={
+            <Link to="/fixtures" className={textLink}>
+              All matches
+            </Link>
+          }
+        />
+        <ol>
+          {upcoming.slice(0, 2).map((event) => (
+            <ListRow
+              key={event.id}
+              upcoming
+              when={formatEventWhen(event)}
+              title={event.name}
+              detail={event.location}
+            />
+          ))}
+          {results.slice(0, 3).map((match) => (
+            <ListRow
+              key={match.title + match.when}
+              when={match.when}
+              title={match.opponent ? `${club.name} v ${match.opponent}` : match.title}
+              detail={
+                match.opponent ? [match.title, match.venue].filter(Boolean).join(", ") : match.venue
+              }
+              aside={match.outcome && <ResultTag>{match.outcome}</ResultTag>}
+            />
+          ))}
+        </ol>
+      </section>
 
-        <div>
-          <h2 className="text-3xl text-navy">Leading the side</h2>
-          <ul className="mt-6 space-y-3">
+      <section className="mx-auto max-w-6xl px-4 pt-24">
+        <SectionHeading
+          title="Club news"
+          action={
+            <Link to="/news" className={textLink}>
+              All news
+            </Link>
+          }
+        />
+        <ol>
+          {news.slice(0, 3).map((item) => (
+            <ListRow
+              key={item.title}
+              when={item.date}
+              title={item.title}
+              detail={<p className="max-w-2xl">{item.summary}</p>}
+            />
+          ))}
+        </ol>
+      </section>
+
+      {leaders.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 pt-24">
+          <SectionHeading
+            title="Leading the side"
+            action={
+              <Link to="/teams" className={textLink}>
+                Full squad
+              </Link>
+            }
+          />
+          <ul className="mt-8 grid gap-8 sm:grid-cols-2">
             {leaders.map((player) => {
               const photo = squadPhotoUrl(player.photo_path);
               return (
-                <li
-                  key={player.player_id}
-                  className="flex items-center gap-4 rounded-xl border border-border bg-card shadow-card p-4"
-                >
+                <li key={player.player_id} className="flex items-center gap-5">
                   {photo ? (
                     <img
                       src={photo}
                       alt=""
-                      className="size-12 shrink-0 rounded-full object-cover"
+                      className="size-20 shrink-0 rounded-full object-cover"
                     />
                   ) : (
-                    <Initials name={player.display_name} />
+                    <Initials name={player.display_name} className="size-20 text-2xl" />
                   )}
                   <div>
-                    <p className="font-semibold text-navy">{player.display_name}</p>
                     <p className="text-sm text-muted-foreground">
                       {player.leadership && leadershipLabels[player.leadership]}
-                      {player.playing_style && `, ${player.playing_style.toLowerCase()}`}
                     </p>
+                    <p className="font-display text-[1.75rem] leading-tight font-semibold text-navy">
+                      {player.display_name}
+                    </p>
+                    {player.playing_style && (
+                      <p className="text-muted-foreground">{player.playing_style}</p>
+                    )}
                   </div>
                 </li>
               );
             })}
           </ul>
-          <Link
-            to="/teams"
-            className="mt-5 inline-block font-semibold text-primary hover:underline"
-          >
-            {squad.length > 0 ? `Full squad of ${squad.length}` : "Meet the squad"}
-          </Link>
-        </div>
-      </section>
-
-      <section className="bg-secondary">
-        <div className="mx-auto max-w-6xl px-4 py-20">
-          <h2 className="text-3xl text-navy">Club news</h2>
-          <div className="mt-8 grid gap-x-10 gap-y-8 md:grid-cols-3">
-            {news.slice(0, 3).map((item) => (
-              <article key={item.title} className="border-t-4 border-navy pt-4">
-                <p className="text-sm font-semibold text-primary">{item.date}</p>
-                <h3 className="mt-2 text-xl text-navy">{item.title}</h3>
-                <p className="mt-3 text-muted-foreground">{item.summary}</p>
-              </article>
-            ))}
-          </div>
-          <Link
-            to="/news"
-            className="mt-10 inline-block font-semibold text-primary hover:underline"
-          >
-            All club news
-          </Link>
-        </div>
-      </section>
-
-      {partners.length > 0 && (
-        <section className="mx-auto max-w-6xl px-4 py-16">
-          <h2 className="text-xl text-navy">Media partners for 2027</h2>
-          <PartnerList partners={partners} className="mt-5" />
         </section>
       )}
 
-      <section className="mx-auto max-w-6xl px-4 pb-20">
-        <div className="relative flex flex-col items-start justify-between gap-6 overflow-hidden rounded-2xl bg-gradient-to-br from-navy to-primary p-8 text-primary-foreground shadow-card md:flex-row md:items-center md:p-10">
+      {partners.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 pt-24">
+          <SectionHeading title="Media partners" />
+          <PartnerList partners={partners} className="mt-8" />
+        </section>
+      )}
+
+      <section className="mt-24 bg-secondary">
+        <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-16 md:grid-cols-[1fr_auto]">
           <div>
-            <h2 className="text-3xl">Want to play with us?</h2>
-            <p className="mt-2 max-w-lg text-primary-foreground/85">
-              New players are always welcome. Register online and the club will get back to you, or
-              contact us with any questions.
+            <h2 className="text-[clamp(2.25rem,5vw,3.25rem)] text-navy">Play cricket with us</h2>
+            <p className="mt-3 max-w-xl text-lg text-muted-foreground">
+              New players are welcome at every level. Register online and the club will get back to
+              you, or send us a message first.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Link
-              to="/register"
-              className="rounded-full bg-white px-6 py-3 font-semibold text-navy shadow-sm transition-all hover:-translate-y-0.5"
-            >
+            <Link to="/register" className={button.primary}>
               Register as a player
             </Link>
-            <Link
-              to="/contact"
-              className="rounded-full border border-white/40 px-6 py-3 font-semibold text-white transition-colors hover:bg-white/10"
-            >
+            <Link to="/contact" className={button.secondary}>
               Contact the club
             </Link>
           </div>

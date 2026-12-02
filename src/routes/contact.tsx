@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Mail } from "lucide-react";
 
+import { PageHeader } from "@/components/site/ui";
 import { club } from "@/lib/club-data";
 
 const title = "Contact — Nordic Capitals Cricket Club";
@@ -19,41 +20,34 @@ export const Route = createFileRoute("/contact")({
   component: ContactPage,
 });
 
+const contactRow =
+  "group grid gap-1 border-b border-border py-7 transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:grid-cols-[11rem_1fr] sm:items-baseline";
+
 function ContactPage() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-16">
-      <h1 className="text-4xl text-navy sm:text-5xl">Contact</h1>
-      <p className="mt-4 text-lg text-muted-foreground">
-        Want to play, support the club or work with us? Get in touch.
-      </p>
+    <div>
+      <PageHeader title="Contact">
+        Want to play, support the club or work with us? Get in touch and a board member will reply.
+      </PageHeader>
 
-      <div className="mt-10 grid gap-4 sm:grid-cols-2">
-        <a
-          href={`mailto:${club.email}`}
-          className="group rounded-xl border border-border bg-card shadow-card p-6 transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          <Mail className="size-6 text-primary" aria-hidden />
-          <p className="mt-4 font-display text-2xl text-navy">Email</p>
-          <p className="mt-1 break-all text-muted-foreground group-hover:text-primary">
-            {club.email}
-          </p>
-        </a>
-        <a
-          href={club.facebook}
-          target="_blank"
-          rel="noreferrer"
-          className="group rounded-xl border border-border bg-card shadow-card p-6 transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          <span
-            aria-hidden
-            className="flex size-6 items-center justify-center rounded bg-primary text-sm font-bold text-primary-foreground"
-          >
-            f
+      <div className="mx-auto max-w-6xl px-4 pt-8 pb-24">
+        <a href={`mailto:${club.email}`} className={contactRow}>
+          <span className="flex items-center gap-2 font-medium text-muted-foreground">
+            <Mail className="size-4" aria-hidden />
+            Email
           </span>
-          <p className="mt-4 font-display text-2xl text-navy">Facebook</p>
-          <p className="mt-1 text-muted-foreground group-hover:text-primary">
-            Message the club or follow match updates
-          </p>
+          <span className="font-display text-[clamp(1.75rem,4vw,2.5rem)] font-semibold break-all text-navy group-hover:text-primary">
+            {club.email}
+          </span>
+        </a>
+        <a href={club.facebook} target="_blank" rel="noreferrer" className={contactRow}>
+          <span className="font-medium text-muted-foreground">Facebook</span>
+          <span>
+            <span className="block font-display text-[clamp(1.75rem,4vw,2.5rem)] font-semibold text-navy group-hover:text-primary">
+              facebook.com/nordic.capitals
+            </span>
+            <span className="text-muted-foreground">Message the club or follow match updates</span>
+          </span>
         </a>
       </div>
     </div>

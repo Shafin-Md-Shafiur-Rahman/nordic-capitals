@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { Initials } from "@/components/site/Initials";
+import { PageHeader, SectionHeading } from "@/components/site/ui";
+import { textLink } from "@/components/site/styles";
 import type { Enums } from "@/integrations/supabase/types";
 import { leadershipLabels, squadPhotoUrl } from "@/lib/players";
 import { squadQuery, type SquadPlayer } from "@/lib/site-content";
@@ -41,36 +43,36 @@ function SquadPage() {
   const squad = Route.useLoaderData();
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-16">
-      <h1 className="text-4xl text-navy sm:text-5xl">Squad</h1>
-      <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
+    <div>
+      <PageHeader title="Squad">
         {squad.length > 0
           ? `${squad.length} ${squad.length === 1 ? "player" : "players"} in the Nordic Capitals squad.`
-          : "The squad list is being updated. Check back soon."}{" "}
-        Want to play?{" "}
-        <Link to="/register" className="font-semibold text-primary underline underline-offset-4">
-          Register as a player
-        </Link>
-        .
-      </p>
+          : "The squad list is being updated. Check back soon."}
+      </PageHeader>
 
-      {groups.map(({ role, heading }) => {
-        const players = squad.filter((player) => player.playing_role === role).sort(byLeadership);
-        if (players.length === 0) return null;
-        return (
-          <section key={heading} className="mt-14">
-            <h2 className="flex items-baseline gap-3 border-b-4 border-navy pb-2 text-3xl text-navy">
-              {heading}
-              <span className="text-2xl text-muted-foreground">{players.length}</span>
-            </h2>
-            <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {players.map((player) => (
-                <PlayerCard key={player.player_id} player={player} />
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+      <div className="mx-auto max-w-6xl px-4 pb-24">
+        {groups.map(({ role, heading }) => {
+          const players = squad.filter((player) => player.playing_role === role).sort(byLeadership);
+          if (players.length === 0) return null;
+          return (
+            <section key={heading} className="mt-16">
+              <SectionHeading title={heading} count={players.length} />
+              <ul className="grid sm:grid-cols-2 lg:grid-cols-3">
+                {players.map((player) => (
+                  <PlayerCard key={player.player_id} player={player} />
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+
+        <p className="mt-16 text-lg text-muted-foreground">
+          Want to play for the club?{" "}
+          <Link to="/register" className={textLink}>
+            Register as a player
+          </Link>
+        </p>
+      </div>
     </div>
   );
 }
@@ -81,22 +83,24 @@ function PlayerCard({ player }: { player: SquadPlayer }) {
     .filter(Boolean)
     .join(", ");
   return (
-    <li className="flex items-center gap-4 rounded-xl border border-border bg-card shadow-card transition-all hover:-translate-y-0.5 hover:shadow-lg p-4">
+    <li className="flex items-center gap-4 border-b border-border py-5 sm:pr-6">
       {photo ? (
         <img
           src={photo}
           alt=""
           loading="lazy"
-          className="size-16 shrink-0 rounded-full object-cover ring-2 ring-sky"
+          className="size-16 shrink-0 rounded-full object-cover"
         />
       ) : (
         <Initials name={player.display_name} className="size-16 text-xl" />
       )}
       <div className="min-w-0">
-        <p className="font-semibold text-navy">{player.display_name}</p>
-        {style && <p className="text-sm text-muted-foreground">{style}</p>}
+        <p className="font-display text-2xl leading-tight font-semibold text-navy">
+          {player.display_name}
+        </p>
+        {style && <p className="text-muted-foreground">{style}</p>}
         {player.leadership && (
-          <p className="mt-1.5 inline-block rounded bg-gold px-2 py-0.5 text-xs font-bold text-navy">
+          <p className="mt-1 border-l-[3px] border-gold pl-2 text-sm font-semibold text-navy">
             {leadershipLabels[player.leadership]}
           </p>
         )}

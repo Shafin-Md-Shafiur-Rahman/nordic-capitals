@@ -3,6 +3,7 @@ import { CheckCircle2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/site/ui";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
@@ -54,25 +55,20 @@ function RegisterPage() {
     const email = text(form, "email");
     const postalCode = text(form, "postal_code");
     const photo = form.get("photo");
-    const selfie = form.get("selfie");
 
     if (!firstName || !lastName || !email) return setError("Enter your name and email address.");
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setError("Check your email address.");
     if (postalCode && !/^\d{5}$/.test(postalCode))
       return setError("The postal code should be 5 digits.");
     if (!(photo instanceof File) || photo.size === 0) return setError("Add a profile photo.");
-    if (!(selfie instanceof File) || selfie.size === 0) return setError("Add a selfie.");
-    const photoProblem = checkImage(photo) ?? checkImage(selfie);
+    const photoProblem = checkImage(photo);
     if (photoProblem) return setError(photoProblem);
     if (form.get("consent") !== "on")
       return setError("Please accept how the club uses your details.");
 
     setPending(true);
     try {
-      const [photoPath, selfiePath] = await Promise.all([
-        uploadPrivate(photo),
-        uploadPrivate(selfie),
-      ]);
+      const photoPath = await uploadPrivate(photo);
       const { error: insertError } = await supabase.from("players").insert({
         first_name: firstName,
         last_name: lastName,
@@ -87,7 +83,6 @@ function RegisterPage() {
         playing_style: text(form, "playing_style"),
         is_wicketkeeper: form.get("is_wicketkeeper") === "on",
         registration_photo_path: photoPath,
-        selfie_path: selfiePath,
       });
       if (insertError) {
         console.error(insertError);
@@ -126,165 +121,158 @@ function RegisterPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-16">
-      <h1 className="text-4xl text-navy">Register</h1>
-      <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
+    <div>
+      <PageHeader title="Join the club">
         Want to play for Nordic Capitals? Fill in your details and the club will review your
         registration. Already registered?{" "}
-        <Link to="/signin" className="font-semibold text-primary underline underline-offset-4">
+        <Link
+          to="/signin"
+          className="font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white"
+        >
           Sign in
         </Link>
-        .
-      </p>
+      </PageHeader>
+      <div className="mx-auto max-w-3xl px-4 pt-14 pb-24">
+        <form className="space-y-10" onSubmit={handleSubmit} noValidate>
+          <fieldset className="grid gap-5 sm:grid-cols-2">
+            <legend className="mb-4 font-display text-2xl text-navy">About you</legend>
+            <TextField
+              label="First name"
+              name="first_name"
+              placeholder="e.g. Rakib"
+              required
+              autoComplete="given-name"
+            />
+            <TextField
+              label="Last name"
+              name="last_name"
+              placeholder="e.g. Hasan"
+              required
+              autoComplete="family-name"
+            />
+            <TextField
+              label="Email"
+              name="email"
+              placeholder="name@example.com"
+              type="email"
+              required
+              autoComplete="email"
+            />
+            <TextField
+              label="Phone"
+              name="phone"
+              placeholder="+358 40 123 4567"
+              type="tel"
+              autoComplete="tel"
+              help="e.g. +358 40 123 4567"
+            />
+            <TextField
+              label="WhatsApp"
+              name="whatsapp"
+              placeholder="+358 40 123 4567"
+              type="tel"
+              help="If different from your phone"
+            />
+            <TextField
+              label="Suomi Sports ID"
+              name="suomi_sports_id"
+              placeholder="Optional"
+              help="If you have one"
+            />
+            <TextField
+              label="Address"
+              name="address"
+              placeholder="Street and number"
+              autoComplete="street-address"
+              className="sm:col-span-2"
+            />
+            <TextField
+              label="Postal code"
+              name="postal_code"
+              placeholder="00100"
+              inputMode="numeric"
+              maxLength={5}
+              autoComplete="postal-code"
+            />
+            <TextField
+              label="City"
+              name="city"
+              placeholder="e.g. Helsinki"
+              autoComplete="address-level2"
+            />
+          </fieldset>
 
-      <form className="mt-10 space-y-10" onSubmit={handleSubmit} noValidate>
-        <fieldset className="grid gap-5 sm:grid-cols-2">
-          <legend className="mb-4 font-display text-2xl text-navy">About you</legend>
-          <TextField
-            label="First name"
-            name="first_name"
-            placeholder="e.g. Rakib"
-            required
-            autoComplete="given-name"
-          />
-          <TextField
-            label="Last name"
-            name="last_name"
-            placeholder="e.g. Hasan"
-            required
-            autoComplete="family-name"
-          />
-          <TextField
-            label="Email"
-            name="email"
-            placeholder="name@example.com"
-            type="email"
-            required
-            autoComplete="email"
-          />
-          <TextField
-            label="Phone"
-            name="phone"
-            placeholder="+358 40 123 4567"
-            type="tel"
-            autoComplete="tel"
-            help="e.g. +358 40 123 4567"
-          />
-          <TextField
-            label="WhatsApp"
-            name="whatsapp"
-            placeholder="+358 40 123 4567"
-            type="tel"
-            help="If different from your phone"
-          />
-          <TextField
-            label="Suomi Sports ID"
-            name="suomi_sports_id"
-            placeholder="Optional"
-            help="If you have one"
-          />
-          <TextField
-            label="Address"
-            name="address"
-            placeholder="Street and number"
-            autoComplete="street-address"
-            className="sm:col-span-2"
-          />
-          <TextField
-            label="Postal code"
-            name="postal_code"
-            placeholder="00100"
-            inputMode="numeric"
-            maxLength={5}
-            autoComplete="postal-code"
-          />
-          <TextField
-            label="City"
-            name="city"
-            placeholder="e.g. Helsinki"
-            autoComplete="address-level2"
-          />
-        </fieldset>
+          <fieldset className="grid gap-5 sm:grid-cols-2">
+            <legend className="mb-4 font-display text-2xl text-navy">Cricket</legend>
+            <div className="space-y-2">
+              <Label htmlFor="playing_role">Playing role</Label>
+              <select
+                id="playing_role"
+                name="playing_role"
+                className="field-control h-11"
+                defaultValue=""
+              >
+                <option value="">Choose…</option>
+                {Object.entries(playingRoleLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <TextField
+              label="Playing style"
+              name="playing_style"
+              placeholder="e.g. Right-hand bat, right-arm fast"
+              help="e.g. Right-hand bat, right-arm fast"
+              maxLength={100}
+            />
+            <label className="flex items-center gap-2 sm:col-span-2">
+              <input type="checkbox" name="is_wicketkeeper" className="size-5" />I keep wicket
+            </label>
+          </fieldset>
 
-        <fieldset className="grid gap-5 sm:grid-cols-2">
-          <legend className="mb-4 font-display text-2xl text-navy">Cricket</legend>
-          <div className="space-y-2">
-            <Label htmlFor="playing_role">Playing role</Label>
-            <select
-              id="playing_role"
-              name="playing_role"
-              className="field-control h-11"
-              defaultValue=""
-            >
-              <option value="">Choose…</option>
-              {Object.entries(playingRoleLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <TextField
-            label="Playing style"
-            name="playing_style"
-            placeholder="e.g. Right-hand bat, right-arm fast"
-            help="e.g. Right-hand bat, right-arm fast"
-            maxLength={100}
-          />
-          <label className="flex items-center gap-2 sm:col-span-2">
-            <input type="checkbox" name="is_wicketkeeper" className="size-5" />I keep wicket
+          <fieldset className="grid gap-5 sm:grid-cols-2">
+            <legend className="mb-1 font-display text-2xl text-navy">Photo</legend>
+            <p className="text-muted-foreground sm:col-span-2">PNG, JPG or WebP, up to 5 MB.</p>
+            <TextField
+              label="Profile photo"
+              name="photo"
+              type="file"
+              required
+              accept="image/png,image/jpeg,image/webp"
+              help="A clear head-and-shoulders photo. If you're approved, it's shown on the squad page."
+            />
+          </fieldset>
+
+          <label className="flex items-start gap-3 rounded-xl border border-border bg-card shadow-card p-4">
+            <input type="checkbox" name="consent" className="mt-1 size-5 shrink-0" required />
+            <span className="text-sm">
+              I agree that Nordic Capitals stores these details and my photo to manage my membership
+              and payments. Only club admins can see them, except my name, playing role and profile
+              photo, which are shown on the website if I'm approved.
+            </span>
           </label>
-        </fieldset>
 
-        <fieldset className="grid gap-5 sm:grid-cols-2">
-          <legend className="mb-1 font-display text-2xl text-navy">Photos</legend>
-          <p className="text-muted-foreground sm:col-span-2">PNG, JPG or WebP, up to 5 MB each.</p>
-          <TextField
-            label="Profile photo"
-            name="photo"
-            type="file"
-            required
-            accept="image/png,image/jpeg,image/webp"
-            help="A clear head-and-shoulders photo. If you're approved, it's shown on the squad page."
-          />
-          <TextField
-            label="Selfie"
-            name="selfie"
-            type="file"
-            required
-            accept="image/png,image/jpeg,image/webp"
-            capture="user"
-            help="Taken now, so the club can check it's you. Only club admins see it."
-          />
-        </fieldset>
+          {error && (
+            <p
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+            >
+              {error}
+            </p>
+          )}
 
-        <label className="flex items-start gap-3 rounded-xl border border-border bg-card shadow-card p-4">
-          <input type="checkbox" name="consent" className="mt-1 size-5 shrink-0" required />
-          <span className="text-sm">
-            I agree that Nordic Capitals stores these details and photos to manage my membership and
-            payments. Only club admins can see them, except my name, playing role and profile photo,
-            which are shown on the website if I'm approved.
-          </span>
-        </label>
-
-        {error && (
-          <p
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+          <Button
+            type="submit"
+            size="lg"
+            disabled={pending}
+            className="h-12 px-8 text-base font-semibold"
           >
-            {error}
-          </p>
-        )}
-
-        <Button
-          type="submit"
-          size="lg"
-          disabled={pending}
-          className="h-12 px-8 text-base font-semibold"
-        >
-          {pending ? "Sending…" : "Send registration"}
-        </Button>
-      </form>
+            {pending ? "Sending…" : "Send registration"}
+          </Button>
+        </form>
+      </div>
     </div>
   );
 }

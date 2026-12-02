@@ -4,74 +4,81 @@ import { club } from "@/lib/club-data";
 import { useClubProfile } from "@/lib/club-profile";
 import { ClubBadge } from "./ClubBadge";
 
+const linkClass = "text-white/70 transition-colors hover:text-white";
+
 export function Footer() {
   const profile = useClubProfile();
   const clubName = profile?.clubName ?? club.name;
   return (
     <footer className="bg-navy text-white">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:grid-cols-[1.4fr_1fr_1fr]">
+      <div className="mx-auto grid max-w-6xl gap-12 px-4 pt-16 pb-12 md:grid-cols-[1.6fr_1fr_1fr]">
         <div>
-          <div className="flex items-center gap-3">
-            <ClubBadge
-              className="size-12 rounded-lg bg-white p-1"
-              src={profile?.logoUrl}
-              alt={`${clubName} badge`}
-            />
-            <p className="font-display text-2xl">{clubName}</p>
+          <div className="flex items-center gap-4">
+            <ClubBadge className="size-16" src={profile?.logoUrl} alt="" />
+            <p className="font-display text-3xl font-semibold">{clubName}</p>
           </div>
-          <p className="mt-4 max-w-sm text-white/75">{club.intro}</p>
-          <p className="mt-4 font-display text-xl text-sky">{club.hashtag}</p>
+          <p className="mt-5 max-w-sm text-white/70">{club.intro}</p>
+          <p className="mt-6 font-display text-2xl font-medium text-gold">
+            {club.motto.join(". ")}.
+          </p>
         </div>
 
-        <div>
-          <h2 className="text-xl">Explore</h2>
-          <ul className="mt-3 space-y-2 text-white/75">
+        <nav aria-label="Footer">
+          <h2 className="text-xl text-white">The club</h2>
+          <ul className="mt-4 space-y-2.5">
             <li>
-              <Link to="/teams" className="hover:text-white">
+              <Link to="/teams" className={linkClass}>
                 Squad
               </Link>
             </li>
             <li>
-              <Link to="/fixtures" className="hover:text-white">
+              <Link to="/fixtures" className={linkClass}>
                 Matches
               </Link>
             </li>
             <li>
-              <Link to="/news" className="hover:text-white">
+              <Link to="/news" className={linkClass}>
                 News
               </Link>
             </li>
             <li>
-              <Link to="/about" className="hover:text-white">
-                The club
+              <Link to="/about" className={linkClass}>
+                About and management
               </Link>
             </li>
             <li>
-              <Link to="/signin" className="hover:text-white">
-                Admin sign in
+              <Link to="/register" className={linkClass}>
+                Register as a player
               </Link>
             </li>
           </ul>
-        </div>
+        </nav>
 
         <div>
-          <h2 className="text-xl">Get in touch</h2>
-          <ul className="mt-3 space-y-2 text-white/75">
+          <h2 className="text-xl text-white">Get in touch</h2>
+          <ul className="mt-4 space-y-2.5">
             <li>
-              <a href={`mailto:${club.email}`} className="break-all hover:text-white">
+              <a href={`mailto:${club.email}`} className={`${linkClass} break-all`}>
                 {club.email}
               </a>
             </li>
             <li>
-              <a href={club.facebook} target="_blank" rel="noreferrer" className="hover:text-white">
+              <a href={club.facebook} target="_blank" rel="noreferrer" className={linkClass}>
                 Facebook
               </a>
             </li>
           </ul>
         </div>
       </div>
-      <div className="border-t border-white/15 py-5 text-center text-sm text-white/60">
-        © {new Date().getFullYear()} {clubName} Cricket Club, Finland
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-white/50">
+          <p>
+            © {new Date().getFullYear()} {clubName} Cricket Club, Finland
+          </p>
+          <Link to="/signin" className="transition-colors hover:text-white">
+            Member sign in
+          </Link>
+        </div>
       </div>
     </footer>
   );

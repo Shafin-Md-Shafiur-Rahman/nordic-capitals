@@ -165,11 +165,14 @@ export function PlayerPhotos({ player }: { player: Player }) {
             ) : null
           }
         />
-        <PrivatePhoto
-          title="Selfie"
-          help="For checking who signed up. Only admins can see this."
-          url={privatePhotos?.selfie ?? null}
-        />
+        {/* Only older registrations have a selfie; the sign-up form no longer asks for one. */}
+        {privatePhotos?.selfie && (
+          <PrivatePhoto
+            title="Selfie"
+            help="For checking who signed up. Only admins can see this."
+            url={privatePhotos.selfie}
+          />
+        )}
       </div>
       <div className="mt-3">
         <FormError message={error} />

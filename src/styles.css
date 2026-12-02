@@ -120,26 +120,33 @@
  * Applied to <body>, so the admin dashboard, dialogs and toasts use it too.
  */
 .site-light {
-  --background: oklch(0.982 0.006 250);
-  --foreground: oklch(0.24 0.09 264);
+  /* Palette from the club badge: Baltic navy shield, harbour blue, frost, gold stumps, red ball. */
+  --radius: 0.375rem;
+  --background: oklch(0.99 0.003 250);
+  --foreground: oklch(0.22 0.05 262);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.24 0.09 264);
+  --card-foreground: oklch(0.22 0.05 262);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.24 0.09 264);
-  --primary: oklch(0.46 0.19 263);
-  --primary-foreground: oklch(0.99 0.005 240);
-  --secondary: oklch(0.93 0.035 235);
-  --secondary-foreground: oklch(0.24 0.09 264);
-  --muted: oklch(0.965 0.008 250);
-  --muted-foreground: oklch(0.47 0.035 258);
-  --accent: oklch(0.46 0.19 263);
-  --accent-foreground: oklch(0.99 0.005 240);
-  --border: oklch(0.915 0.012 250);
-  --input: oklch(0.87 0.016 250);
-  --ring: oklch(0.46 0.19 263);
-  --gradient-ice: linear-gradient(135deg, oklch(0.5 0.19 263), oklch(0.32 0.12 264));
-  --shadow-glow: 0 10px 30px oklch(0.46 0.19 263 / 0.18);
-  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --popover-foreground: oklch(0.22 0.05 262);
+  --primary: oklch(0.43 0.12 258);
+  --primary-foreground: oklch(0.99 0.003 250);
+  --secondary: oklch(0.955 0.012 245);
+  --secondary-foreground: oklch(0.22 0.05 262);
+  --muted: oklch(0.965 0.006 250);
+  --muted-foreground: oklch(0.47 0.03 258);
+  --accent: oklch(0.43 0.12 258);
+  --accent-foreground: oklch(0.99 0.003 250);
+  --border: oklch(0.91 0.01 250);
+  --input: oklch(0.86 0.014 250);
+  --ring: oklch(0.43 0.12 258);
+  --navy: oklch(0.22 0.05 262);
+  --sky: oklch(0.9 0.03 240);
+  --gold: oklch(0.73 0.12 85);
+  --ball: oklch(0.5 0.19 25);
+  --gradient-ice: linear-gradient(135deg, oklch(0.43 0.12 258), oklch(0.22 0.05 262));
+  --shadow-glow: 0 1px 2px oklch(0.22 0.05 262 / 0.06);
+  --font-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
   background-color: var(--background);
   color: var(--foreground);
 }
@@ -188,7 +195,7 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-body);
-    font-feature-settings: "cv11", "ss01";
+    font-feature-settings: "kern", "tnum";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -200,9 +207,9 @@
   h3,
   .font-display {
     font-family: var(--font-display);
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.15;
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.05;
     text-wrap: balance;
   }
 
@@ -216,9 +223,8 @@
   }
 
   h1 {
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    line-height: 1.08;
+    font-weight: 700;
+    line-height: 0.95;
   }
 }
 
