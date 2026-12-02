@@ -25,22 +25,27 @@ export const Route = createFileRoute("/teams")({
   component: SquadPage,
 });
 
-const groups: { role: Enums<"playing_role"> | null; heading: string }[] = [
+const groups: { role: Enums<"playing_role">; heading: string }[] = [
   { role: "batter", heading: "Batters" },
   { role: "all_rounder", heading: "All-rounders" },
   { role: "bowler", heading: "Bowlers" },
-  { role: null, heading: "Players" },
 ];
 
-// Captain first, then vice-captain, then everyone else by name.
+// Captain before vice-captain.
 function byLeadership(a: SquadPlayer, b: SquadPlayer) {
-  const rank = (p: SquadPlayer) =>
-    p.leadership === "captain" ? 0 : p.leadership === "vice_captain" ? 1 : 2;
-  return rank(a) - rank(b) || a.display_name.localeCompare(b.display_name);
+  const rank = (p: SquadPlayer) => (p.leadership === "captain" ? 0 : 1);
+  return rank(a) - rank(b) || byName(a, b);
+}
+
+function byName(a: SquadPlayer, b: SquadPlayer) {
+  return a.display_name.localeCompare(b.display_name);
 }
 
 function SquadPage() {
   const squad = Route.useLoaderData();
+  // Captain and vice-captain first, then everyone else by playing role.
+  const leaders = squad.filter((player) => player.leadership).sort(byLeadership);
+  const rest = squad.filter((player) => !player.leadership);
 
   return (
     <div>
@@ -51,8 +56,19 @@ function SquadPage() {
       </PageHeader>
 
       <div className="mx-auto max-w-6xl px-4 pb-24">
+        {leaders.length > 0 && (
+          <section className="mt-16">
+            <SectionHeading title="Team leaders" />
+            <ul className="grid sm:grid-cols-2 lg:grid-cols-3">
+              {leaders.map((player) => (
+                <PlayerCard key={player.player_id} player={player} />
+              ))}
+            </ul>
+          </section>
+        )}
+
         {groups.map(({ role, heading }) => {
-          const players = squad.filter((player) => player.playing_role === role).sort(byLeadership);
+          const players = rest.filter((player) => player.playing_role === role).sort(byName);
           if (players.length === 0) return null;
           return (
             <section key={heading} className="mt-16">

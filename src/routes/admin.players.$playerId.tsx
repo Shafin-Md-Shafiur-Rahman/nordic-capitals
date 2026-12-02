@@ -53,7 +53,7 @@ function usePlayer(playerId: string) {
   return useQuery({
     queryKey: ["player", playerId],
     queryFn: async () => {
-      const [player, balance, charges, transactions, memberships] = await Promise.all([
+      const [player, balance, charges, transactions, memberships, plans] = await Promise.all([
         supabase.from("players").select("*").eq("id", playerId).maybeSingle(),
         supabase.from("player_balances").select("*").eq("player_id", playerId).maybeSingle(),
         supabase
@@ -69,8 +69,9 @@ function usePlayer(playerId: string) {
           .order("created_at", { ascending: false }),
         supabase
           .from("subscription_members")
-          .select("subscriptions(id, name, amount, status)")
+          .select("start_month, subscriptions(id, name, amount, status)")
           .eq("player_id", playerId),
+        supabase.from("subscriptions").select("id, name, amount, status").order("name"),
       ]);
       return {
         player: unwrap(player),
@@ -78,8 +79,9 @@ function usePlayer(playerId: string) {
         charges: unwrap(charges),
         transactions: unwrap(transactions),
         subscriptions: unwrap(memberships)
-          .map((m) => m.subscriptions)
-          .filter((s) => s !== null),
+          .filter((m) => m.subscriptions !== null)
+          .map((m) => ({ ...m.subscriptions!, start_month: m.start_month })),
+        plans: unwrap(plans),
       };
     },
   });
@@ -355,21 +357,25 @@ function PaymentsTab({
         />
       </div>
 
-      <p className="mt-4 text-sm text-muted-foreground">
-        Subscriptions:{" "}
-        {subscriptions.length === 0
-          ? "none"
-          : subscriptions
-              .map(
-                (s) =>
-                  `${s.name} (${formatMoney(s.amount)}/month${s.status === "active" ? "" : `, ${s.status}`})`,
-              )
-              .join(", ")}
-        .{" "}
-        <Link to="/admin/subscriptions" className="underline underline-offset-4">
-          Manage subscriptions
-        </Link>
-      </p>
+      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
+        <p>
+          Plan:{" "}
+          {subscriptions.length === 0
+            ? "none"
+            : subscriptions
+                .map(
+                  (s) =>
+                    `${s.name} (${formatMoney(s.amount)}/month from ${formatMonth(s.start_month)}${s.status === "active" ? "" : `, ${s.status}`})`,
+                )
+                .join(", ")}
+          . Earlier charges and payments stay below when the plan changes.
+        </p>
+        <ChangePlanButton
+          playerId={player.id}
+          plans={data.plans}
+          currentId={subscriptions[0]?.id ?? null}
+        />
+      </div>
 
       <div className="mt-6 flex flex-wrap gap-2">
         <RecordPaymentButton playerId={player.id} />
@@ -557,6 +563,63 @@ function AddChargeButton({ playerId }: { playerId: string }) {
     >
       <Field label="Description" name="description" required autoComplete="off" />
       <Field label="Amount (€)" name="amount" inputMode="decimal" required autoComplete="off" />
+    </FormDialog>
+  );
+}
+
+function ChangePlanButton({
+  playerId,
+  plans,
+  currentId,
+}: {
+  playerId: string;
+  plans: PlayerData["plans"];
+  currentId: string | null;
+}) {
+  const queryClient = useQueryClient();
+  return (
+    <FormDialog
+      title="Change plan"
+      description="Moving to another plan keeps every earlier charge and payment. Months from the new start month are charged on the new plan instead of the old one."
+      submitLabel="Save plan"
+      trigger={
+        <Button variant="secondary" size="sm">
+          Change plan
+        </Button>
+      }
+      onSubmit={async (form) => {
+        const planId = String(form.get("plan") ?? "");
+        const startMonth = String(form.get("start_month") ?? "");
+        if (planId && !/^\d{4}-\d{2}$/.test(startMonth)) return "Pick the first month to charge.";
+        const { error } = await supabase.rpc("set_player_subscription", {
+          p_player_id: playerId,
+          p_subscription_id: (planId || null) as string,
+          ...(planId ? { p_start_month: monthToDate(startMonth) } : {}),
+        });
+        if (error) return describeError(error);
+        await queryClient.invalidateQueries();
+        toast.success(planId ? "Plan saved" : "Removed from plan");
+        return null;
+      }}
+    >
+      <SelectField label="Plan" name="plan" defaultValue={currentId ?? ""}>
+        <option value="">No plan</option>
+        {plans
+          .filter((p) => p.status !== "ended" || p.id === currentId)
+          .map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}, {formatMoney(p.amount)} a month
+              {p.status === "active" ? "" : ` (${p.status})`}
+            </option>
+          ))}
+      </SelectField>
+      <Field
+        label="First month on this plan"
+        name="start_month"
+        type="month"
+        defaultValue={thisMonth()}
+        help="For a player joining late in the year, pick the month they start."
+      />
     </FormDialog>
   );
 }
