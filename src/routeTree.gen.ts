@@ -11,11 +11,34 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as FixturesRouteImport } from './routes/fixtures'
 import { Route as NewsRouteImport } from './routes/news'
+import { Route as PortalRouteImport } from './routes/portal'
+import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SigninRouteImport } from './routes/signin'
 import { Route as TeamsRouteImport } from './routes/teams'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminAccountRouteImport } from './routes/admin.account'
+import { Route as AdminAdminsRouteImport } from './routes/admin.admins'
+import { Route as AdminClaimsRouteImport } from './routes/admin.claims'
+import { Route as AdminClubRouteImport } from './routes/admin.club'
+import { Route as AdminEventsRouteImport } from './routes/admin.events'
+import { Route as AdminFinanceRouteImport } from './routes/admin.finance'
+import { Route as AdminManagementRouteImport } from './routes/admin.management'
+import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
+import { Route as AdminPartnersRouteImport } from './routes/admin.partners'
+import { Route as AdminPaymentAccountRouteImport } from './routes/admin.payment-account'
+import { Route as AdminPermissionsRouteImport } from './routes/admin.permissions'
+import { Route as AdminRegistrationsRouteImport } from './routes/admin.registrations'
+import { Route as AdminReportsRouteImport } from './routes/admin.reports'
+import { Route as AdminSubscriptionsRouteImport } from './routes/admin.subscriptions'
+import { Route as PortalIndexRouteImport } from './routes/portal.index'
+import { Route as PortalAccountRouteImport } from './routes/portal.account'
+import { Route as PortalExpensesRouteImport } from './routes/portal.expenses'
+import { Route as AdminPlayersIndexRouteImport } from './routes/admin.players.index'
+import { Route as AdminPlayersPlayerIdRouteImport } from './routes/admin.players.$playerId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -25,6 +48,11 @@ const IndexRoute = IndexRouteImport.update({
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -42,6 +70,16 @@ const NewsRoute = NewsRouteImport.update({
   path: '/news',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PortalRoute = PortalRouteImport.update({
+  id: '/portal',
+  path: '/portal',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegisterRoute = RegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SigninRoute = SigninRouteImport.update({
   id: '/signin',
   path: '/signin',
@@ -52,15 +90,138 @@ const TeamsRoute = TeamsRouteImport.update({
   path: '/teams',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAccountRoute = AdminAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAdminsRoute = AdminAdminsRouteImport.update({
+  id: '/admins',
+  path: '/admins',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminClaimsRoute = AdminClaimsRouteImport.update({
+  id: '/claims',
+  path: '/claims',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminClubRoute = AdminClubRouteImport.update({
+  id: '/club',
+  path: '/club',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminEventsRoute = AdminEventsRouteImport.update({
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminFinanceRoute = AdminFinanceRouteImport.update({
+  id: '/finance',
+  path: '/finance',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminManagementRoute = AdminManagementRouteImport.update({
+  id: '/management',
+  path: '/management',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPartnersRoute = AdminPartnersRouteImport.update({
+  id: '/partners',
+  path: '/partners',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPaymentAccountRoute = AdminPaymentAccountRouteImport.update({
+  id: '/payment-account',
+  path: '/payment-account',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPermissionsRoute = AdminPermissionsRouteImport.update({
+  id: '/permissions',
+  path: '/permissions',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminRegistrationsRoute = AdminRegistrationsRouteImport.update({
+  id: '/registrations',
+  path: '/registrations',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminReportsRoute = AdminReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSubscriptionsRoute = AdminSubscriptionsRouteImport.update({
+  id: '/subscriptions',
+  path: '/subscriptions',
+  getParentRoute: () => AdminRoute,
+} as any)
+const PortalIndexRoute = PortalIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalAccountRoute = PortalAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalExpensesRoute = PortalExpensesRouteImport.update({
+  id: '/expenses',
+  path: '/expenses',
+  getParentRoute: () => PortalRoute,
+} as any)
+const AdminPlayersIndexRoute = AdminPlayersIndexRouteImport.update({
+  id: '/players/',
+  path: '/players/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPlayersPlayerIdRoute = AdminPlayersPlayerIdRouteImport.update({
+  id: '/players/$playerId',
+  path: '/players/$playerId',
+  getParentRoute: () => AdminRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/admin': typeof AdminRouteWithChildren
   '/contact': typeof ContactRoute
   '/fixtures': typeof FixturesRoute
   '/news': typeof NewsRoute
+  '/portal': typeof PortalRouteWithChildren
+  '/register': typeof RegisterRoute
   '/signin': typeof SigninRoute
   '/teams': typeof TeamsRoute
+  '/admin/account': typeof AdminAccountRoute
+  '/admin/admins': typeof AdminAdminsRoute
+  '/admin/claims': typeof AdminClaimsRoute
+  '/admin/club': typeof AdminClubRoute
+  '/admin/events': typeof AdminEventsRoute
+  '/admin/finance': typeof AdminFinanceRoute
+  '/admin/management': typeof AdminManagementRoute
+  '/admin/notifications': typeof AdminNotificationsRoute
+  '/admin/partners': typeof AdminPartnersRoute
+  '/admin/payment-account': typeof AdminPaymentAccountRoute
+  '/admin/permissions': typeof AdminPermissionsRoute
+  '/admin/registrations': typeof AdminRegistrationsRoute
+  '/admin/reports': typeof AdminReportsRoute
+  '/admin/subscriptions': typeof AdminSubscriptionsRoute
+  '/portal/account': typeof PortalAccountRoute
+  '/portal/expenses': typeof PortalExpensesRoute
+  '/admin/': typeof AdminIndexRoute
+  '/portal/': typeof PortalIndexRoute
+  '/admin/players/$playerId': typeof AdminPlayersPlayerIdRoute
+  '/admin/players/': typeof AdminPlayersIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -68,42 +229,169 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/fixtures': typeof FixturesRoute
   '/news': typeof NewsRoute
+  '/register': typeof RegisterRoute
   '/signin': typeof SigninRoute
   '/teams': typeof TeamsRoute
+  '/admin/account': typeof AdminAccountRoute
+  '/admin/admins': typeof AdminAdminsRoute
+  '/admin/claims': typeof AdminClaimsRoute
+  '/admin/club': typeof AdminClubRoute
+  '/admin/events': typeof AdminEventsRoute
+  '/admin/finance': typeof AdminFinanceRoute
+  '/admin/management': typeof AdminManagementRoute
+  '/admin/notifications': typeof AdminNotificationsRoute
+  '/admin/partners': typeof AdminPartnersRoute
+  '/admin/payment-account': typeof AdminPaymentAccountRoute
+  '/admin/permissions': typeof AdminPermissionsRoute
+  '/admin/registrations': typeof AdminRegistrationsRoute
+  '/admin/reports': typeof AdminReportsRoute
+  '/admin/subscriptions': typeof AdminSubscriptionsRoute
+  '/portal/account': typeof PortalAccountRoute
+  '/portal/expenses': typeof PortalExpensesRoute
+  '/admin': typeof AdminIndexRoute
+  '/portal': typeof PortalIndexRoute
+  '/admin/players/$playerId': typeof AdminPlayersPlayerIdRoute
+  '/admin/players': typeof AdminPlayersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/admin': typeof AdminRouteWithChildren
   '/contact': typeof ContactRoute
   '/fixtures': typeof FixturesRoute
   '/news': typeof NewsRoute
+  '/portal': typeof PortalRouteWithChildren
+  '/register': typeof RegisterRoute
   '/signin': typeof SigninRoute
   '/teams': typeof TeamsRoute
+  '/admin/account': typeof AdminAccountRoute
+  '/admin/admins': typeof AdminAdminsRoute
+  '/admin/claims': typeof AdminClaimsRoute
+  '/admin/club': typeof AdminClubRoute
+  '/admin/events': typeof AdminEventsRoute
+  '/admin/finance': typeof AdminFinanceRoute
+  '/admin/management': typeof AdminManagementRoute
+  '/admin/notifications': typeof AdminNotificationsRoute
+  '/admin/partners': typeof AdminPartnersRoute
+  '/admin/payment-account': typeof AdminPaymentAccountRoute
+  '/admin/permissions': typeof AdminPermissionsRoute
+  '/admin/registrations': typeof AdminRegistrationsRoute
+  '/admin/reports': typeof AdminReportsRoute
+  '/admin/subscriptions': typeof AdminSubscriptionsRoute
+  '/portal/account': typeof PortalAccountRoute
+  '/portal/expenses': typeof PortalExpensesRoute
+  '/admin/': typeof AdminIndexRoute
+  '/portal/': typeof PortalIndexRoute
+  '/admin/players/$playerId': typeof AdminPlayersPlayerIdRoute
+  '/admin/players/': typeof AdminPlayersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/about' | '/contact' | '/fixtures' | '/news' | '/signin' | '/teams'
+    | '/'
+    | '/about'
+    | '/admin'
+    | '/contact'
+    | '/fixtures'
+    | '/news'
+    | '/portal'
+    | '/register'
+    | '/signin'
+    | '/teams'
+    | '/admin/account'
+    | '/admin/admins'
+    | '/admin/claims'
+    | '/admin/club'
+    | '/admin/events'
+    | '/admin/finance'
+    | '/admin/management'
+    | '/admin/notifications'
+    | '/admin/partners'
+    | '/admin/payment-account'
+    | '/admin/permissions'
+    | '/admin/registrations'
+    | '/admin/reports'
+    | '/admin/subscriptions'
+    | '/portal/account'
+    | '/portal/expenses'
+    | '/admin/'
+    | '/portal/'
+    | '/admin/players/$playerId'
+    | '/admin/players/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/about' | '/contact' | '/fixtures' | '/news' | '/signin' | '/teams'
-  id:
-    | '__root__'
+  to:
     | '/'
     | '/about'
     | '/contact'
     | '/fixtures'
     | '/news'
+    | '/register'
     | '/signin'
     | '/teams'
+    | '/admin/account'
+    | '/admin/admins'
+    | '/admin/claims'
+    | '/admin/club'
+    | '/admin/events'
+    | '/admin/finance'
+    | '/admin/management'
+    | '/admin/notifications'
+    | '/admin/partners'
+    | '/admin/payment-account'
+    | '/admin/permissions'
+    | '/admin/registrations'
+    | '/admin/reports'
+    | '/admin/subscriptions'
+    | '/portal/account'
+    | '/portal/expenses'
+    | '/admin'
+    | '/portal'
+    | '/admin/players/$playerId'
+    | '/admin/players'
+  id:
+    | '__root__'
+    | '/'
+    | '/about'
+    | '/admin'
+    | '/contact'
+    | '/fixtures'
+    | '/news'
+    | '/portal'
+    | '/register'
+    | '/signin'
+    | '/teams'
+    | '/admin/account'
+    | '/admin/admins'
+    | '/admin/claims'
+    | '/admin/club'
+    | '/admin/events'
+    | '/admin/finance'
+    | '/admin/management'
+    | '/admin/notifications'
+    | '/admin/partners'
+    | '/admin/payment-account'
+    | '/admin/permissions'
+    | '/admin/registrations'
+    | '/admin/reports'
+    | '/admin/subscriptions'
+    | '/portal/account'
+    | '/portal/expenses'
+    | '/admin/'
+    | '/portal/'
+    | '/admin/players/$playerId'
+    | '/admin/players/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
+  AdminRoute: typeof AdminRouteWithChildren
   ContactRoute: typeof ContactRoute
   FixturesRoute: typeof FixturesRoute
   NewsRoute: typeof NewsRoute
+  PortalRoute: typeof PortalRouteWithChildren
+  RegisterRoute: typeof RegisterRoute
   SigninRoute: typeof SigninRoute
   TeamsRoute: typeof TeamsRoute
 }
@@ -122,6 +410,13 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -145,6 +440,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NewsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/portal': {
+      id: '/portal'
+      path: '/portal'
+      fullPath: '/portal'
+      preLoaderRoute: typeof PortalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/register': {
+      id: '/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/signin': {
       id: '/signin'
       path: '/signin'
@@ -159,15 +468,215 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeamsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/account': {
+      id: '/admin/account'
+      path: '/account'
+      fullPath: '/admin/account'
+      preLoaderRoute: typeof AdminAccountRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/admins': {
+      id: '/admin/admins'
+      path: '/admins'
+      fullPath: '/admin/admins'
+      preLoaderRoute: typeof AdminAdminsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/claims': {
+      id: '/admin/claims'
+      path: '/claims'
+      fullPath: '/admin/claims'
+      preLoaderRoute: typeof AdminClaimsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/club': {
+      id: '/admin/club'
+      path: '/club'
+      fullPath: '/admin/club'
+      preLoaderRoute: typeof AdminClubRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/events': {
+      id: '/admin/events'
+      path: '/events'
+      fullPath: '/admin/events'
+      preLoaderRoute: typeof AdminEventsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/finance': {
+      id: '/admin/finance'
+      path: '/finance'
+      fullPath: '/admin/finance'
+      preLoaderRoute: typeof AdminFinanceRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/management': {
+      id: '/admin/management'
+      path: '/management'
+      fullPath: '/admin/management'
+      preLoaderRoute: typeof AdminManagementRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/notifications': {
+      id: '/admin/notifications'
+      path: '/notifications'
+      fullPath: '/admin/notifications'
+      preLoaderRoute: typeof AdminNotificationsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/partners': {
+      id: '/admin/partners'
+      path: '/partners'
+      fullPath: '/admin/partners'
+      preLoaderRoute: typeof AdminPartnersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/payment-account': {
+      id: '/admin/payment-account'
+      path: '/payment-account'
+      fullPath: '/admin/payment-account'
+      preLoaderRoute: typeof AdminPaymentAccountRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/permissions': {
+      id: '/admin/permissions'
+      path: '/permissions'
+      fullPath: '/admin/permissions'
+      preLoaderRoute: typeof AdminPermissionsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/registrations': {
+      id: '/admin/registrations'
+      path: '/registrations'
+      fullPath: '/admin/registrations'
+      preLoaderRoute: typeof AdminRegistrationsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/reports': {
+      id: '/admin/reports'
+      path: '/reports'
+      fullPath: '/admin/reports'
+      preLoaderRoute: typeof AdminReportsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/subscriptions': {
+      id: '/admin/subscriptions'
+      path: '/subscriptions'
+      fullPath: '/admin/subscriptions'
+      preLoaderRoute: typeof AdminSubscriptionsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/portal/': {
+      id: '/portal/'
+      path: '/'
+      fullPath: '/portal/'
+      preLoaderRoute: typeof PortalIndexRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/account': {
+      id: '/portal/account'
+      path: '/account'
+      fullPath: '/portal/account'
+      preLoaderRoute: typeof PortalAccountRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/expenses': {
+      id: '/portal/expenses'
+      path: '/expenses'
+      fullPath: '/portal/expenses'
+      preLoaderRoute: typeof PortalExpensesRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/admin/players/': {
+      id: '/admin/players/'
+      path: '/players'
+      fullPath: '/admin/players/'
+      preLoaderRoute: typeof AdminPlayersIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/players/$playerId': {
+      id: '/admin/players/$playerId'
+      path: '/players/$playerId'
+      fullPath: '/admin/players/$playerId'
+      preLoaderRoute: typeof AdminPlayersPlayerIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
   }
 }
+
+interface AdminRouteChildren {
+  AdminAccountRoute: typeof AdminAccountRoute
+  AdminAdminsRoute: typeof AdminAdminsRoute
+  AdminClaimsRoute: typeof AdminClaimsRoute
+  AdminClubRoute: typeof AdminClubRoute
+  AdminEventsRoute: typeof AdminEventsRoute
+  AdminFinanceRoute: typeof AdminFinanceRoute
+  AdminManagementRoute: typeof AdminManagementRoute
+  AdminNotificationsRoute: typeof AdminNotificationsRoute
+  AdminPartnersRoute: typeof AdminPartnersRoute
+  AdminPaymentAccountRoute: typeof AdminPaymentAccountRoute
+  AdminPermissionsRoute: typeof AdminPermissionsRoute
+  AdminRegistrationsRoute: typeof AdminRegistrationsRoute
+  AdminReportsRoute: typeof AdminReportsRoute
+  AdminSubscriptionsRoute: typeof AdminSubscriptionsRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+  AdminPlayersPlayerIdRoute: typeof AdminPlayersPlayerIdRoute
+  AdminPlayersIndexRoute: typeof AdminPlayersIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminAccountRoute: AdminAccountRoute,
+  AdminAdminsRoute: AdminAdminsRoute,
+  AdminClaimsRoute: AdminClaimsRoute,
+  AdminClubRoute: AdminClubRoute,
+  AdminEventsRoute: AdminEventsRoute,
+  AdminFinanceRoute: AdminFinanceRoute,
+  AdminManagementRoute: AdminManagementRoute,
+  AdminNotificationsRoute: AdminNotificationsRoute,
+  AdminPartnersRoute: AdminPartnersRoute,
+  AdminPaymentAccountRoute: AdminPaymentAccountRoute,
+  AdminPermissionsRoute: AdminPermissionsRoute,
+  AdminRegistrationsRoute: AdminRegistrationsRoute,
+  AdminReportsRoute: AdminReportsRoute,
+  AdminSubscriptionsRoute: AdminSubscriptionsRoute,
+  AdminIndexRoute: AdminIndexRoute,
+  AdminPlayersPlayerIdRoute: AdminPlayersPlayerIdRoute,
+  AdminPlayersIndexRoute: AdminPlayersIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
+interface PortalRouteChildren {
+  PortalAccountRoute: typeof PortalAccountRoute
+  PortalExpensesRoute: typeof PortalExpensesRoute
+  PortalIndexRoute: typeof PortalIndexRoute
+}
+
+const PortalRouteChildren: PortalRouteChildren = {
+  PortalAccountRoute: PortalAccountRoute,
+  PortalExpensesRoute: PortalExpensesRoute,
+  PortalIndexRoute: PortalIndexRoute,
+}
+
+const PortalRouteWithChildren =
+  PortalRoute._addFileChildren(PortalRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
+  AdminRoute: AdminRouteWithChildren,
   ContactRoute: ContactRoute,
   FixturesRoute: FixturesRoute,
   NewsRoute: NewsRoute,
+  PortalRoute: PortalRouteWithChildren,
+  RegisterRoute: RegisterRoute,
   SigninRoute: SigninRoute,
   TeamsRoute: TeamsRoute,
 }

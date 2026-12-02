@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { news } from "@/lib/club-data";
 
-const title = "Club News — Nordic Capitals Cricket Club";
+import { club, news } from "@/lib/club-data";
+
+const title = "News — Nordic Capitals Cricket Club";
 const description =
-  "Latest announcements, match reports and community updates from Nordic Capitals Cricket Club in Finland.";
+  "Club news from Nordic Capitals: matches, new players, the 2027 managing board and community events.";
 
 export const Route = createFileRoute("/news")({
   head: () => ({
@@ -19,17 +20,33 @@ export const Route = createFileRoute("/news")({
 
 function NewsPage() {
   return (
-    <div className="mx-auto max-w-4xl px-4 py-16">
-      <h1 className="text-5xl tracking-widest">Club News</h1>
-      <div className="mt-10 space-y-8">
-        {news.map((n) => (
-          <article key={n.title} className="rounded-lg border border-border bg-card p-6">
-            <p className="text-xs uppercase tracking-widest text-accent">{n.date}</p>
-            <h2 className="mt-2 text-2xl leading-tight">{n.title}</h2>
-            <p className="mt-3 text-muted-foreground">{n.excerpt}</p>
-          </article>
+    <div className="mx-auto max-w-3xl px-4 py-16">
+      <h1 className="text-4xl text-navy sm:text-5xl">Club news</h1>
+      <p className="mt-4 text-lg text-muted-foreground">
+        Highlights from the club's Facebook page.{" "}
+        <a
+          href={club.facebook}
+          target="_blank"
+          rel="noreferrer"
+          className="font-semibold text-primary underline"
+        >
+          See every post on Facebook
+        </a>
+        .
+      </p>
+      <ol className="mt-12 border-l-4 border-sky">
+        {news.map((item) => (
+          <li key={item.title} className="relative pb-10 pl-7 last:pb-0">
+            <span
+              aria-hidden
+              className="absolute top-1.5 -left-[10px] size-4 rounded-full border-4 border-background bg-navy"
+            />
+            <p className="text-sm font-semibold text-primary">{item.date}</p>
+            <h2 className="mt-1 text-2xl text-navy">{item.title}</h2>
+            <p className="mt-2 text-muted-foreground">{item.summary}</p>
+          </li>
         ))}
-      </div>
+      </ol>
     </div>
   );
 }

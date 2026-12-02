@@ -1,0 +1,320 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { CheckCircle2 } from "lucide-react";
+import { useState, type FormEvent } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { supabase } from "@/integrations/supabase/client";
+import type { Enums } from "@/integrations/supabase/types";
+import { checkImage, IMAGE_TYPES, PLAYER_FILES_BUCKET, playingRoleLabels } from "@/lib/players";
+
+const title = "Register as a player — Nordic Capitals Cricket Club";
+const description = "Sign up to play cricket with Nordic Capitals in Finland.";
+
+export const Route = createFileRoute("/register")({
+  head: () => ({
+    meta: [
+      { title },
+      { name: "description", content: description },
+      { property: "og:title", content: title },
+      { property: "og:description", content: description },
+    ],
+  }),
+  component: RegisterPage,
+});
+
+function text(form: FormData, name: string) {
+  const value = String(form.get(name) ?? "").trim();
+  return value === "" ? null : value;
+}
+
+/** Uploads a sign-up photo to the private bucket. Visitors can add files but never read them. */
+async function uploadPrivate(file: File) {
+  const path = `registrations/${crypto.randomUUID()}.${IMAGE_TYPES[file.type]}`;
+  const { error } = await supabase.storage
+    .from(PLAYER_FILES_BUCKET)
+    .upload(path, file, { contentType: file.type });
+  if (error) throw new Error("A photo couldn't be uploaded. Try a smaller image.");
+  return path;
+}
+
+function RegisterPage() {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setError(null);
+
+    const firstName = text(form, "first_name");
+    const lastName = text(form, "last_name");
+    const email = text(form, "email");
+    const postalCode = text(form, "postal_code");
+    const photo = form.get("photo");
+    const selfie = form.get("selfie");
+
+    if (!firstName || !lastName || !email) return setError("Enter your name and email address.");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setError("Check your email address.");
+    if (postalCode && !/^\d{5}$/.test(postalCode))
+      return setError("The postal code should be 5 digits.");
+    if (!(photo instanceof File) || photo.size === 0) return setError("Add a profile photo.");
+    if (!(selfie instanceof File) || selfie.size === 0) return setError("Add a selfie.");
+    const photoProblem = checkImage(photo) ?? checkImage(selfie);
+    if (photoProblem) return setError(photoProblem);
+    if (form.get("consent") !== "on")
+      return setError("Please accept how the club uses your details.");
+
+    setPending(true);
+    try {
+      const [photoPath, selfiePath] = await Promise.all([
+        uploadPrivate(photo),
+        uploadPrivate(selfie),
+      ]);
+      const { error: insertError } = await supabase.from("players").insert({
+        first_name: firstName,
+        last_name: lastName,
+        email,
+        phone: text(form, "phone"),
+        whatsapp: text(form, "whatsapp"),
+        suomi_sports_id: text(form, "suomi_sports_id"),
+        address: text(form, "address"),
+        postal_code: postalCode,
+        city: text(form, "city"),
+        playing_role: (text(form, "playing_role") as Enums<"playing_role"> | null) ?? null,
+        playing_style: text(form, "playing_style"),
+        is_wicketkeeper: form.get("is_wicketkeeper") === "on",
+        registration_photo_path: photoPath,
+        selfie_path: selfiePath,
+      });
+      if (insertError) {
+        console.error(insertError);
+        throw new Error(
+          insertError.code === "23514"
+            ? "Some details aren't valid. Check your email, phone numbers and postal code."
+            : "Your registration couldn't be sent. Try again in a moment.",
+        );
+      }
+      setDone(firstName);
+      window.scrollTo({ top: 0 });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (done) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-20">
+        <CheckCircle2 className="size-12 text-emerald-600" aria-hidden />
+        <h1 className="mt-4 text-4xl text-navy">Thanks, {done}!</h1>
+        <p className="mt-4 text-lg text-muted-foreground">
+          Your registration has been sent to the club. Once an admin approves it, you'll get a link
+          to set up your player account, where you can see your payments and submit expenses.
+        </p>
+        <Link
+          to="/"
+          className="mt-8 inline-block font-semibold text-primary underline underline-offset-4"
+        >
+          Back to the home page
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-16">
+      <h1 className="text-4xl text-navy">Register</h1>
+      <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
+        Want to play for Nordic Capitals? Fill in your details and the club will review your
+        registration. Already registered?{" "}
+        <Link to="/signin" className="font-semibold text-primary underline underline-offset-4">
+          Sign in
+        </Link>
+        .
+      </p>
+
+      <form className="mt-10 space-y-10" onSubmit={handleSubmit} noValidate>
+        <fieldset className="grid gap-5 sm:grid-cols-2">
+          <legend className="mb-4 font-display text-2xl text-navy">About you</legend>
+          <TextField
+            label="First name"
+            name="first_name"
+            placeholder="e.g. Rakib"
+            required
+            autoComplete="given-name"
+          />
+          <TextField
+            label="Last name"
+            name="last_name"
+            placeholder="e.g. Hasan"
+            required
+            autoComplete="family-name"
+          />
+          <TextField
+            label="Email"
+            name="email"
+            placeholder="name@example.com"
+            type="email"
+            required
+            autoComplete="email"
+          />
+          <TextField
+            label="Phone"
+            name="phone"
+            placeholder="+358 40 123 4567"
+            type="tel"
+            autoComplete="tel"
+            help="e.g. +358 40 123 4567"
+          />
+          <TextField
+            label="WhatsApp"
+            name="whatsapp"
+            placeholder="+358 40 123 4567"
+            type="tel"
+            help="If different from your phone"
+          />
+          <TextField
+            label="Suomi Sports ID"
+            name="suomi_sports_id"
+            placeholder="Optional"
+            help="If you have one"
+          />
+          <TextField
+            label="Address"
+            name="address"
+            placeholder="Street and number"
+            autoComplete="street-address"
+            className="sm:col-span-2"
+          />
+          <TextField
+            label="Postal code"
+            name="postal_code"
+            placeholder="00100"
+            inputMode="numeric"
+            maxLength={5}
+            autoComplete="postal-code"
+          />
+          <TextField
+            label="City"
+            name="city"
+            placeholder="e.g. Helsinki"
+            autoComplete="address-level2"
+          />
+        </fieldset>
+
+        <fieldset className="grid gap-5 sm:grid-cols-2">
+          <legend className="mb-4 font-display text-2xl text-navy">Cricket</legend>
+          <div className="space-y-2">
+            <Label htmlFor="playing_role">Playing role</Label>
+            <select
+              id="playing_role"
+              name="playing_role"
+              className="field-control h-11"
+              defaultValue=""
+            >
+              <option value="">Choose…</option>
+              {Object.entries(playingRoleLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <TextField
+            label="Playing style"
+            name="playing_style"
+            placeholder="e.g. Right-hand bat, right-arm fast"
+            help="e.g. Right-hand bat, right-arm fast"
+            maxLength={100}
+          />
+          <label className="flex items-center gap-2 sm:col-span-2">
+            <input type="checkbox" name="is_wicketkeeper" className="size-5" />I keep wicket
+          </label>
+        </fieldset>
+
+        <fieldset className="grid gap-5 sm:grid-cols-2">
+          <legend className="mb-1 font-display text-2xl text-navy">Photos</legend>
+          <p className="text-muted-foreground sm:col-span-2">PNG, JPG or WebP, up to 5 MB each.</p>
+          <TextField
+            label="Profile photo"
+            name="photo"
+            type="file"
+            required
+            accept="image/png,image/jpeg,image/webp"
+            help="A clear head-and-shoulders photo. If you're approved, it's shown on the squad page."
+          />
+          <TextField
+            label="Selfie"
+            name="selfie"
+            type="file"
+            required
+            accept="image/png,image/jpeg,image/webp"
+            capture="user"
+            help="Taken now, so the club can check it's you. Only club admins see it."
+          />
+        </fieldset>
+
+        <label className="flex items-start gap-3 rounded-xl border border-border bg-card shadow-card p-4">
+          <input type="checkbox" name="consent" className="mt-1 size-5 shrink-0" required />
+          <span className="text-sm">
+            I agree that Nordic Capitals stores these details and photos to manage my membership and
+            payments. Only club admins can see them, except my name, playing role and profile photo,
+            which are shown on the website if I'm approved.
+          </span>
+        </label>
+
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+          >
+            {error}
+          </p>
+        )}
+
+        <Button
+          type="submit"
+          size="lg"
+          disabled={pending}
+          className="h-12 px-8 text-base font-semibold"
+        >
+          {pending ? "Sending…" : "Send registration"}
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+function TextField({
+  label,
+  name,
+  help,
+  className,
+  ...props
+}: { label: string; name: string; help?: string } & React.ComponentProps<"input">) {
+  const id = `register-${name}`;
+  return (
+    <div className={`space-y-2 ${className ?? ""}`}>
+      <Label htmlFor={id}>
+        {label}
+        {props.required && <span className="text-ball"> *</span>}
+      </Label>
+      <Input
+        id={id}
+        name={name}
+        className={props.type === "file" ? "h-auto py-2" : "h-11"}
+        aria-describedby={help ? `${id}-help` : undefined}
+        {...props}
+      />
+      {help && (
+        <p id={`${id}-help`} className="text-sm text-muted-foreground">
+          {help}
+        </p>
+      )}
+    </div>
+  );
+}

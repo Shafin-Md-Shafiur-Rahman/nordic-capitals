@@ -1,9 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { toast } from "sonner";
+import { createFileRoute, useHydrated, useNavigate } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { supabase } from "@/integrations/supabase/client";
+import { canUseDashboard, getAccount, isPlayer } from "@/lib/account";
 
 const title = "Sign In — Nordic Capitals Cricket Club";
-const description = "Player and admin sign in for Nordic Capitals Cricket Club members in Finland.";
+const description = "Sign in for Nordic Capitals Cricket Club administrators.";
 
 export const Route = createFileRoute("/signin")({
   head: () => ({
@@ -17,77 +22,119 @@ export const Route = createFileRoute("/signin")({
   component: SignInPage,
 });
 
+function signInErrorMessage(code: string | undefined) {
+  switch (code) {
+    case "invalid_credentials":
+      return "The email or password is incorrect.";
+    case "email_not_confirmed":
+      return "Confirm your email address, then sign in again.";
+    case "over_request_rate_limit":
+      return "Too many attempts. Wait a few minutes, then try again.";
+    default:
+      return "Sign-in isn't available right now. Check your connection and try again.";
+  }
+}
+
 function SignInPage() {
-  const [role, setRole] = useState<"player" | "admin">("player");
+  const navigate = useNavigate();
+  // Until React is ready, the browser would submit the form itself.
+  const hydrated = useHydrated();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setPending(true);
+
+    try {
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (signInError) {
+        setError(signInErrorMessage(signInError.code));
+        return;
+      }
+
+      const account = await getAccount();
+      if (account && isPlayer(account)) {
+        setPassword("");
+        await navigate({ to: "/portal" });
+        return;
+      }
+      if (!account || !canUseDashboard(account)) {
+        await supabase.auth.signOut({ scope: "local" });
+        setError(
+          account?.role && !account.isActive
+            ? "This account has been switched off. Contact the club."
+            : "This account doesn't have access yet.",
+        );
+        return;
+      }
+
+      setPassword("");
+      await navigate({ to: "/admin" });
+    } catch (cause) {
+      console.error(cause);
+      await supabase.auth.signOut({ scope: "local" });
+      setError("Your account access couldn't be checked. Try again in a moment.");
+    } finally {
+      setPending(false);
+    }
+  }
 
   return (
-    <div className="mx-auto flex max-w-md flex-col px-4 py-20">
-      <h1 className="text-4xl tracking-widest">Sign in</h1>
+    <div className="mx-auto my-16 flex w-[calc(100%-2rem)] max-w-md flex-col rounded-2xl border border-border bg-card p-8 shadow-card sm:p-10">
+      <h1 className="text-3xl text-navy">Sign in</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        Choose your account type. Accounts are not active yet — this screen is ready to be connected.
+        For players and club administrators. New player? Register first and the club will send you a
+        sign-in link.
       </p>
 
-      <div className="mt-6 grid grid-cols-2 gap-2 rounded-lg border border-border bg-card p-1">
-        {(["player", "admin"] as const).map((r) => (
-          <button
-            key={r}
-            onClick={() => setRole(r)}
-            className={`rounded-md px-4 py-2 text-sm font-semibold uppercase tracking-widest transition-colors ${
-              role === r
-                ? "bg-ice text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {r}
-          </button>
-        ))}
-      </div>
-
-      <form
-        className="mt-6 space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          toast.info(`${role === "admin" ? "Admin" : "Player"} accounts aren't enabled yet.`);
-        }}
-      >
-        <div>
-          <label htmlFor="email" className="text-xs uppercase tracking-widest text-muted-foreground">
-            Email
-          </label>
-          <input
+      <form method="post" className="mt-8 space-y-5" onSubmit={handleSubmit}>
+        <div className="space-y-2">
+          <Label htmlFor="email">Email</Label>
+          <Input
             id="email"
             type="email"
+            autoComplete="username"
+            placeholder="name@example.com"
             required
-            placeholder="you@example.com"
-            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            className="h-11"
           />
         </div>
-        <div>
-          <label
-            htmlFor="password"
-            className="text-xs uppercase tracking-widest text-muted-foreground"
-          >
-            Password
-          </label>
-          <input
+        <div className="space-y-2">
+          <Label htmlFor="password">Password</Label>
+          <Input
             id="password"
             type="password"
+            autoComplete="current-password"
+            placeholder="Your password"
             required
-            placeholder="••••••••"
-            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            className="h-11"
           />
         </div>
-        <button
-          type="submit"
-          className="w-full rounded-md bg-ice px-4 py-2.5 text-sm font-semibold uppercase tracking-widest text-primary-foreground shadow-glow"
-        >
-          Sign in as {role}
-        </button>
-      </form>
 
-      <p className="mt-6 text-center text-xs text-muted-foreground">
-        Admin panel is under development.
-      </p>
+        {error && (
+          <p
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800"
+          >
+            {error}
+          </p>
+        )}
+
+        <Button type="submit" disabled={!hydrated || pending} className="h-11 w-full font-semibold">
+          {pending ? "Signing in…" : "Sign in"}
+        </Button>
+      </form>
     </div>
   );
 }

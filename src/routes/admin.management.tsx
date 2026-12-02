@@ -1,0 +1,218 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+
+import {
+  Empty,
+  Field,
+  FormDialog,
+  LoadError,
+  Loading,
+  ModuleOnly,
+  PageHeader,
+} from "@/components/admin/ui";
+import { ContactIcons, MemberPhoto } from "@/components/site/ContactIcons";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { describeError, emptyToNull } from "@/lib/admin";
+import {
+  managementQuery,
+  removeSiteMedia,
+  uploadSiteMedia,
+  type ManagementMember,
+} from "@/lib/site-content";
+
+export const Route = createFileRoute("/admin/management")({
+  component: () => (
+    <ModuleOnly module="site_content">
+      <ManagementPage />
+    </ModuleOnly>
+  ),
+});
+
+function ManagementPage() {
+  const { data, isPending, error } = useQuery(managementQuery);
+
+  return (
+    <div className="max-w-5xl">
+      <PageHeader
+        title="Management"
+        description="The managing board shown on the About page, in this order."
+        actions={<MemberDialog nextOrder={(data?.length ?? 0) + 1} />}
+      />
+      <div className="mt-8">
+        {isPending ? (
+          <Loading />
+        ) : error ? (
+          <LoadError error={error} />
+        ) : data.length === 0 ? (
+          <Empty>No management members yet.</Empty>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {data.map((member) => (
+              <li
+                key={member.id}
+                className="flex gap-4 rounded-xl border border-border bg-card shadow-card p-4"
+              >
+                <MemberPhoto name={member.name} photo_path={member.photo_path} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    {member.role}
+                  </p>
+                  <p className="font-semibold text-navy">{member.name}</p>
+                  <ContactIcons {...member} className="mt-2" />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <MemberDialog member={member} nextOrder={member.sort_order} />
+                  <DeleteButton member={member} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function MemberDialog({ member, nextOrder }: { member?: ManagementMember; nextOrder: number }) {
+  const queryClient = useQueryClient();
+  return (
+    <FormDialog
+      wide
+      title={member ? `Edit ${member.name}` : "Add management member"}
+      submitLabel={member ? "Save" : "Add"}
+      trigger={
+        member ? (
+          <Button size="sm" variant="ghost" aria-label={`Edit ${member.name}`}>
+            <Pencil aria-hidden />
+          </Button>
+        ) : (
+          <Button>
+            <Plus aria-hidden /> Add member
+          </Button>
+        )
+      }
+      onSubmit={async (form) => {
+        const name = emptyToNull(form.get("name"));
+        const role = emptyToNull(form.get("role"));
+        if (!name || !role) return "Name and role are required.";
+        const facebook = emptyToNull(form.get("facebook_url"));
+        if (facebook && !/^https:\/\/([a-z0-9-]+\.)*(facebook\.com|fb\.com)\//i.test(facebook))
+          return "The Facebook link should start with https://www.facebook.com/";
+
+        let photoPath = member?.photo_path ?? null;
+        const file = form.get("photo");
+        if (file instanceof File && file.size > 0) {
+          try {
+            photoPath = await uploadSiteMedia("management", file);
+          } catch (e) {
+            return e instanceof Error ? e.message : "The photo couldn't be uploaded.";
+          }
+        }
+        if (form.get("remove_photo") === "on") photoPath = null;
+
+        const values = {
+          name,
+          role,
+          facebook_url: facebook,
+          email: emptyToNull(form.get("email")),
+          phone: emptyToNull(form.get("phone")),
+          whatsapp: emptyToNull(form.get("whatsapp")),
+          sort_order: Number(form.get("sort_order")) || 0,
+          photo_path: photoPath,
+        };
+        const { error } = member
+          ? await supabase.from("management_members").update(values).eq("id", member.id)
+          : await supabase.from("management_members").insert(values);
+        if (error) {
+          if (photoPath !== member?.photo_path) await removeSiteMedia(photoPath);
+          return error.code === "23514"
+            ? "Check the email, phone and WhatsApp numbers (digits, spaces and an optional + only)."
+            : describeError(error);
+        }
+        if (member?.photo_path && photoPath !== member.photo_path)
+          await removeSiteMedia(member.photo_path);
+        await queryClient.invalidateQueries({ queryKey: ["site"] });
+        toast.success(member ? "Saved" : "Member added");
+        return null;
+      }}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Name" name="name" required maxLength={100} defaultValue={member?.name} />
+        <Field
+          label="Role"
+          name="role"
+          required
+          maxLength={100}
+          help="e.g. President, Club Manager"
+          defaultValue={member?.role}
+        />
+        <Field
+          label="Facebook"
+          name="facebook_url"
+          type="url"
+          placeholder="https://www.facebook.com/…"
+          defaultValue={member?.facebook_url ?? ""}
+        />
+        <Field label="Email" name="email" type="email" defaultValue={member?.email ?? ""} />
+        <Field
+          label="Phone"
+          name="phone"
+          type="tel"
+          help="With country code, e.g. +358 40 123 4567"
+          defaultValue={member?.phone ?? ""}
+        />
+        <Field label="WhatsApp" name="whatsapp" type="tel" defaultValue={member?.whatsapp ?? ""} />
+        <Field
+          label="Order"
+          name="sort_order"
+          type="number"
+          min={0}
+          help="Lower numbers come first."
+          defaultValue={member?.sort_order ?? nextOrder}
+        />
+        <div className="space-y-2">
+          <Field
+            label="Photo"
+            name="photo"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            help="Square works best. Max 5 MB."
+          />
+          {member?.photo_path && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="remove_photo" className="size-4" /> Remove current photo
+            </label>
+          )}
+        </div>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Contact details you add here are shown publicly on the website.
+      </p>
+    </FormDialog>
+  );
+}
+
+function DeleteButton({ member }: { member: ManagementMember }) {
+  const queryClient = useQueryClient();
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      className="text-destructive"
+      aria-label={`Remove ${member.name}`}
+      onClick={async () => {
+        if (!window.confirm(`Remove ${member.name} from the management list?`)) return;
+        const { error } = await supabase.from("management_members").delete().eq("id", member.id);
+        if (error) return toast.error(describeError(error));
+        await removeSiteMedia(member.photo_path);
+        await queryClient.invalidateQueries({ queryKey: ["site"] });
+        toast.success("Removed");
+      }}
+    >
+      <Trash2 aria-hidden />
+    </Button>
+  );
+}

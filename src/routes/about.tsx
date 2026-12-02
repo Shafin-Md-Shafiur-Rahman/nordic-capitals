@@ -1,8 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-const title = "About the Club — Nordic Capitals Cricket Club";
+import { ContactIcons, MemberPhoto } from "@/components/site/ContactIcons";
+import { PartnerList } from "@/components/site/PartnerList";
+import { club, honours } from "@/lib/club-data";
+import { managementQuery, partnersQuery } from "@/lib/site-content";
+
+const title = "The Club — Nordic Capitals Cricket Club";
 const description =
-  "The story, values and facilities behind Nordic Capitals Cricket Club in Finland.";
+  "About Nordic Capitals: a cricket club from Finland's Bangladeshi community, founded in 2026, and its 2027 managing board.";
 
 export const Route = createFileRoute("/about")({
   head: () => ({
@@ -13,49 +18,69 @@ export const Route = createFileRoute("/about")({
       { property: "og:description", content: description },
     ],
   }),
+  loader: async ({ context }) => {
+    const [management, partners] = await Promise.all([
+      context.queryClient.fetchQuery(managementQuery),
+      context.queryClient.fetchQuery(partnersQuery),
+    ]);
+    return { management, partners };
+  },
   component: AboutPage,
 });
 
-const values = [
-  {
-    title: "Community first",
-    body: "Open doors, affordable membership and a welcome for every nationality and skill level.",
-  },
-  {
-    title: "Develop cricketers",
-    body: "A clear pathway from junior soft-ball cricket through to the first XI.",
-  },
-  {
-    title: "Compete hard",
-    body: "Disciplined, spirited cricket across the Finnish league and cup season.",
-  },
-];
-
 function AboutPage() {
+  const { management, partners } = Route.useLoaderData();
   return (
-    <div className="mx-auto max-w-4xl px-4 py-16">
-      <h1 className="text-5xl tracking-widest">About the Club</h1>
-      <p className="mt-5 text-lg text-muted-foreground">
-        Nordic Capitals is a member-run cricket club based in Finland, fielding six squads across the
-        national league, cup and junior competitions. We bat and bowl indoors through the long winter,
-        then play every weekend of the short Finnish summer.
-      </p>
-      <div className="mt-10 grid gap-6 sm:grid-cols-3">
-        {values.map((v) => (
-          <div key={v.title} className="rounded-lg border border-border bg-card p-6">
-            <h2 className="text-xl leading-tight">{v.title}</h2>
-            <p className="mt-2 text-sm text-muted-foreground">{v.body}</p>
-          </div>
-        ))}
+    <div className="mx-auto max-w-5xl px-4 py-16">
+      <h1 className="text-4xl text-navy sm:text-5xl">The club</h1>
+      <div className="mt-8 grid gap-10 lg:grid-cols-[1.4fr_1fr]">
+        <div className="space-y-5 text-lg text-muted-foreground">
+          <p>
+            Nordic Capitals is more than a cricket team. It's a family of cricket lovers from the
+            Finland–Bangladesh community, founded on {club.foundedLabel}.
+          </p>
+          <p>
+            In its first season the club finished runner-up at the {honours[0].event}, then kept
+            playing indoors through the Finnish winter. Off the field, members come together for
+            events like the Nordic Fall Soiree.
+          </p>
+        </div>
+        <ul className="rounded-xl bg-navy p-7 text-white">
+          {club.motto.map((line) => (
+            <li key={line} className="font-display text-4xl leading-tight">
+              {line}
+            </li>
+          ))}
+        </ul>
       </div>
-      <div className="mt-10 rounded-lg border border-border bg-card p-6">
-        <h2 className="text-2xl tracking-widest">Club history</h2>
-        <p className="mt-3 text-muted-foreground">
-          Started in 1998 by a small group of cricket-mad friends playing on a borrowed matting wicket,
-          the club has grown into one of Finland's most active cricket communities. Full history and
-          honours will be published here.
-        </p>
-      </div>
+
+      {management.length > 0 && (
+        <section className="mt-16">
+          <h2 className="border-b-4 border-navy pb-2 text-3xl text-navy">Management</h2>
+          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {management.map((member) => (
+              <li
+                key={member.id}
+                className="flex gap-4 rounded-xl border border-border border-t-4 border-t-sky bg-card shadow-card transition-all hover:-translate-y-0.5 hover:shadow-lg p-4"
+              >
+                <MemberPhoto name={member.name} photo_path={member.photo_path} />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-primary">{member.role}</p>
+                  <p className="font-semibold text-navy">{member.name}</p>
+                  <ContactIcons {...member} className="mt-3" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {partners.length > 0 && (
+        <section className="mt-16">
+          <h2 className="text-2xl text-navy">Media partners</h2>
+          <PartnerList partners={partners} className="mt-4" />
+        </section>
+      )}
     </div>
   );
 }

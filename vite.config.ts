@@ -11,7 +11,18 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 const isGithubPages = process.env.GITHUB_PAGES === "true";
 const basePath = process.env.BASE_PATH || "/";
 
-const staticPages = ["/", "/teams", "/fixtures", "/news", "/about", "/contact", "/signin"];
+const staticPages = [
+  "/",
+  "/teams",
+  "/fixtures",
+  "/news",
+  "/about",
+  "/contact",
+  "/signin",
+  // These contain only an empty shell. The dashboard loads in the browser after sign-in.
+  "/admin",
+  "/admin/account",
+];
 
 export default defineConfig({
   vite: isGithubPages ? { base: basePath } : {},
