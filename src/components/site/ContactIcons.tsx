@@ -70,7 +70,8 @@ export function ContactList({
   phone,
   whatsapp,
   className,
-}: Contacts & { className?: string }) {
+  onDark = false,
+}: Contacts & { className?: string; onDark?: boolean }) {
   const rows = [
     email && { href: `mailto:${email}`, label: "Email", text: email, icon: Mail, external: false },
     phone && {
@@ -109,11 +110,17 @@ export function ContactList({
         <li key={label}>
           <a
             href={href}
-            className="group inline-flex max-w-full items-center gap-2 text-muted-foreground transition-colors hover:text-navy"
+            className={cn(
+              "group inline-flex max-w-full items-center gap-2 transition-colors",
+              onDark ? "text-white/80 hover:text-white" : "text-muted-foreground hover:text-navy",
+            )}
             aria-label={`${label} ${name}: ${text}`}
             {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
           >
-            <Icon className="size-4 shrink-0 text-primary" aria-hidden />
+            <Icon
+              className={cn("size-4 shrink-0", onDark ? "text-gold" : "text-primary")}
+              aria-hidden
+            />
             <span className="truncate underline decoration-transparent underline-offset-4 group-hover:decoration-current">
               {text}
             </span>

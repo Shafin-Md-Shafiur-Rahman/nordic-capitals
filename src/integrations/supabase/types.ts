@@ -538,14 +538,14 @@ export type Database = {
           {
             foreignKeyName: "management_members_player_id_fkey"
             columns: ["player_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "player_balances"
             referencedColumns: ["player_id"]
           },
           {
             foreignKeyName: "management_members_player_id_fkey"
             columns: ["player_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "players"
             referencedColumns: ["id"]
           },
@@ -1061,19 +1061,14 @@ export type Database = {
       }
     }
     Functions: {
-      approve_registration:
-        | {
-            Args: {
-              p_player_id: string
-              p_start_month?: string
-              p_subscription_id?: string
-            }
-            Returns: undefined
-          }
-        | {
-            Args: { p_player_id: string; p_subscription_ids: string[] }
-            Returns: undefined
-          }
+      approve_registration: {
+        Args: {
+          p_player_id: string
+          p_start_month?: string
+          p_subscription_id?: string
+        }
+        Returns: undefined
+      }
       email_secret_for_sending: {
         Args: { p_provider: Database["public"]["Enums"]["email_provider"] }
         Returns: string

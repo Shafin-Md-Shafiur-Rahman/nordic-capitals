@@ -45,6 +45,13 @@ function AboutPage() {
   const { management, partners, squad } = Route.useLoaderData();
   const squadById = new Map(squad.map((p) => [p.player_id, p]));
   const tiers = groupByHierarchy(management);
+  // A player can hold several roles; each card mentions the others.
+  const otherRolesOf = (member: ManagementMember) =>
+    member.player_id
+      ? management
+          .filter((m) => m.player_id === member.player_id && m.id !== member.id)
+          .map((m) => m.role)
+      : [];
   const profile = useClubProfile();
   return (
     <div>
@@ -91,12 +98,14 @@ function AboutPage() {
             <SectionHeading title="Management" count={management.length} />
             {tiers.map(({ tier, members }, index) =>
               index === 0 && tier.key === "president" ? (
-                <div key={tier.key} className="mt-10 space-y-10">
+                <div key={tier.key} className="mt-8 space-y-8">
                   {members.map((member) => (
                     <FeaturedMember
                       key={member.id}
                       member={member}
                       player={member.player_id ? squadById.get(member.player_id) : undefined}
+                      otherRoles={otherRolesOf(member)}
+                      logoUrl={profile?.logoUrl}
                     />
                   ))}
                 </div>
@@ -109,6 +118,7 @@ function AboutPage() {
                         key={member.id}
                         member={member}
                         player={member.player_id ? squadById.get(member.player_id) : undefined}
+                        otherRoles={otherRolesOf(member)}
                       />
                     ))}
                   </ul>
@@ -150,34 +160,68 @@ function playerLine(player?: SquadPlayer) {
   return `Also plays: ${text}`;
 }
 
-function FeaturedMember({ member, player }: { member: ManagementMember; player?: SquadPlayer }) {
+function FeaturedMember({
+  member,
+  player,
+  otherRoles,
+  logoUrl,
+}: {
+  member: ManagementMember;
+  player?: SquadPlayer;
+  otherRoles: string[];
+  logoUrl: string | null | undefined;
+}) {
   const photo = memberPhotoUrl(member, player);
   const plays = playerLine(player);
   return (
-    <article className="grid items-center gap-6 border-l-4 border-gold bg-card p-5 ring-1 ring-border sm:grid-cols-[auto_1fr] sm:gap-8 sm:py-8 sm:pr-6 sm:pl-8">
+    <article className="relative isolate grid items-center gap-6 overflow-hidden rounded-md border-l-[6px] border-gold bg-[#04102e] p-5 text-white sm:grid-cols-[auto_1fr] sm:gap-10 sm:p-8 lg:p-10">
+      {logoUrl && (
+        <img
+          src={logoUrl}
+          alt=""
+          aria-hidden
+          className="pointer-events-none absolute -right-16 -bottom-20 -z-10 size-80 opacity-[0.07] sm:size-[26rem]"
+        />
+      )}
       {photo ? (
         <img
           src={photo}
           alt=""
-          className="aspect-square w-full rounded-md object-cover sm:size-48"
+          className="aspect-square w-full rounded-md object-cover ring-4 ring-white/10 sm:size-56 lg:size-64"
         />
       ) : (
         <Initials
           name={member.name}
-          className="aspect-square w-full rounded-md text-6xl sm:size-48 sm:text-5xl"
+          className="aspect-square w-full rounded-md text-6xl sm:size-56 lg:size-64"
         />
       )}
-      <div>
-        <p className="text-lg text-muted-foreground">{member.role}</p>
-        <h3 className="mt-1 text-[clamp(2.25rem,5vw,3.25rem)] text-navy">{member.name}</h3>
-        {plays && <p className="mt-2 text-muted-foreground">{plays}</p>}
-        <ContactList {...member} className="mt-5" />
+      <div className="min-w-0">
+        <p className="font-display text-2xl font-semibold text-gold">{member.role}</p>
+        <h3 className="mt-2 text-[clamp(2.5rem,6vw,4.25rem)] leading-[0.95] font-bold break-words text-white">
+          {member.name}
+        </h3>
+        {(otherRoles.length > 0 || plays) && (
+          <p className="mt-3 text-white/70">
+            {[otherRoles.length > 0 && `Also ${otherRoles.join(", ")}`, plays]
+              .filter(Boolean)
+              .join(". ")}
+          </p>
+        )}
+        <ContactList {...member} onDark className="mt-6" />
       </div>
     </article>
   );
 }
 
-function MemberCard({ member, player }: { member: ManagementMember; player?: SquadPlayer }) {
+function MemberCard({
+  member,
+  player,
+  otherRoles,
+}: {
+  member: ManagementMember;
+  player?: SquadPlayer;
+  otherRoles: string[];
+}) {
   const photo = memberPhotoUrl(member, player);
   const plays = playerLine(player);
   return (
@@ -197,6 +241,9 @@ function MemberCard({ member, player }: { member: ManagementMember; player?: Squ
       )}
       <p className="mt-3 text-sm text-muted-foreground">{member.role}</p>
       <p className="font-display text-2xl leading-tight font-semibold text-navy">{member.name}</p>
+      {otherRoles.length > 0 && (
+        <p className="mt-1 text-sm text-muted-foreground">Also {otherRoles.join(", ")}</p>
+      )}
       {plays && <p className="mt-1 text-sm text-muted-foreground">{plays}</p>}
       <ContactList {...member} className="mt-3" />
     </li>

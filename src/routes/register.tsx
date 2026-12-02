@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 
 import { isValidHetu } from "@/components/admin/player-form";
 import { PlayingStyleFields, readPlayingStyle } from "@/components/PlayingStyleFields";
+import { CroppedPhotoInput } from "@/components/PhotoCropper";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/site/ui";
 import { Input } from "@/components/ui/input";
@@ -276,14 +277,22 @@ function RegisterPage() {
           <fieldset className="grid gap-5 sm:grid-cols-2">
             <legend className="mb-1 font-display text-2xl text-navy">Photo</legend>
             <p className="text-muted-foreground sm:col-span-2">PNG, JPG or WebP, up to 5 MB.</p>
-            <TextField
-              label="Profile photo"
-              name="photo"
-              type="file"
-              required
-              accept="image/png,image/jpeg,image/webp"
-              help="A clear head-and-shoulders photo. If you're approved, it's shown on the squad page."
-            />
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="register-photo">
+                Profile photo<span className="text-ball"> *</span>
+              </Label>
+              <CroppedPhotoInput
+                id="register-photo"
+                name="photo"
+                required
+                describedBy="register-photo-help"
+                className="field-control h-auto py-2"
+              />
+              <p id="register-photo-help" className="text-sm text-muted-foreground">
+                A clear head-and-shoulders photo. You choose the square that's shown on the squad
+                page if you're approved.
+              </p>
+            </div>
           </fieldset>
 
           <label className="flex items-start gap-3 rounded-xl border border-border bg-card shadow-card p-4">

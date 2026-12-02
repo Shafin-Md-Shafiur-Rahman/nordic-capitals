@@ -14,7 +14,9 @@ import {
   SelectField,
 } from "@/components/admin/ui";
 import { ContactIcons, MemberPhoto } from "@/components/site/ContactIcons";
+import { CroppedPhotoInput } from "@/components/PhotoCropper";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { describeError, emptyToNull, unwrap } from "@/lib/admin";
 import { sortByHierarchy } from "@/lib/management";
@@ -173,8 +175,6 @@ function MemberDialog({
           : await supabase.from("management_members").insert(values);
         if (error) {
           if (photoPath !== member?.photo_path) await removeSiteMedia(photoPath);
-          if (error.code === "23505")
-            return "That player is already linked to another board member.";
           return error.code === "23514"
             ? "Check the email, phone and WhatsApp numbers (digits, spaces and an optional + only)."
             : describeError(error);
@@ -217,7 +217,7 @@ function MemberDialog({
           name="player_id"
           defaultValue={member?.player_id ?? ""}
           onChange={(e) => fillFromPlayer(e.currentTarget, players)}
-          help="Fills in their name and contact details from the player profile; check them before saving, as they're shown publicly. Their profile photo is used if you don't add one here, and later changes to their photo and contact details follow automatically."
+          help="One player can hold several roles: add one entry per role and link each to them. Fills in their name and contact details from the player profile; check them before saving, as they're shown publicly. Their profile photo is used if you don't add one here, and later changes to their photo and contact details follow automatically."
         >
           <option value="">Not a player</option>
           {players.map((p) => (
@@ -235,13 +235,15 @@ function MemberDialog({
           defaultValue={member?.sort_order ?? nextOrder}
         />
         <div className="space-y-2">
-          <Field
-            label="Photo"
-            name="photo"
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            help="Square works best. Max 5 MB."
-          />
+          <div className="space-y-1.5">
+            <Label htmlFor="member-photo" className="text-sm font-semibold">
+              Photo
+            </Label>
+            <CroppedPhotoInput id="member-photo" name="photo" className="field-control py-2" />
+            <p className="text-xs text-muted-foreground">
+              You choose the square that's shown. Leave empty to use the linked player's photo.
+            </p>
+          </div>
           {member?.photo_path && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="remove_photo" className="size-4" /> Remove current photo
