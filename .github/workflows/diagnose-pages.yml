@@ -1,0 +1,27 @@
+name: Diagnose Pages (temporary)
+on:
+  push:
+    branches: [main-n2ww4u]
+    paths: [.github/workflows/diagnose-pages.yml]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: DNS
+        run: |
+          for t in A AAAA CNAME NS TXT; do echo "== nordiccapitals.fi $t"; dig +short nordiccapitals.fi $t @8.8.8.8; done
+          for t in A CNAME; do echo "== www $t"; dig +short www.nordiccapitals.fi $t @8.8.8.8; done
+          echo "== _github-pages-challenge"; dig +short TXT _github-pages-challenge-shafin-md-shafiur-rahman.nordiccapitals.fi @8.8.8.8
+          echo "== authoritative"; dig nordiccapitals.fi A +trace | tail -15 || true
+      - name: Authoritative and public resolvers
+        run: |
+          for ns in zoner.g1-dns.one 8.8.8.8 1.1.1.1 9.9.9.9; do echo "== @$ns apex"; dig +short nordiccapitals.fi A @$ns; echo "== @$ns www"; dig +short www.nordiccapitals.fi @$ns; echo "== @$ns CAA"; dig +short nordiccapitals.fi CAA @$ns; done
+      - name: Certificate
+        run: |
+          echo | openssl s_client -connect nordiccapitals.fi:443 -servername nordiccapitals.fi 2>/dev/null | openssl x509 -noout -subject -issuer -dates -ext subjectAltName || true
+      - name: HTTP
+        run: |
+          for u in https://shafin-md-shafiur-rahman.github.io/nordic-capitals/ http://nordiccapitals.fi/ https://nordiccapitals.fi/ http://www.nordiccapitals.fi/; do
+            echo "== $u"; curl -sS -o /dev/null -m 20 -w '%{http_code} -> %{redirect_url}\n' "$u" || true
+          done
+          echo "== github.io body"; curl -sSL -m 20 https://shafin-md-shafiur-rahman.github.io/nordic-capitals/ | head -c 300 || true
