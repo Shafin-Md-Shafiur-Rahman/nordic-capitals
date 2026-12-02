@@ -538,14 +538,14 @@ export type Database = {
           {
             foreignKeyName: "management_members_player_id_fkey"
             columns: ["player_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "player_balances"
             referencedColumns: ["player_id"]
           },
           {
             foreignKeyName: "management_members_player_id_fkey"
             columns: ["player_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "players"
             referencedColumns: ["id"]
           },

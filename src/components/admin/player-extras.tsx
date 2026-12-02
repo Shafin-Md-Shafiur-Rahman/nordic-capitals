@@ -1,10 +1,11 @@
 // Player photos and sign-in access, shown on the admin player page.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ImageUp, KeyRound, Trash2 } from "lucide-react";
+import { Crop, ImageUp, KeyRound, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { PhotoCropper } from "@/components/PhotoCropper";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
@@ -66,6 +67,7 @@ export function PlayerPhotos({ player }: { player: Player }) {
   const [error, setError] = useState<string | null>(null);
   const publicUrl = squadPhotoUrl(player.photo_path);
   const inputId = `squad-photo-${player.id}`;
+  const [cropSource, setCropSource] = useState<File | string | null>(null);
 
   async function run(action: () => Promise<void>, done: string) {
     setError(null);
@@ -116,11 +118,29 @@ export function PlayerPhotos({ player }: { player: Player }) {
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = "";
-                if (file)
-                  void run(async () => {
-                    const path = await uploadSquadPhoto(player.id, file);
-                    await setSquadPhoto(player, path);
-                  }, "Profile photo updated");
+                if (file) setCropSource(file);
+              }}
+            />
+            {publicUrl && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={pending}
+                onClick={() => setCropSource(publicUrl)}
+              >
+                <Crop aria-hidden /> Reframe
+              </Button>
+            )}
+            <PhotoCropper
+              source={cropSource}
+              title="Frame the profile photo"
+              onCancel={() => setCropSource(null)}
+              onCropped={async (file) => {
+                setCropSource(null);
+                await run(async () => {
+                  const path = await uploadSquadPhoto(player.id, file);
+                  await setSquadPhoto(player, path);
+                }, "Profile photo updated");
               }}
             />
             {publicUrl && (

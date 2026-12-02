@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Camera, Pencil } from "lucide-react";
+import { Camera, Crop, Pencil } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { PhotoCropper } from "@/components/PhotoCropper";
 import { PlayingStyleFields, readPlayingStyle } from "@/components/PlayingStyleFields";
 import { Initials } from "@/components/site/Initials";
 import { Button } from "@/components/ui/button";
@@ -111,6 +112,7 @@ function PhotoPanel({ player }: { player: Player }) {
   const [pending, setPending] = useState(false);
   const photo = squadPhotoUrl(player.photo_path);
   const inputId = "my-photo";
+  const [cropSource, setCropSource] = useState<File | string | null>(null);
 
   async function upload(file: File) {
     const problem = checkImage(file);
@@ -168,12 +170,30 @@ function PhotoPanel({ player }: { player: Player }) {
         onChange={(e) => {
           const file = e.currentTarget.files?.[0];
           e.currentTarget.value = "";
-          if (file) void upload(file);
+          if (file) setCropSource(file);
         }}
       />
+      {photo && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => setCropSource(photo)}
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-navy hover:bg-muted"
+        >
+          <Crop className="size-4" aria-hidden /> Reframe photo
+        </button>
+      )}
       <p className="mt-2 text-xs text-muted-foreground">
-        Shown on the squad page. A clear head-and-shoulders photo works best, up to 5 MB.
+        Shown on the squad page. You choose the square that's shown. Up to 5 MB.
       </p>
+      <PhotoCropper
+        source={cropSource}
+        onCancel={() => setCropSource(null)}
+        onCropped={async (file) => {
+          setCropSource(null);
+          await upload(file);
+        }}
+      />
     </div>
   );
 }
