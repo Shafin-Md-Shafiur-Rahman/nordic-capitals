@@ -1,11 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ContactIcons, MemberPhoto } from "@/components/site/ContactIcons";
+import { ContactIcons } from "@/components/site/ContactIcons";
+import { Initials } from "@/components/site/Initials";
 import { PartnerList } from "@/components/site/PartnerList";
 import { PageHeader, SectionHeading } from "@/components/site/ui";
 import { club, honours } from "@/lib/club-data";
 import { useClubProfile } from "@/lib/club-profile";
-import { managementQuery, partnersQuery } from "@/lib/site-content";
+import { groupByHierarchy } from "@/lib/management";
+import { leadershipLabels, playingRoleLabels, squadPhotoUrl } from "@/lib/players";
+import {
+  managementQuery,
+  partnersQuery,
+  siteMediaUrl,
+  squadQuery,
+  type ManagementMember,
+  type SquadPlayer,
+} from "@/lib/site-content";
 
 const title = "The Club — Nordic Capitals Cricket Club";
 const description =
@@ -21,17 +31,20 @@ export const Route = createFileRoute("/about")({
     ],
   }),
   loader: async ({ context }) => {
-    const [management, partners] = await Promise.all([
+    const [management, partners, squad] = await Promise.all([
       context.queryClient.fetchQuery(managementQuery),
       context.queryClient.fetchQuery(partnersQuery),
+      context.queryClient.fetchQuery(squadQuery),
     ]);
-    return { management, partners };
+    return { management, partners, squad };
   },
   component: AboutPage,
 });
 
 function AboutPage() {
-  const { management, partners } = Route.useLoaderData();
+  const { management, partners, squad } = Route.useLoaderData();
+  const squadById = new Map(squad.map((p) => [p.player_id, p]));
+  const tiers = groupByHierarchy(management);
   const profile = useClubProfile();
   return (
     <div>
@@ -73,23 +86,35 @@ function AboutPage() {
           />
         )}
 
-        {management.length > 0 && (
+        {tiers.length > 0 && (
           <section className="mt-20">
             <SectionHeading title="Management" count={management.length} />
-            <ul className="grid sm:grid-cols-2 lg:grid-cols-3">
-              {management.map((member) => (
-                <li key={member.id} className="flex gap-4 border-b border-border py-6 sm:pr-6">
-                  <MemberPhoto name={member.name} photo_path={member.photo_path} />
-                  <div className="min-w-0">
-                    <p className="text-sm text-muted-foreground">{member.role}</p>
-                    <p className="font-display text-2xl leading-tight font-semibold text-navy">
-                      {member.name}
-                    </p>
-                    <ContactIcons {...member} className="mt-3" />
-                  </div>
-                </li>
-              ))}
-            </ul>
+            {tiers.map(({ tier, members }, index) =>
+              index === 0 && tier.key === "president" ? (
+                <div key={tier.key} className="mt-10 space-y-10">
+                  {members.map((member) => (
+                    <FeaturedMember
+                      key={member.id}
+                      member={member}
+                      player={member.player_id ? squadById.get(member.player_id) : undefined}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div key={tier.key} className="mt-14">
+                  <h3 className="text-2xl text-navy">{tier.heading}</h3>
+                  <ul className="mt-5 grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-5">
+                    {members.map((member) => (
+                      <MemberCard
+                        key={member.id}
+                        member={member}
+                        player={member.player_id ? squadById.get(member.player_id) : undefined}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              ),
+            )}
           </section>
         )}
 
@@ -101,5 +126,68 @@ function AboutPage() {
         )}
       </div>
     </div>
+  );
+}
+
+/** Board photo, or the linked player's squad photo, or initials. */
+function memberPhotoUrl(member: ManagementMember, player?: SquadPlayer) {
+  return siteMediaUrl(member.photo_path) ?? squadPhotoUrl(player?.photo_path);
+}
+
+/** "Captain, batter" for a board member who is also in the squad. */
+function playerLine(player?: SquadPlayer) {
+  if (!player) return null;
+  const parts = [
+    player.leadership && leadershipLabels[player.leadership],
+    player.playing_role && playingRoleLabels[player.playing_role],
+  ].filter(Boolean) as string[];
+  if (parts.length === 0) return null;
+  const text = parts.join(", ").toLowerCase();
+  return `Also plays: ${text}`;
+}
+
+function FeaturedMember({ member, player }: { member: ManagementMember; player?: SquadPlayer }) {
+  const photo = memberPhotoUrl(member, player);
+  const plays = playerLine(player);
+  return (
+    <article className="grid items-center gap-8 border-l-4 border-gold bg-card py-8 pr-6 pl-8 ring-1 ring-border sm:grid-cols-[auto_1fr]">
+      {photo ? (
+        <img src={photo} alt="" className="size-40 rounded-md object-cover sm:size-48" />
+      ) : (
+        <Initials name={member.name} className="size-40 rounded-md text-5xl sm:size-48" />
+      )}
+      <div>
+        <p className="text-lg text-muted-foreground">{member.role}</p>
+        <h3 className="mt-1 text-[clamp(2.25rem,5vw,3.25rem)] text-navy">{member.name}</h3>
+        {plays && <p className="mt-2 text-muted-foreground">{plays}</p>}
+        <ContactIcons {...member} className="mt-5" />
+      </div>
+    </article>
+  );
+}
+
+function MemberCard({ member, player }: { member: ManagementMember; player?: SquadPlayer }) {
+  const photo = memberPhotoUrl(member, player);
+  const plays = playerLine(player);
+  return (
+    <li>
+      {photo ? (
+        <img
+          src={photo}
+          alt=""
+          loading="lazy"
+          className="aspect-square w-full rounded-md object-cover"
+        />
+      ) : (
+        <Initials
+          name={member.name}
+          className="aspect-square w-full rounded-md text-[clamp(1.75rem,5vw,2.75rem)] text-navy/70"
+        />
+      )}
+      <p className="mt-3 text-sm text-muted-foreground">{member.role}</p>
+      <p className="font-display text-2xl leading-tight font-semibold text-navy">{member.name}</p>
+      {plays && <p className="mt-1 text-sm text-muted-foreground">{plays}</p>}
+      <ContactIcons {...member} className="mt-3" />
+    </li>
   );
 }

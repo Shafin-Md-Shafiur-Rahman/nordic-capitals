@@ -115,17 +115,29 @@ export function SelectField({
   name,
   children,
   className,
+  help,
   ...selectProps
-}: { label: string; name: string; children: ReactNode } & ComponentProps<"select">) {
+}: { label: string; name: string; children: ReactNode; help?: string } & ComponentProps<"select">) {
   const id = selectProps.id ?? `field-${name}`;
   return (
     <div className={cn("space-y-1.5", className)}>
       <Label htmlFor={id} className="text-sm font-semibold">
         {label}
       </Label>
-      <select id={id} name={name} className="field-control h-10" {...selectProps}>
+      <select
+        id={id}
+        name={name}
+        className="field-control h-10"
+        aria-describedby={help ? `${id}-help` : undefined}
+        {...selectProps}
+      >
         {children}
       </select>
+      {help && (
+        <p id={`${id}-help`} className="text-xs text-muted-foreground">
+          {help}
+        </p>
+      )}
     </div>
   );
 }

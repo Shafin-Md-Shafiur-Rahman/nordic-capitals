@@ -45,7 +45,7 @@ function useSubscriptions() {
       const [subs, players] = await Promise.all([
         supabase
           .from("subscriptions")
-          .select("*, subscription_members(player_id)")
+          .select("*, subscription_members(player_id, start_month)")
           .order("created_at"),
         supabase
           .from("players")
@@ -61,6 +61,14 @@ function useSubscriptions() {
 
 type Data = NonNullable<ReturnType<typeof useSubscriptions>["data"]>;
 
+/** Each player's current plan. A player can only be on one plan. */
+function planOf(data: Data) {
+  const map = new Map<string, { id: string; name: string }>();
+  for (const s of data.subscriptions)
+    for (const m of s.subscription_members) map.set(m.player_id, { id: s.id, name: s.name });
+  return map;
+}
+
 function SubscriptionsPage() {
   const { data, isPending, error } = useSubscriptions();
 
@@ -68,7 +76,7 @@ function SubscriptionsPage() {
     <div className="max-w-5xl">
       <PageHeader
         title="Subscriptions"
-        description="Monthly fees. Every player on an active subscription is charged its amount once a month; the charge shows on their payment tab."
+        description="Monthly fees. Each player is on one plan at most and is charged its amount every month from their start month. Moving a player to another plan keeps everything they were charged and paid before."
         actions={<SubscriptionDialog />}
       />
       <div className="mt-8 space-y-4">
@@ -80,7 +88,12 @@ function SubscriptionsPage() {
           <Empty>No subscriptions yet. Add one, e.g. “Senior membership, €40 a month”.</Empty>
         ) : (
           data.subscriptions.map((s) => (
-            <SubscriptionCard key={s.id} subscription={s} players={data.players} />
+            <SubscriptionCard
+              key={s.id}
+              subscription={s}
+              players={data.players}
+              planOf={planOf(data)}
+            />
           ))
         )}
       </div>
@@ -99,12 +112,15 @@ function statusClass(status: Enums<"subscription_status">) {
 function SubscriptionCard({
   subscription: s,
   players,
+  planOf,
 }: {
   subscription: Data["subscriptions"][number];
   players: Data["players"];
+  planOf: Map<string, { id: string; name: string }>;
 }) {
   const queryClient = useQueryClient();
-  const memberIds = new Set(s.subscription_members.map((m) => m.player_id));
+  const startMonths = new Map(s.subscription_members.map((m) => [m.player_id, m.start_month]));
+  const memberIds = new Set(startMonths.keys());
   const members = players.filter((p) => memberIds.has(p.id));
 
   async function remove() {
@@ -137,7 +153,7 @@ function SubscriptionCard({
           </p>
         </div>
         <div className="flex flex-wrap gap-1">
-          <MembersDialog subscription={s} players={players} memberIds={memberIds} />
+          <MembersDialog subscription={s} players={players} memberIds={memberIds} planOf={planOf} />
           <SubscriptionDialog subscription={s} />
           <Button variant="ghost" size="sm" className="text-destructive" onClick={remove}>
             <Trash2 aria-hidden /> Delete
@@ -154,7 +170,11 @@ function SubscriptionCard({
                 className="inline-block rounded-full bg-secondary px-3 py-1 text-sm hover:bg-secondary/70"
               >
                 {p.first_name} {p.last_name}
-                {!p.is_active && <span className="text-muted-foreground"> (inactive)</span>}
+                <span className="text-muted-foreground">
+                  {" "}
+                  from {formatMonth(startMonths.get(p.id) ?? s.start_month)}
+                  {!p.is_active && ", inactive"}
+                </span>
               </Link>
             </li>
           ))}
@@ -247,10 +267,12 @@ function MembersDialog({
   subscription,
   players,
   memberIds,
+  planOf,
 }: {
   subscription: Tables<"subscriptions">;
   players: Data["players"];
   memberIds: Set<string>;
+  planOf: Map<string, { id: string; name: string }>;
 }) {
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState("");
@@ -262,7 +284,7 @@ function MembersDialog({
   return (
     <FormDialog
       title={`Players on ${subscription.name}`}
-      description="Tick the players who pay this subscription."
+      description="Tick the players who pay this plan. A player on another plan is moved here; their earlier charges and payments stay on their account."
       submitLabel="Save players"
       trigger={
         <Button variant="secondary" size="sm">
@@ -273,21 +295,24 @@ function MembersDialog({
         const selected = new Set(form.getAll("player").map(String));
         const toAdd = [...selected].filter((id) => !memberIds.has(id));
         const toRemove = [...memberIds].filter((id) => !selected.has(id));
-        if (toAdd.length) {
-          const { error } = await supabase
-            .from("subscription_members")
-            .insert(toAdd.map((player_id) => ({ player_id, subscription_id: subscription.id })));
+        const startMonth = String(form.get("start_month") ?? "");
+        if (toAdd.length && !/^\d{4}-\d{2}$/.test(startMonth))
+          return "Pick the first month to charge the new players.";
+        for (const id of toAdd) {
+          const { error } = await supabase.rpc("set_player_subscription", {
+            p_player_id: id,
+            p_subscription_id: subscription.id,
+            p_start_month: monthToDate(startMonth),
+          });
           if (error) return describeError(error);
         }
-        if (toRemove.length) {
-          const { error } = await supabase
-            .from("subscription_members")
-            .delete()
-            .eq("subscription_id", subscription.id)
-            .in("player_id", toRemove);
+        for (const id of toRemove) {
+          const { error } = await supabase.rpc("set_player_subscription", {
+            p_player_id: id,
+            p_subscription_id: null as unknown as string,
+          });
           if (error) return describeError(error);
         }
-        await supabase.rpc("generate_subscription_charges");
         await queryClient.invalidateQueries();
         toast.success("Players saved");
         return null;
@@ -303,6 +328,13 @@ function MembersDialog({
         </p>
       ) : (
         <>
+          <Field
+            label="First month to charge new players"
+            name="start_month"
+            type="month"
+            defaultValue={thisMonth()}
+            help="Only used for players you tick now. Pick a later month for someone joining late in the year; an earlier month charges the months since then."
+          />
           <Input
             type="search"
             aria-label="Filter players"
@@ -312,24 +344,31 @@ function MembersDialog({
           />
           <fieldset className="max-h-72 space-y-1 overflow-y-auto rounded-md border border-border p-2">
             <legend className="sr-only">Players</legend>
-            {players.map((p) => (
-              // Hidden rows stay in the form so filtering doesn't untick them.
-              <label
-                key={p.id}
-                className={`flex items-center gap-2 rounded px-2 py-1.5 hover:bg-secondary ${visible.includes(p) ? "" : "hidden"}`}
-              >
-                <input
-                  type="checkbox"
-                  name="player"
-                  value={p.id}
-                  defaultChecked={memberIds.has(p.id)}
-                />
-                <span>
-                  {p.first_name} {p.last_name}
-                  {!p.is_active && <span className="text-muted-foreground"> (inactive)</span>}
-                </span>
-              </label>
-            ))}
+            {players.map((p) => {
+              const other = planOf.get(p.id);
+              const onOtherPlan = other && other.id !== subscription.id;
+              return (
+                // Hidden rows stay in the form so filtering doesn't untick them.
+                <label
+                  key={p.id}
+                  className={`flex items-center gap-2 rounded px-2 py-1.5 hover:bg-secondary ${visible.includes(p) ? "" : "hidden"}`}
+                >
+                  <input
+                    type="checkbox"
+                    name="player"
+                    value={p.id}
+                    defaultChecked={memberIds.has(p.id)}
+                  />
+                  <span>
+                    {p.first_name} {p.last_name}
+                    {!p.is_active && <span className="text-muted-foreground"> (inactive)</span>}
+                    {onOtherPlan && (
+                      <span className="text-muted-foreground"> (on {other.name}, moves here)</span>
+                    )}
+                  </span>
+                </label>
+              );
+            })}
           </fieldset>
         </>
       )}

@@ -11,11 +11,13 @@ import {
   Loading,
   ModuleOnly,
   PageHeader,
+  SelectField,
 } from "@/components/admin/ui";
 import { ContactIcons, MemberPhoto } from "@/components/site/ContactIcons";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { describeError, emptyToNull } from "@/lib/admin";
+import { describeError, emptyToNull, unwrap } from "@/lib/admin";
+import { sortByHierarchy } from "@/lib/management";
 import {
   managementQuery,
   removeSiteMedia,
@@ -31,15 +33,35 @@ export const Route = createFileRoute("/admin/management")({
   ),
 });
 
+type LinkablePlayer = { id: string; first_name: string; last_name: string };
+
+// Approved players, for linking a board member to their player profile.
+function useLinkablePlayers() {
+  return useQuery({
+    queryKey: ["management", "players"],
+    queryFn: async () =>
+      unwrap(
+        await supabase
+          .from("players")
+          .select("id, first_name, last_name")
+          .eq("status", "approved")
+          .order("first_name")
+          .order("last_name"),
+      ) as LinkablePlayer[],
+  });
+}
+
 function ManagementPage() {
   const { data, isPending, error } = useQuery(managementQuery);
+  const { data: players = [] } = useLinkablePlayers();
+  const playerName = new Map(players.map((p) => [p.id, `${p.first_name} ${p.last_name}`]));
 
   return (
     <div className="max-w-5xl">
       <PageHeader
         title="Management"
-        description="The managing board shown on the About page, in this order."
-        actions={<MemberDialog nextOrder={(data?.length ?? 0) + 1} />}
+        description="The managing board on the club page. They are listed by role, President first, then vice presidents, team leadership, managers and advisers."
+        actions={<MemberDialog nextOrder={(data?.length ?? 0) + 1} players={players} />}
       />
       <div className="mt-8">
         {isPending ? (
@@ -50,21 +72,24 @@ function ManagementPage() {
           <Empty>No management members yet.</Empty>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
-            {data.map((member) => (
+            {sortByHierarchy(data).map((member) => (
               <li
                 key={member.id}
                 className="flex gap-4 rounded-xl border border-border bg-card shadow-card p-4"
               >
                 <MemberPhoto name={member.name} photo_path={member.photo_path} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                    {member.role}
-                  </p>
+                  <p className="text-sm text-muted-foreground">{member.role}</p>
                   <p className="font-semibold text-navy">{member.name}</p>
+                  {member.player_id && (
+                    <p className="text-sm text-muted-foreground">
+                      Linked to player {playerName.get(member.player_id) ?? "(not found)"}
+                    </p>
+                  )}
                   <ContactIcons {...member} className="mt-2" />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <MemberDialog member={member} nextOrder={member.sort_order} />
+                  <MemberDialog member={member} nextOrder={member.sort_order} players={players} />
                   <DeleteButton member={member} />
                 </div>
               </li>
@@ -76,7 +101,15 @@ function ManagementPage() {
   );
 }
 
-function MemberDialog({ member, nextOrder }: { member?: ManagementMember; nextOrder: number }) {
+function MemberDialog({
+  member,
+  nextOrder,
+  players,
+}: {
+  member?: ManagementMember;
+  nextOrder: number;
+  players: LinkablePlayer[];
+}) {
   const queryClient = useQueryClient();
   return (
     <FormDialog
@@ -122,12 +155,15 @@ function MemberDialog({ member, nextOrder }: { member?: ManagementMember; nextOr
           whatsapp: emptyToNull(form.get("whatsapp")),
           sort_order: Number(form.get("sort_order")) || 0,
           photo_path: photoPath,
+          player_id: emptyToNull(form.get("player_id")),
         };
         const { error } = member
           ? await supabase.from("management_members").update(values).eq("id", member.id)
           : await supabase.from("management_members").insert(values);
         if (error) {
           if (photoPath !== member?.photo_path) await removeSiteMedia(photoPath);
+          if (error.code === "23505")
+            return "That player is already linked to another board member.";
           return error.code === "23514"
             ? "Check the email, phone and WhatsApp numbers (digits, spaces and an optional + only)."
             : describeError(error);
@@ -165,12 +201,25 @@ function MemberDialog({ member, nextOrder }: { member?: ManagementMember; nextOr
           defaultValue={member?.phone ?? ""}
         />
         <Field label="WhatsApp" name="whatsapp" type="tel" defaultValue={member?.whatsapp ?? ""} />
+        <SelectField
+          label="Linked player"
+          name="player_id"
+          defaultValue={member?.player_id ?? ""}
+          help="Links this board member to their player profile. Their squad photo is used if you don't add one here."
+        >
+          <option value="">Not a player</option>
+          {players.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.first_name} {p.last_name}
+            </option>
+          ))}
+        </SelectField>
         <Field
           label="Order"
           name="sort_order"
           type="number"
           min={0}
-          help="Lower numbers come first."
+          help="Orders people with the same kind of role. Lower numbers come first."
           defaultValue={member?.sort_order ?? nextOrder}
         />
         <div className="space-y-2">

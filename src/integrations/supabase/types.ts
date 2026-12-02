@@ -76,6 +76,43 @@ export type Database = {
         }
         Relationships: []
       }
+      email_settings: {
+        Row: {
+          from_email: string | null
+          from_name: string | null
+          gmail_password_set: boolean
+          gmail_user: string | null
+          id: number
+          provider: Database["public"]["Enums"]["email_provider"] | null
+          reply_to: string | null
+          resend_api_key_set: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          from_email?: string | null
+          from_name?: string | null
+          gmail_password_set?: boolean
+          gmail_user?: string | null
+          id?: number
+          provider?: Database["public"]["Enums"]["email_provider"] | null
+          reply_to?: string | null
+          resend_api_key_set?: boolean
+          updated_at?: string
+        }
+        Update: {
+          from_email?: string | null
+          from_name?: string | null
+          gmail_password_set?: boolean
+          gmail_user?: string | null
+          id?: number
+          provider?: Database["public"]["Enums"]["email_provider"] | null
+          reply_to?: string | null
+          resend_api_key_set?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       events: {
         Row: {
           created_at: string
@@ -397,6 +434,7 @@ export type Database = {
           name: string
           phone: string | null
           photo_path: string | null
+          player_id: string | null
           role: string
           sort_order: number
           updated_at: string
@@ -411,6 +449,7 @@ export type Database = {
           name: string
           phone?: string | null
           photo_path?: string | null
+          player_id?: string | null
           role: string
           sort_order?: number
           updated_at?: string
@@ -424,12 +463,28 @@ export type Database = {
           name?: string
           phone?: string | null
           photo_path?: string | null
+          player_id?: string | null
           role?: string
           sort_order?: number
           updated_at?: string
           whatsapp?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "management_members_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: true
+            referencedRelation: "player_balances"
+            referencedColumns: ["player_id"]
+          },
+          {
+            foreignKeyName: "management_members_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: true
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       media_partners: {
         Row: {
@@ -468,8 +523,10 @@ export type Database = {
       message_templates: {
         Row: {
           body: string
+          body_html: string | null
           channel: Database["public"]["Enums"]["notification_channel"]
           id: string
+          name: string | null
           purpose: string
           subject: string | null
           updated_at: string
@@ -477,16 +534,20 @@ export type Database = {
         ComputedFields: never
         Insert: {
           body: string
+          body_html?: string | null
           channel: Database["public"]["Enums"]["notification_channel"]
           id?: string
+          name?: string | null
           purpose?: string
           subject?: string | null
           updated_at?: string
         }
         Update: {
           body?: string
+          body_html?: string | null
           channel?: Database["public"]["Enums"]["notification_channel"]
           id?: string
+          name?: string | null
           purpose?: string
           subject?: string | null
           updated_at?: string
@@ -755,31 +816,34 @@ export type Database = {
         Row: {
           added_at: string
           player_id: string
+          start_month: string
           subscription_id: string
         }
         ComputedFields: never
         Insert: {
           added_at?: string
           player_id: string
+          start_month?: string
           subscription_id: string
         }
         Update: {
           added_at?: string
           player_id?: string
+          start_month?: string
           subscription_id?: string
         }
         Relationships: [
           {
             foreignKeyName: "subscription_members_player_id_fkey"
             columns: ["player_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "player_balances"
             referencedColumns: ["player_id"]
           },
           {
             foreignKeyName: "subscription_members_player_id_fkey"
             columns: ["player_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "players"
             referencedColumns: ["id"]
           },
@@ -889,9 +953,22 @@ export type Database = {
       }
     }
     Functions: {
-      approve_registration: {
-        Args: { p_player_id: string; p_subscription_ids?: string[] }
-        Returns: undefined
+      approve_registration:
+        | {
+            Args: {
+              p_player_id: string
+              p_start_month?: string
+              p_subscription_id?: string
+            }
+            Returns: undefined
+          }
+        | {
+            Args: { p_player_id: string; p_subscription_ids: string[] }
+            Returns: undefined
+          }
+      email_secret_for_sending: {
+        Args: { p_provider: Database["public"]["Enums"]["email_provider"] }
+        Returns: string
       }
       generate_subscription_charges: {
         Args: { p_month?: string }
@@ -907,9 +984,25 @@ export type Database = {
         Returns: string
       }
       reject_registration: { Args: { p_player_id: string }; Returns: undefined }
+      set_email_secret: {
+        Args: {
+          p_provider: Database["public"]["Enums"]["email_provider"]
+          p_secret: string
+        }
+        Returns: undefined
+      }
+      set_player_subscription: {
+        Args: {
+          p_player_id: string
+          p_start_month?: string
+          p_subscription_id: string
+        }
+        Returns: number
+      }
     }
     Enums: {
       app_role: "super_admin" | "admin" | "player"
+      email_provider: "gmail" | "resend"
       event_kind: "match" | "tournament"
       expense_claim_status: "pending" | "paid" | "rejected"
       notification_channel: "email" | "whatsapp"
@@ -1050,6 +1143,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["super_admin", "admin", "player"],
+      email_provider: ["gmail", "resend"],
       event_kind: ["match", "tournament"],
       expense_claim_status: ["pending", "paid", "rejected"],
       notification_channel: ["email", "whatsapp"],
@@ -1066,3 +1160,4 @@ export const Constants = {
     },
   },
 } as const
+
