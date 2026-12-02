@@ -261,7 +261,12 @@ export function PlayerSignIn({ player }: { player: Player }) {
         </Button>
       </div>
       {link && player.email && (
-        <InviteLink email={player.email} url={link} onClose={() => setLink(null)} />
+        <InviteLink
+          email={player.email}
+          url={link}
+          playerId={player.id}
+          onClose={() => setLink(null)}
+        />
       )}
     </section>
   );

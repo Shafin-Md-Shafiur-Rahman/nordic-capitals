@@ -26,6 +26,7 @@ import {
   SlidersHorizontal,
   UserPlus,
   Users,
+  UserRound,
   UsersRound,
   Wallet,
   X,
@@ -341,8 +342,18 @@ function AdminLayout() {
           </Link>
         </nav>
 
+        {account.playerId && (
+          <div className={`${menuOpen ? "block" : "hidden"} px-3 pb-3 md:mt-auto md:block`}>
+            <Link
+              to="/portal"
+              className="flex items-center justify-center gap-2 rounded-md border border-gold/60 px-3 py-2 text-sm font-semibold text-gold transition-colors hover:bg-gold hover:text-navy"
+            >
+              <UserRound className="size-4" aria-hidden /> Act as player
+            </Link>
+          </div>
+        )}
         <div
-          className={`${menuOpen ? "flex" : "hidden"} items-center gap-3 border-t border-white/10 px-4 py-4 md:mt-auto md:flex`}
+          className={`${menuOpen ? "flex" : "hidden"} items-center gap-3 border-t border-white/10 px-4 py-4 ${account.playerId ? "" : "md:mt-auto"} md:flex`}
         >
           <span
             aria-hidden
@@ -354,7 +365,10 @@ function AdminLayout() {
             <p className="truncate font-medium text-white" title={account.email}>
               {account.email}
             </p>
-            <p className="text-xs text-white/50">{superAdmin ? "Super admin" : "Admin"}</p>
+            <p className="text-xs text-white/50">
+              {superAdmin ? "Super admin" : "Admin"}
+              {account.playerId && ", also a player"}
+            </p>
           </div>
           <Button
             variant="ghost"

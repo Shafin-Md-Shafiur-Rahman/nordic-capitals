@@ -15,6 +15,8 @@ export type Account = {
   isActive: boolean;
   /** Modules this account may use (see role_module_access). Super admins get all. */
   modules: ReadonlySet<Module>;
+  /** The player this account is linked to; admins can be players too. */
+  playerId: string | null;
 };
 
 export const adminModules = [
@@ -56,6 +58,11 @@ export function isPlayer(account: Account) {
   return account.isActive && account.role === "player";
 }
 
+/** An admin account that is also linked to a player can switch between the two views. */
+export function hasPlayerPage(account: Account) {
+  return isPlayer(account) || (account.isActive && account.playerId !== null);
+}
+
 /** Active super admins and admins can open the dashboard. */
 export function canUseDashboard(account: Account) {
   return account.isActive && (account.role === "super_admin" || account.role === "admin");
@@ -91,18 +98,34 @@ export async function getAccount(): Promise<Account | null> {
   const role = parsed?.role ?? null;
   const isActive = parsed?.is_active ?? false;
 
+  // Linked player, if any (players.user_id). Admins can be players too.
+  const { data: playerId } = await supabase.rpc("my_player_id");
+
   let modules = new Set<Module>();
   if (role === "super_admin" && isActive) {
     modules = new Set([...adminModules, ...playerModules]);
   } else if (role && isActive) {
+    // An admin who is also a player gets the player modules players have.
+    const roles: AppRole[] = role === "admin" && playerId ? ["admin", "player"] : [role];
     const { data: rows, error: modulesError } = await supabase
       .from("role_module_access")
-      .select("module")
-      .eq("role", role)
+      .select("role, module")
+      .in("role", roles)
       .eq("allowed", true);
     if (modulesError) throw new Error(`Could not load permissions: ${modulesError.message}`);
-    modules = new Set(rows.map((r) => r.module as Module));
+    modules = new Set(
+      rows
+        .filter((r) => r.role === role || playerModules.includes(r.module as never))
+        .map((r) => r.module as Module),
+    );
   }
 
-  return { userId: data.user.id, email: data.user.email ?? "", role, isActive, modules };
+  return {
+    userId: data.user.id,
+    email: data.user.email ?? "",
+    role,
+    isActive,
+    modules,
+    playerId: (playerId as string | null) ?? null,
+  };
 }

@@ -1,11 +1,11 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
-import { KeyRound, LogOut, Receipt, UserRound } from "lucide-react";
+import { KeyRound, LayoutDashboard, LogOut, Receipt, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { canUse, canUseDashboard, getAccount, isPlayer } from "@/lib/account";
+import { canUse, canUseDashboard, getAccount, hasPlayerPage } from "@/lib/account";
 
 // The player's own page: profile, payments and expense claims.
 // The database only returns the signed-in player's own rows.
@@ -53,7 +53,7 @@ function PortalLayout() {
     else void navigate({ to: "/signin", replace: true });
   }
 
-  const player = isPlayer(account);
+  const player = hasPlayerPage(account);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10">
@@ -78,12 +78,10 @@ function PortalLayout() {
           </div>
           <div className="flex flex-wrap gap-2">
             {canUseDashboard(account) && (
-              <Button
-                asChild
-                variant="secondary"
-                className="border-white/20 bg-white/10 text-white hover:bg-white/20"
-              >
-                <Link to="/admin">Admin dashboard</Link>
+              <Button asChild className="bg-gold text-navy hover:bg-gold/90">
+                <Link to="/admin">
+                  <LayoutDashboard aria-hidden /> Act as admin
+                </Link>
               </Button>
             )}
             <Button
@@ -98,11 +96,13 @@ function PortalLayout() {
         </div>
       </div>
 
-      {!player && !canUseDashboard(account) ? (
+      {!player ? (
         <p className="mt-10 rounded-xl border border-border bg-card shadow-card p-6">
           {account.role && !account.isActive
             ? "Your account has been switched off. Contact the club if you think this is a mistake."
-            : "This account isn't linked to a player yet. Contact the club."}
+            : canUseDashboard(account)
+              ? "This admin account isn't linked to a player. To use the player page too, open your player profile in the dashboard and create a sign-in link for it with this email address."
+              : "This account isn't linked to a player yet. Contact the club."}
         </p>
       ) : (
         <>

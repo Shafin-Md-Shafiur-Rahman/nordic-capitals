@@ -10,6 +10,10 @@
 //   { action: "send_template", templateId, playerIds }
 //       Fills the email template for each player and sends it to their email
 //       address. Returns { sent, skipped, failed }.
+//   { action: "sign_in_link", playerId, link, delaySeconds }
+//       Sends the "Sign-in link" template with {{sign_in_link}} after a short
+//       delay (default 30 s, so it arrives after the approval email). Answers
+//       straight away; the email goes out in the background.
 //
 // Public action (no sign-in; the register page calls it right after sign-up):
 //   { action: "registration_received", email }
@@ -192,7 +196,11 @@ async function sendTest(to: unknown) {
   return json({ ok: true });
 }
 
-async function sendTemplate(templateId: unknown, playerIds: unknown) {
+async function sendTemplate(
+  templateId: unknown,
+  playerIds: unknown,
+  extraValues: Record<string, string> = {},
+) {
   if (typeof templateId !== "string" || !UUID.test(templateId))
     return json({ error: "Choose a template." }, 400);
   if (
@@ -239,6 +247,7 @@ async function sendTemplate(templateId: unknown, playerIds: unknown) {
       account_name: settings?.account_name ?? "",
       iban: settings?.iban ? formatIban(settings.iban) : "",
       bic: settings?.bic ?? "",
+      ...extraValues,
     };
     const html = template.body_html
       ? fill(template.body_html, values, true)
@@ -253,6 +262,45 @@ async function sendTemplate(templateId: unknown, playerIds: unknown) {
     }
   }
   return json({ sent, skipped, failed });
+}
+
+// Sign-in links come from Supabase Auth on this project.
+function isSignInLink(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    return url.origin === new URL(SUPABASE_URL).origin && url.pathname === "/auth/v1/verify";
+  } catch {
+    return false;
+  }
+}
+
+async function sendSignInLink(playerId: unknown, link: unknown, delaySeconds: unknown) {
+  if (typeof playerId !== "string" || !UUID.test(playerId))
+    return json({ error: "Choose a player." }, 400);
+  if (!isSignInLink(link)) return json({ error: "That isn't a sign-in link." }, 400);
+  const delay = typeof delaySeconds === "number" ? Math.min(Math.max(delaySeconds, 0), 120) : 30;
+
+  const { data: template } = await admin
+    .from("message_templates")
+    .select("id")
+    .eq("channel", "email")
+    .eq("purpose", "sign_in_link")
+    .maybeSingle();
+  if (!template) return json({ error: "The Sign-in link email template is missing." }, 400);
+
+  const send = async () => {
+    await new Promise((resolve) => setTimeout(resolve, delay * 1000));
+    const response = await sendTemplate(template.id, [playerId], { sign_in_link: link });
+    const result = await response.json().catch(() => null);
+    if (!result || result.sent !== 1) console.error("sign_in_link not sent", result);
+  };
+  // Keep the function alive until the email is sent, but answer now.
+  // deno-lint-ignore no-explicit-any
+  const runtime = (globalThis as any).EdgeRuntime;
+  if (runtime?.waitUntil) runtime.waitUntil(send());
+  else await send();
+  return json({ ok: true, delaySeconds: delay });
 }
 
 const RECEIVED_WINDOW_MS = 15 * 60 * 1000;
@@ -322,6 +370,8 @@ Deno.serve(async (req) => {
     switch (body.action) {
       case "test":
         return await sendTest(body.to);
+      case "sign_in_link":
+        return await sendSignInLink(body.playerId, body.link, body.delaySeconds);
       case "send_template":
         return await sendTemplate(body.templateId, body.playerIds);
       default:

@@ -41,6 +41,7 @@ const placeholders = [
   ["account_name", "Club account name"],
   ["iban", "Club IBAN"],
   ["bic", "Club BIC"],
+  ["sign_in_link", "Sign-in link (only in the Sign-in link email)"],
 ] as const;
 
 function useNotificationData() {
@@ -71,6 +72,7 @@ function fillTemplate(text: string, settings: Tables<"club_settings">) {
     account_name: settings.account_name ?? "(account name)",
     iban: settings.iban ? formatIban(settings.iban) : "(IBAN)",
     bic: settings.bic ?? "(BIC)",
+    sign_in_link: "https://nordiccapitals.fi/example-sign-in-link",
   };
   return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (match, key: string) => sample[key] ?? match);
 }
@@ -268,6 +270,7 @@ const builtInPurposes = new Set([
   "payment_reminder",
   "registration_received",
   "registration_approved",
+  "sign_in_link",
 ]);
 
 const starterHtml = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#0d1b33;max-width:560px">
