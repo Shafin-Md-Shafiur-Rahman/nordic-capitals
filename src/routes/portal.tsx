@@ -1,11 +1,16 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
-import { KeyRound, LayoutDashboard, LogOut, Receipt, UserRound } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Home, KeyRound, LayoutDashboard, LogOut, Receipt, UserRound, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { Initials } from "@/components/site/Initials";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { canUse, canUseDashboard, getAccount, hasPlayerPage } from "@/lib/account";
+import { formatReference } from "@/lib/admin";
+import { leadershipLabels, playingRoleLabels, squadPhotoUrl } from "@/lib/players";
+import { myPlayerQuery } from "@/lib/portal";
 
 // The player's own page: profile, payments and expense claims.
 // The database only returns the signed-in player's own rows.
@@ -54,26 +59,53 @@ function PortalLayout() {
   }
 
   const player = hasPlayerPage(account);
+  const { data: me } = useQuery({ ...myPlayerQuery(account.playerId), enabled: player });
+  const photo = squadPhotoUrl(me?.photo_path);
+  const fullName = me ? `${me.first_name} ${me.last_name}` : null;
+  const details = me
+    ? [
+        me.leadership && leadershipLabels[me.leadership],
+        me.playing_role && playingRoleLabels[me.playing_role],
+        `Reference ${formatReference(me.reference_number)}`,
+      ].filter(Boolean)
+    : [];
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10">
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-navy via-[oklch(0.33_0.13_263)] to-primary p-6 text-white shadow-card sm:p-8">
+      <div className="relative overflow-hidden rounded-md bg-[#04102e] p-6 text-white sm:p-8">
         <div
           aria-hidden
           className="pointer-events-none absolute -top-16 -right-16 size-56 rounded-full bg-sky/25 blur-2xl"
         />
         <div className="relative flex flex-wrap items-center justify-between gap-5">
-          <div className="flex min-w-0 items-center gap-4">
-            <span
-              aria-hidden
-              className="flex size-14 shrink-0 items-center justify-center rounded-full bg-gold font-display text-xl text-navy ring-4 ring-white/20"
-            >
-              {account.email.slice(0, 1).toUpperCase()}
-            </span>
+          <div className="flex min-w-0 items-center gap-5">
+            {photo ? (
+              <img
+                src={photo}
+                alt=""
+                className="size-20 shrink-0 rounded-full object-cover ring-4 ring-white/25 sm:size-24"
+              />
+            ) : fullName ? (
+              <Initials
+                name={fullName}
+                className="size-20 text-3xl ring-4 ring-white/25 sm:size-24"
+              />
+            ) : (
+              <span
+                aria-hidden
+                className="flex size-20 shrink-0 items-center justify-center rounded-full bg-gold font-display text-3xl text-navy ring-4 ring-white/25"
+              >
+                {account.email.slice(0, 1).toUpperCase()}
+              </span>
+            )}
             <div className="min-w-0">
-              <p className="text-sm font-medium text-sky">Player portal</p>
-              <h1 className="text-2xl text-white sm:text-3xl">My player page</h1>
-              <p className="truncate text-sm text-white/70">{account.email}</p>
+              <p className="text-sm font-medium text-sky">Welcome back</p>
+              <h1 className="truncate text-3xl text-white sm:text-4xl">
+                {fullName ?? "My player page"}
+              </h1>
+              <p className="truncate text-sm text-white/70">
+                {details.length ? details.join(", ") : account.email}
+              </p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -110,9 +142,17 @@ function PortalLayout() {
             aria-label="Player page"
             className="mt-6 inline-flex flex-wrap gap-1 rounded-xl bg-muted p-1 ring-1 ring-border"
           >
-            {(canUse(account, "my_profile") || canUse(account, "my_payments")) && (
-              <Link to="/portal" activeOptions={{ exact: true }} className={tab}>
-                <UserRound className="size-4" aria-hidden /> Profile and payments
+            <Link to="/portal" activeOptions={{ exact: true }} className={tab}>
+              <Home className="size-4" aria-hidden /> Home
+            </Link>
+            {canUse(account, "my_profile") && (
+              <Link to="/portal/profile" className={tab}>
+                <UserRound className="size-4" aria-hidden /> Profile
+              </Link>
+            )}
+            {canUse(account, "my_payments") && (
+              <Link to="/portal/payments" className={tab}>
+                <Wallet className="size-4" aria-hidden /> Payments
               </Link>
             )}
             {canUse(account, "submit_expenses") && (

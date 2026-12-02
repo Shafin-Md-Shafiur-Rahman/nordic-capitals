@@ -1103,6 +1103,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_my_photo: { Args: { p_path: string }; Returns: string }
       set_player_subscription: {
         Args: {
           p_player_id: string
@@ -1110,6 +1111,20 @@ export type Database = {
           p_subscription_id: string
         }
         Returns: number
+      }
+      update_my_profile: {
+        Args: {
+          p_address: string
+          p_city: string
+          p_is_wicketkeeper: boolean
+          p_phone: string
+          p_playing_role: Database["public"]["Enums"]["playing_role"]
+          p_playing_style: string
+          p_postal_code: string
+          p_suomi_sports_id: string
+          p_whatsapp: string
+        }
+        Returns: undefined
       }
     }
     Enums: {

@@ -40,6 +40,8 @@ import { Route as AdminSubscriptionsRouteImport } from './routes/admin.subscript
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
 import { Route as PortalAccountRouteImport } from './routes/portal.account'
 import { Route as PortalExpensesRouteImport } from './routes/portal.expenses'
+import { Route as PortalPaymentsRouteImport } from './routes/portal.payments'
+import { Route as PortalProfileRouteImport } from './routes/portal.profile'
 import { Route as AdminPlayersIndexRouteImport } from './routes/admin.players.index'
 import { Route as AdminPlayersPlayerIdRouteImport } from './routes/admin.players.$playerId'
 
@@ -198,6 +200,16 @@ const PortalExpensesRoute = PortalExpensesRouteImport.update({
   path: '/expenses',
   getParentRoute: () => PortalRoute,
 } as any)
+const PortalPaymentsRoute = PortalPaymentsRouteImport.update({
+  id: '/payments',
+  path: '/payments',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalProfileRoute = PortalProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => PortalRoute,
+} as any)
 const AdminPlayersIndexRoute = AdminPlayersIndexRouteImport.update({
   id: '/players/',
   path: '/players/',
@@ -239,6 +251,8 @@ export interface FileRoutesByFullPath {
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/portal/account': typeof PortalAccountRoute
   '/portal/expenses': typeof PortalExpensesRoute
+  '/portal/payments': typeof PortalPaymentsRoute
+  '/portal/profile': typeof PortalProfileRoute
   '/admin/': typeof AdminIndexRoute
   '/portal/': typeof PortalIndexRoute
   '/admin/players/$playerId': typeof AdminPlayersPlayerIdRoute
@@ -272,6 +286,8 @@ export interface FileRoutesByTo {
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/portal/account': typeof PortalAccountRoute
   '/portal/expenses': typeof PortalExpensesRoute
+  '/portal/payments': typeof PortalPaymentsRoute
+  '/portal/profile': typeof PortalProfileRoute
   '/admin': typeof AdminIndexRoute
   '/portal': typeof PortalIndexRoute
   '/admin/players/$playerId': typeof AdminPlayersPlayerIdRoute
@@ -308,6 +324,8 @@ export interface FileRoutesById {
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/portal/account': typeof PortalAccountRoute
   '/portal/expenses': typeof PortalExpensesRoute
+  '/portal/payments': typeof PortalPaymentsRoute
+  '/portal/profile': typeof PortalProfileRoute
   '/admin/': typeof AdminIndexRoute
   '/portal/': typeof PortalIndexRoute
   '/admin/players/$playerId': typeof AdminPlayersPlayerIdRoute
@@ -345,6 +363,8 @@ export interface FileRouteTypes {
     | '/admin/subscriptions'
     | '/portal/account'
     | '/portal/expenses'
+    | '/portal/payments'
+    | '/portal/profile'
     | '/admin/'
     | '/portal/'
     | '/admin/players/$playerId'
@@ -378,6 +398,8 @@ export interface FileRouteTypes {
     | '/admin/subscriptions'
     | '/portal/account'
     | '/portal/expenses'
+    | '/portal/payments'
+    | '/portal/profile'
     | '/admin'
     | '/portal'
     | '/admin/players/$playerId'
@@ -413,6 +435,8 @@ export interface FileRouteTypes {
     | '/admin/subscriptions'
     | '/portal/account'
     | '/portal/expenses'
+    | '/portal/payments'
+    | '/portal/profile'
     | '/admin/'
     | '/portal/'
     | '/admin/players/$playerId'
@@ -651,6 +675,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalExpensesRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/portal/payments': {
+      id: '/portal/payments'
+      path: '/payments'
+      fullPath: '/portal/payments'
+      preLoaderRoute: typeof PortalPaymentsRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/profile': {
+      id: '/portal/profile'
+      path: '/profile'
+      fullPath: '/portal/profile'
+      preLoaderRoute: typeof PortalProfileRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/admin/players/': {
       id: '/admin/players/'
       path: '/players'
@@ -719,12 +757,16 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 interface PortalRouteChildren {
   PortalAccountRoute: typeof PortalAccountRoute
   PortalExpensesRoute: typeof PortalExpensesRoute
+  PortalPaymentsRoute: typeof PortalPaymentsRoute
+  PortalProfileRoute: typeof PortalProfileRoute
   PortalIndexRoute: typeof PortalIndexRoute
 }
 
 const PortalRouteChildren: PortalRouteChildren = {
   PortalAccountRoute: PortalAccountRoute,
   PortalExpensesRoute: PortalExpensesRoute,
+  PortalPaymentsRoute: PortalPaymentsRoute,
+  PortalProfileRoute: PortalProfileRoute,
   PortalIndexRoute: PortalIndexRoute,
 }
 

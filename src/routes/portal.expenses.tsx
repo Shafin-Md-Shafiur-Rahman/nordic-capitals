@@ -31,15 +31,17 @@ function useMyClaims() {
   return useQuery({
     queryKey: ["portal", "claims"],
     queryFn: async () => {
-      const [claims, categories, playerId] = await Promise.all([
+      // Only this player's own claims (an admin who is also a player can read everyone's).
+      const playerId = unwrap(await supabase.rpc("my_player_id"));
+      const [claims, categories] = await Promise.all([
         supabase
           .from("expense_claims")
           .select("*, expense_categories(name)")
+          .eq("player_id", playerId ?? "00000000-0000-0000-0000-000000000000")
           .order("created_at", { ascending: false }),
         supabase.from("expense_categories").select("id, name").order("name"),
-        supabase.rpc("my_player_id"),
       ]);
-      return { claims: unwrap(claims), categories: unwrap(categories), playerId: unwrap(playerId) };
+      return { claims: unwrap(claims), categories: unwrap(categories), playerId };
     },
   });
 }
