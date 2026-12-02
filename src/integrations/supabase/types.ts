@@ -641,7 +641,7 @@ export type Database = {
           playing_role?: Database["public"]["Enums"]["playing_role"] | null
           playing_style?: string | null
           postal_code?: string | null
-          reference_number: string
+          reference_number?: string
           registered_at?: string | null
           registration_photo_path?: string | null
           selfie_path?: string | null

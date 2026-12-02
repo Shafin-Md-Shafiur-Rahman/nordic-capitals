@@ -1,0 +1,1 @@
+alter table public.players alter column reference_number set default '';
