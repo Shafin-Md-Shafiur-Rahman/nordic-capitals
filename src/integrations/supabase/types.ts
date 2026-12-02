@@ -1,976 +1,1050 @@
-export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
 
 export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.18";
-  };
+    PostgrestVersion: "14.18"
+  }
   public: {
     Tables: {
       club_profile: {
         Row: {
-          banner_path: string | null;
-          club_name: string;
-          favicon_path: string | null;
-          id: number;
-          logo_path: string | null;
-          updated_at: string;
-        };
-        ComputedFields: never;
+          banner_path: string | null
+          club_name: string
+          favicon_path: string | null
+          id: number
+          logo_path: string | null
+          updated_at: string
+        }
+        ComputedFields: never
         Insert: {
-          banner_path?: string | null;
-          club_name?: string;
-          favicon_path?: string | null;
-          id?: number;
-          logo_path?: string | null;
-          updated_at?: string;
-        };
+          banner_path?: string | null
+          club_name?: string
+          favicon_path?: string | null
+          id?: number
+          logo_path?: string | null
+          updated_at?: string
+        }
         Update: {
-          banner_path?: string | null;
-          club_name?: string;
-          favicon_path?: string | null;
-          id?: number;
-          logo_path?: string | null;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
+          banner_path?: string | null
+          club_name?: string
+          favicon_path?: string | null
+          id?: number
+          logo_path?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       club_settings: {
         Row: {
-          account_name: string | null;
-          bic: string | null;
-          email_notifications_enabled: boolean;
-          iban: string | null;
-          id: number;
-          reminder_day: number;
-          updated_at: string;
-          whatsapp_notifications_enabled: boolean;
-        };
-        ComputedFields: never;
+          account_name: string | null
+          bic: string | null
+          email_notifications_enabled: boolean
+          iban: string | null
+          id: number
+          reminder_day: number
+          updated_at: string
+          whatsapp_notifications_enabled: boolean
+        }
+        ComputedFields: never
         Insert: {
-          account_name?: string | null;
-          bic?: string | null;
-          email_notifications_enabled?: boolean;
-          iban?: string | null;
-          id?: number;
-          reminder_day?: number;
-          updated_at?: string;
-          whatsapp_notifications_enabled?: boolean;
-        };
+          account_name?: string | null
+          bic?: string | null
+          email_notifications_enabled?: boolean
+          iban?: string | null
+          id?: number
+          reminder_day?: number
+          updated_at?: string
+          whatsapp_notifications_enabled?: boolean
+        }
         Update: {
-          account_name?: string | null;
-          bic?: string | null;
-          email_notifications_enabled?: boolean;
-          iban?: string | null;
-          id?: number;
-          reminder_day?: number;
-          updated_at?: string;
-          whatsapp_notifications_enabled?: boolean;
-        };
-        Relationships: [];
-      };
+          account_name?: string | null
+          bic?: string | null
+          email_notifications_enabled?: boolean
+          iban?: string | null
+          id?: number
+          reminder_day?: number
+          updated_at?: string
+          whatsapp_notifications_enabled?: boolean
+        }
+        Relationships: []
+      }
       events: {
         Row: {
-          created_at: string;
-          ends_on: string | null;
-          id: string;
-          kind: Database["public"]["Enums"]["event_kind"];
-          location: string | null;
-          map_url: string | null;
-          name: string;
-          notes: string | null;
-          start_time: string | null;
-          starts_on: string;
-          updated_at: string;
-        };
-        ComputedFields: never;
+          created_at: string
+          ends_on: string | null
+          id: string
+          kind: Database["public"]["Enums"]["event_kind"]
+          location: string | null
+          map_url: string | null
+          name: string
+          notes: string | null
+          start_time: string | null
+          starts_on: string
+          updated_at: string
+        }
+        ComputedFields: never
         Insert: {
-          created_at?: string;
-          ends_on?: string | null;
-          id?: string;
-          kind?: Database["public"]["Enums"]["event_kind"];
-          location?: string | null;
-          map_url?: string | null;
-          name: string;
-          notes?: string | null;
-          start_time?: string | null;
-          starts_on: string;
-          updated_at?: string;
-        };
+          created_at?: string
+          ends_on?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["event_kind"]
+          location?: string | null
+          map_url?: string | null
+          name: string
+          notes?: string | null
+          start_time?: string | null
+          starts_on: string
+          updated_at?: string
+        }
         Update: {
-          created_at?: string;
-          ends_on?: string | null;
-          id?: string;
-          kind?: Database["public"]["Enums"]["event_kind"];
-          location?: string | null;
-          map_url?: string | null;
-          name?: string;
-          notes?: string | null;
-          start_time?: string | null;
-          starts_on?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
+          created_at?: string
+          ends_on?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["event_kind"]
+          location?: string | null
+          map_url?: string | null
+          name?: string
+          notes?: string | null
+          start_time?: string | null
+          starts_on?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       expense_categories: {
-        Row: { created_at: string; id: string; name: string };
-        ComputedFields: never;
-        Insert: { created_at?: string; id?: string; name: string };
-        Update: { created_at?: string; id?: string; name?: string };
-        Relationships: [];
-      };
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       expense_claims: {
         Row: {
-          admin_note: string | null;
-          amount: number;
-          category_id: string;
-          created_at: string;
-          expense_id: string | null;
-          id: string;
-          paid_on: string | null;
-          payment_receipt_path: string | null;
-          player_id: string;
-          receipt_path: string;
-          spent_on: string;
-          status: Database["public"]["Enums"]["expense_claim_status"];
-          title: string;
-          updated_at: string;
-        };
-        ComputedFields: never;
+          admin_note: string | null
+          amount: number
+          category_id: string
+          created_at: string
+          expense_id: string | null
+          id: string
+          paid_on: string | null
+          payment_receipt_path: string | null
+          player_id: string
+          receipt_path: string
+          spent_on: string
+          status: Database["public"]["Enums"]["expense_claim_status"]
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
         Insert: {
-          admin_note?: string | null;
-          amount: number;
-          category_id: string;
-          created_at?: string;
-          expense_id?: string | null;
-          id?: string;
-          paid_on?: string | null;
-          payment_receipt_path?: string | null;
-          player_id: string;
-          receipt_path: string;
-          spent_on: string;
-          status?: Database["public"]["Enums"]["expense_claim_status"];
-          title: string;
-          updated_at?: string;
-        };
+          admin_note?: string | null
+          amount: number
+          category_id: string
+          created_at?: string
+          expense_id?: string | null
+          id?: string
+          paid_on?: string | null
+          payment_receipt_path?: string | null
+          player_id: string
+          receipt_path: string
+          spent_on: string
+          status?: Database["public"]["Enums"]["expense_claim_status"]
+          title: string
+          updated_at?: string
+        }
         Update: {
-          admin_note?: string | null;
-          amount?: number;
-          category_id?: string;
-          created_at?: string;
-          expense_id?: string | null;
-          id?: string;
-          paid_on?: string | null;
-          payment_receipt_path?: string | null;
-          player_id?: string;
-          receipt_path?: string;
-          spent_on?: string;
-          status?: Database["public"]["Enums"]["expense_claim_status"];
-          title?: string;
-          updated_at?: string;
-        };
+          admin_note?: string | null
+          amount?: number
+          category_id?: string
+          created_at?: string
+          expense_id?: string | null
+          id?: string
+          paid_on?: string | null
+          payment_receipt_path?: string | null
+          player_id?: string
+          receipt_path?: string
+          spent_on?: string
+          status?: Database["public"]["Enums"]["expense_claim_status"]
+          title?: string
+          updated_at?: string
+        }
         Relationships: [
           {
-            foreignKeyName: "expense_claims_category_id_fkey";
-            columns: ["category_id"];
-            isOneToOne: false;
-            referencedRelation: "expense_categories";
-            referencedColumns: ["id"];
+            foreignKeyName: "expense_claims_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "expense_categories"
+            referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "expense_claims_expense_id_fkey";
-            columns: ["expense_id"];
-            isOneToOne: true;
-            referencedRelation: "expenses";
-            referencedColumns: ["id"];
+            foreignKeyName: "expense_claims_expense_id_fkey"
+            columns: ["expense_id"]
+            isOneToOne: true
+            referencedRelation: "expenses"
+            referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "expense_claims_player_id_fkey";
-            columns: ["player_id"];
-            isOneToOne: false;
-            referencedRelation: "player_balances";
-            referencedColumns: ["player_id"];
+            foreignKeyName: "expense_claims_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "player_balances"
+            referencedColumns: ["player_id"]
           },
           {
-            foreignKeyName: "expense_claims_player_id_fkey";
-            columns: ["player_id"];
-            isOneToOne: false;
-            referencedRelation: "players";
-            referencedColumns: ["id"];
+            foreignKeyName: "expense_claims_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
           },
-        ];
-      };
+        ]
+      }
       expenses: {
         Row: {
-          amount: number;
-          category_id: string;
-          created_at: string;
-          description: string | null;
-          id: string;
-          spent_on: string;
-        };
-        ComputedFields: never;
+          amount: number
+          category_id: string
+          created_at: string
+          description: string | null
+          id: string
+          spent_on: string
+        }
+        ComputedFields: never
         Insert: {
-          amount: number;
-          category_id: string;
-          created_at?: string;
-          description?: string | null;
-          id?: string;
-          spent_on?: string;
-        };
+          amount: number
+          category_id: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          spent_on?: string
+        }
         Update: {
-          amount?: number;
-          category_id?: string;
-          created_at?: string;
-          description?: string | null;
-          id?: string;
-          spent_on?: string;
-        };
+          amount?: number
+          category_id?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          spent_on?: string
+        }
         Relationships: [
           {
-            foreignKeyName: "expenses_category_id_fkey";
-            columns: ["category_id"];
-            isOneToOne: false;
-            referencedRelation: "expense_categories";
-            referencedColumns: ["id"];
+            foreignKeyName: "expenses_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "expense_categories"
+            referencedColumns: ["id"]
           },
-        ];
-      };
+        ]
+      }
       income_categories: {
-        Row: { created_at: string; id: string; name: string };
-        ComputedFields: never;
-        Insert: { created_at?: string; id?: string; name: string };
-        Update: { created_at?: string; id?: string; name?: string };
-        Relationships: [];
-      };
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       incomes: {
         Row: {
-          amount: number;
-          category_id: string;
-          created_at: string;
-          description: string | null;
-          id: string;
-          received_on: string;
-        };
-        ComputedFields: never;
+          amount: number
+          category_id: string
+          created_at: string
+          description: string | null
+          id: string
+          received_on: string
+        }
+        ComputedFields: never
         Insert: {
-          amount: number;
-          category_id: string;
-          created_at?: string;
-          description?: string | null;
-          id?: string;
-          received_on?: string;
-        };
+          amount: number
+          category_id: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          received_on?: string
+        }
         Update: {
-          amount?: number;
-          category_id?: string;
-          created_at?: string;
-          description?: string | null;
-          id?: string;
-          received_on?: string;
-        };
+          amount?: number
+          category_id?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          received_on?: string
+        }
         Relationships: [
           {
-            foreignKeyName: "incomes_category_id_fkey";
-            columns: ["category_id"];
-            isOneToOne: false;
-            referencedRelation: "income_categories";
-            referencedColumns: ["id"];
+            foreignKeyName: "incomes_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "income_categories"
+            referencedColumns: ["id"]
           },
-        ];
-      };
+        ]
+      }
       instalment_plans: {
         Row: {
-          category_id: string;
-          created_at: string;
-          description: string;
-          due_day: number;
-          id: string;
-          instalment_count: number;
-          start_month: string;
-          total_amount: number;
-        };
-        ComputedFields: never;
+          category_id: string
+          created_at: string
+          description: string
+          due_day: number
+          id: string
+          instalment_count: number
+          start_month: string
+          total_amount: number
+        }
+        ComputedFields: never
         Insert: {
-          category_id: string;
-          created_at?: string;
-          description: string;
-          due_day: number;
-          id?: string;
-          instalment_count: number;
-          start_month: string;
-          total_amount: number;
-        };
+          category_id: string
+          created_at?: string
+          description: string
+          due_day: number
+          id?: string
+          instalment_count: number
+          start_month: string
+          total_amount: number
+        }
         Update: {
-          category_id?: string;
-          created_at?: string;
-          description?: string;
-          due_day?: number;
-          id?: string;
-          instalment_count?: number;
-          start_month?: string;
-          total_amount?: number;
-        };
+          category_id?: string
+          created_at?: string
+          description?: string
+          due_day?: number
+          id?: string
+          instalment_count?: number
+          start_month?: string
+          total_amount?: number
+        }
         Relationships: [
           {
-            foreignKeyName: "instalment_plans_category_id_fkey";
-            columns: ["category_id"];
-            isOneToOne: false;
-            referencedRelation: "expense_categories";
-            referencedColumns: ["id"];
+            foreignKeyName: "instalment_plans_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "expense_categories"
+            referencedColumns: ["id"]
           },
-        ];
-      };
+        ]
+      }
       instalments: {
         Row: {
-          amount: number;
-          due_date: string;
-          id: string;
-          instalment_number: number;
-          paid_on: string | null;
-          plan_id: string;
-        };
-        ComputedFields: never;
+          amount: number
+          due_date: string
+          id: string
+          instalment_number: number
+          paid_on: string | null
+          plan_id: string
+        }
+        ComputedFields: never
         Insert: {
-          amount: number;
-          due_date: string;
-          id?: string;
-          instalment_number: number;
-          paid_on?: string | null;
-          plan_id: string;
-        };
+          amount: number
+          due_date: string
+          id?: string
+          instalment_number: number
+          paid_on?: string | null
+          plan_id: string
+        }
         Update: {
-          amount?: number;
-          due_date?: string;
-          id?: string;
-          instalment_number?: number;
-          paid_on?: string | null;
-          plan_id?: string;
-        };
+          amount?: number
+          due_date?: string
+          id?: string
+          instalment_number?: number
+          paid_on?: string | null
+          plan_id?: string
+        }
         Relationships: [
           {
-            foreignKeyName: "instalments_plan_id_fkey";
-            columns: ["plan_id"];
-            isOneToOne: false;
-            referencedRelation: "instalment_plans";
-            referencedColumns: ["id"];
+            foreignKeyName: "instalments_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "instalment_plans"
+            referencedColumns: ["id"]
           },
-        ];
-      };
+        ]
+      }
       management_members: {
         Row: {
-          created_at: string;
-          email: string | null;
-          facebook_url: string | null;
-          id: string;
-          name: string;
-          phone: string | null;
-          photo_path: string | null;
-          role: string;
-          sort_order: number;
-          updated_at: string;
-          whatsapp: string | null;
-        };
-        ComputedFields: never;
+          created_at: string
+          email: string | null
+          facebook_url: string | null
+          id: string
+          name: string
+          phone: string | null
+          photo_path: string | null
+          role: string
+          sort_order: number
+          updated_at: string
+          whatsapp: string | null
+        }
+        ComputedFields: never
         Insert: {
-          created_at?: string;
-          email?: string | null;
-          facebook_url?: string | null;
-          id?: string;
-          name: string;
-          phone?: string | null;
-          photo_path?: string | null;
-          role: string;
-          sort_order?: number;
-          updated_at?: string;
-          whatsapp?: string | null;
-        };
+          created_at?: string
+          email?: string | null
+          facebook_url?: string | null
+          id?: string
+          name: string
+          phone?: string | null
+          photo_path?: string | null
+          role: string
+          sort_order?: number
+          updated_at?: string
+          whatsapp?: string | null
+        }
         Update: {
-          created_at?: string;
-          email?: string | null;
-          facebook_url?: string | null;
-          id?: string;
-          name?: string;
-          phone?: string | null;
-          photo_path?: string | null;
-          role?: string;
-          sort_order?: number;
-          updated_at?: string;
-          whatsapp?: string | null;
-        };
-        Relationships: [];
-      };
+          created_at?: string
+          email?: string | null
+          facebook_url?: string | null
+          id?: string
+          name?: string
+          phone?: string | null
+          photo_path?: string | null
+          role?: string
+          sort_order?: number
+          updated_at?: string
+          whatsapp?: string | null
+        }
+        Relationships: []
+      }
       media_partners: {
         Row: {
-          created_at: string;
-          description: string | null;
-          id: string;
-          logo_path: string | null;
-          name: string;
-          sort_order: number;
-          updated_at: string;
-          website_url: string | null;
-        };
-        ComputedFields: never;
+          created_at: string
+          description: string | null
+          id: string
+          logo_path: string | null
+          name: string
+          sort_order: number
+          updated_at: string
+          website_url: string | null
+        }
+        ComputedFields: never
         Insert: {
-          created_at?: string;
-          description?: string | null;
-          id?: string;
-          logo_path?: string | null;
-          name: string;
-          sort_order?: number;
-          updated_at?: string;
-          website_url?: string | null;
-        };
+          created_at?: string
+          description?: string | null
+          id?: string
+          logo_path?: string | null
+          name: string
+          sort_order?: number
+          updated_at?: string
+          website_url?: string | null
+        }
         Update: {
-          created_at?: string;
-          description?: string | null;
-          id?: string;
-          logo_path?: string | null;
-          name?: string;
-          sort_order?: number;
-          updated_at?: string;
-          website_url?: string | null;
-        };
-        Relationships: [];
-      };
+          created_at?: string
+          description?: string | null
+          id?: string
+          logo_path?: string | null
+          name?: string
+          sort_order?: number
+          updated_at?: string
+          website_url?: string | null
+        }
+        Relationships: []
+      }
       message_templates: {
         Row: {
-          body: string;
-          channel: Database["public"]["Enums"]["notification_channel"];
-          id: string;
-          purpose: string;
-          subject: string | null;
-          updated_at: string;
-        };
-        ComputedFields: never;
+          body: string
+          channel: Database["public"]["Enums"]["notification_channel"]
+          id: string
+          purpose: string
+          subject: string | null
+          updated_at: string
+        }
+        ComputedFields: never
         Insert: {
-          body: string;
-          channel: Database["public"]["Enums"]["notification_channel"];
-          id?: string;
-          purpose?: string;
-          subject?: string | null;
-          updated_at?: string;
-        };
+          body: string
+          channel: Database["public"]["Enums"]["notification_channel"]
+          id?: string
+          purpose?: string
+          subject?: string | null
+          updated_at?: string
+        }
         Update: {
-          body?: string;
-          channel?: Database["public"]["Enums"]["notification_channel"];
-          id?: string;
-          purpose?: string;
-          subject?: string | null;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
+          body?: string
+          channel?: Database["public"]["Enums"]["notification_channel"]
+          id?: string
+          purpose?: string
+          subject?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       player_charges: {
         Row: {
-          amount: number;
-          charge_month: string | null;
-          created_at: string;
-          description: string;
-          id: string;
-          player_id: string;
-          subscription_id: string | null;
-        };
-        ComputedFields: never;
+          amount: number
+          charge_month: string | null
+          created_at: string
+          description: string
+          id: string
+          player_id: string
+          subscription_id: string | null
+        }
+        ComputedFields: never
         Insert: {
-          amount: number;
-          charge_month?: string | null;
-          created_at?: string;
-          description: string;
-          id?: string;
-          player_id: string;
-          subscription_id?: string | null;
-        };
+          amount: number
+          charge_month?: string | null
+          created_at?: string
+          description: string
+          id?: string
+          player_id: string
+          subscription_id?: string | null
+        }
         Update: {
-          amount?: number;
-          charge_month?: string | null;
-          created_at?: string;
-          description?: string;
-          id?: string;
-          player_id?: string;
-          subscription_id?: string | null;
-        };
+          amount?: number
+          charge_month?: string | null
+          created_at?: string
+          description?: string
+          id?: string
+          player_id?: string
+          subscription_id?: string | null
+        }
         Relationships: [
           {
-            foreignKeyName: "player_charges_player_id_fkey";
-            columns: ["player_id"];
-            isOneToOne: false;
-            referencedRelation: "player_balances";
-            referencedColumns: ["player_id"];
+            foreignKeyName: "player_charges_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "player_balances"
+            referencedColumns: ["player_id"]
           },
           {
-            foreignKeyName: "player_charges_player_id_fkey";
-            columns: ["player_id"];
-            isOneToOne: false;
-            referencedRelation: "players";
-            referencedColumns: ["id"];
+            foreignKeyName: "player_charges_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "player_charges_subscription_id_fkey";
-            columns: ["subscription_id"];
-            isOneToOne: false;
-            referencedRelation: "subscriptions";
-            referencedColumns: ["id"];
+            foreignKeyName: "player_charges_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "subscriptions"
+            referencedColumns: ["id"]
           },
-        ];
-      };
+        ]
+      }
       player_transactions: {
         Row: {
-          amount: number;
-          created_at: string;
-          for_month: string | null;
-          id: string;
-          kind: Database["public"]["Enums"]["player_transaction_kind"];
-          note: string | null;
-          paid_on: string;
-          player_id: string;
-        };
-        ComputedFields: never;
+          amount: number
+          created_at: string
+          for_month: string | null
+          id: string
+          kind: Database["public"]["Enums"]["player_transaction_kind"]
+          note: string | null
+          paid_on: string
+          player_id: string
+        }
+        ComputedFields: never
         Insert: {
-          amount: number;
-          created_at?: string;
-          for_month?: string | null;
-          id?: string;
-          kind: Database["public"]["Enums"]["player_transaction_kind"];
-          note?: string | null;
-          paid_on?: string;
-          player_id: string;
-        };
+          amount: number
+          created_at?: string
+          for_month?: string | null
+          id?: string
+          kind: Database["public"]["Enums"]["player_transaction_kind"]
+          note?: string | null
+          paid_on?: string
+          player_id: string
+        }
         Update: {
-          amount?: number;
-          created_at?: string;
-          for_month?: string | null;
-          id?: string;
-          kind?: Database["public"]["Enums"]["player_transaction_kind"];
-          note?: string | null;
-          paid_on?: string;
-          player_id?: string;
-        };
+          amount?: number
+          created_at?: string
+          for_month?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["player_transaction_kind"]
+          note?: string | null
+          paid_on?: string
+          player_id?: string
+        }
         Relationships: [
           {
-            foreignKeyName: "player_transactions_player_id_fkey";
-            columns: ["player_id"];
-            isOneToOne: false;
-            referencedRelation: "player_balances";
-            referencedColumns: ["player_id"];
+            foreignKeyName: "player_transactions_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "player_balances"
+            referencedColumns: ["player_id"]
           },
           {
-            foreignKeyName: "player_transactions_player_id_fkey";
-            columns: ["player_id"];
-            isOneToOne: false;
-            referencedRelation: "players";
-            referencedColumns: ["id"];
+            foreignKeyName: "player_transactions_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
           },
-        ];
-      };
+        ]
+      }
       players: {
         Row: {
-          address: string | null;
-          city: string | null;
-          created_at: string;
-          email: string | null;
-          first_name: string;
-          id: string;
-          is_active: boolean;
-          is_wicketkeeper: boolean;
-          last_name: string;
-          leadership: Database["public"]["Enums"]["player_leadership"] | null;
-          phone: string | null;
-          photo_path: string | null;
-          playing_role: Database["public"]["Enums"]["playing_role"] | null;
-          playing_style: string | null;
-          postal_code: string | null;
-          reference_number: string;
-          registered_at: string | null;
-          registration_photo_path: string | null;
-          selfie_path: string | null;
-          show_in_squad: boolean;
-          ssn: string | null;
-          status: Database["public"]["Enums"]["player_status"];
-          suomi_sports_id: string | null;
-          updated_at: string;
-          user_id: string | null;
-          whatsapp: string | null;
-        };
-        ComputedFields: never;
+          address: string | null
+          city: string | null
+          created_at: string
+          email: string | null
+          first_name: string
+          id: string
+          is_active: boolean
+          is_wicketkeeper: boolean
+          last_name: string
+          leadership: Database["public"]["Enums"]["player_leadership"] | null
+          phone: string | null
+          photo_path: string | null
+          playing_role: Database["public"]["Enums"]["playing_role"] | null
+          playing_style: string | null
+          postal_code: string | null
+          reference_number: string
+          registered_at: string | null
+          registration_photo_path: string | null
+          selfie_path: string | null
+          show_in_squad: boolean
+          ssn: string | null
+          status: Database["public"]["Enums"]["player_status"]
+          suomi_sports_id: string | null
+          updated_at: string
+          user_id: string | null
+          whatsapp: string | null
+        }
+        ComputedFields: never
         Insert: {
-          address?: string | null;
-          city?: string | null;
-          created_at?: string;
-          email?: string | null;
-          first_name: string;
-          id?: string;
-          is_active?: boolean;
-          is_wicketkeeper?: boolean;
-          last_name: string;
-          leadership?: Database["public"]["Enums"]["player_leadership"] | null;
-          phone?: string | null;
-          photo_path?: string | null;
-          playing_role?: Database["public"]["Enums"]["playing_role"] | null;
-          playing_style?: string | null;
-          postal_code?: string | null;
-          reference_number?: string;
-          registered_at?: string | null;
-          registration_photo_path?: string | null;
-          selfie_path?: string | null;
-          show_in_squad?: boolean;
-          ssn?: string | null;
-          status?: Database["public"]["Enums"]["player_status"];
-          suomi_sports_id?: string | null;
-          updated_at?: string;
-          user_id?: string | null;
-          whatsapp?: string | null;
-        };
+          address?: string | null
+          city?: string | null
+          created_at?: string
+          email?: string | null
+          first_name: string
+          id?: string
+          is_active?: boolean
+          is_wicketkeeper?: boolean
+          last_name: string
+          leadership?: Database["public"]["Enums"]["player_leadership"] | null
+          phone?: string | null
+          photo_path?: string | null
+          playing_role?: Database["public"]["Enums"]["playing_role"] | null
+          playing_style?: string | null
+          postal_code?: string | null
+          reference_number: string
+          registered_at?: string | null
+          registration_photo_path?: string | null
+          selfie_path?: string | null
+          show_in_squad?: boolean
+          ssn?: string | null
+          status?: Database["public"]["Enums"]["player_status"]
+          suomi_sports_id?: string | null
+          updated_at?: string
+          user_id?: string | null
+          whatsapp?: string | null
+        }
         Update: {
-          address?: string | null;
-          city?: string | null;
-          created_at?: string;
-          email?: string | null;
-          first_name?: string;
-          id?: string;
-          is_active?: boolean;
-          is_wicketkeeper?: boolean;
-          last_name?: string;
-          leadership?: Database["public"]["Enums"]["player_leadership"] | null;
-          phone?: string | null;
-          photo_path?: string | null;
-          playing_role?: Database["public"]["Enums"]["playing_role"] | null;
-          playing_style?: string | null;
-          postal_code?: string | null;
-          reference_number?: string;
-          registered_at?: string | null;
-          registration_photo_path?: string | null;
-          selfie_path?: string | null;
-          show_in_squad?: boolean;
-          ssn?: string | null;
-          status?: Database["public"]["Enums"]["player_status"];
-          suomi_sports_id?: string | null;
-          updated_at?: string;
-          user_id?: string | null;
-          whatsapp?: string | null;
-        };
-        Relationships: [];
-      };
+          address?: string | null
+          city?: string | null
+          created_at?: string
+          email?: string | null
+          first_name?: string
+          id?: string
+          is_active?: boolean
+          is_wicketkeeper?: boolean
+          last_name?: string
+          leadership?: Database["public"]["Enums"]["player_leadership"] | null
+          phone?: string | null
+          photo_path?: string | null
+          playing_role?: Database["public"]["Enums"]["playing_role"] | null
+          playing_style?: string | null
+          postal_code?: string | null
+          reference_number?: string
+          registered_at?: string | null
+          registration_photo_path?: string | null
+          selfie_path?: string | null
+          show_in_squad?: boolean
+          ssn?: string | null
+          status?: Database["public"]["Enums"]["player_status"]
+          suomi_sports_id?: string | null
+          updated_at?: string
+          user_id?: string | null
+          whatsapp?: string | null
+        }
+        Relationships: []
+      }
       public_squad: {
         Row: {
-          display_name: string;
-          is_wicketkeeper: boolean;
-          leadership: Database["public"]["Enums"]["player_leadership"] | null;
-          photo_path: string | null;
-          player_id: string;
-          playing_role: Database["public"]["Enums"]["playing_role"] | null;
-          playing_style: string | null;
-        };
-        ComputedFields: never;
+          display_name: string
+          is_wicketkeeper: boolean
+          leadership: Database["public"]["Enums"]["player_leadership"] | null
+          photo_path: string | null
+          player_id: string
+          playing_role: Database["public"]["Enums"]["playing_role"] | null
+          playing_style: string | null
+        }
+        ComputedFields: never
         Insert: {
-          display_name: string;
-          is_wicketkeeper?: boolean;
-          leadership?: Database["public"]["Enums"]["player_leadership"] | null;
-          photo_path?: string | null;
-          player_id: string;
-          playing_role?: Database["public"]["Enums"]["playing_role"] | null;
-          playing_style?: string | null;
-        };
+          display_name: string
+          is_wicketkeeper?: boolean
+          leadership?: Database["public"]["Enums"]["player_leadership"] | null
+          photo_path?: string | null
+          player_id: string
+          playing_role?: Database["public"]["Enums"]["playing_role"] | null
+          playing_style?: string | null
+        }
         Update: {
-          display_name?: string;
-          is_wicketkeeper?: boolean;
-          leadership?: Database["public"]["Enums"]["player_leadership"] | null;
-          photo_path?: string | null;
-          player_id?: string;
-          playing_role?: Database["public"]["Enums"]["playing_role"] | null;
-          playing_style?: string | null;
-        };
-        Relationships: [];
-      };
-      role_module_access: {
-        Row: {
-          allowed: boolean;
-          module: string;
-          role: Database["public"]["Enums"]["app_role"];
-          updated_at: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          allowed?: boolean;
-          module: string;
-          role: Database["public"]["Enums"]["app_role"];
-          updated_at?: string;
-        };
-        Update: {
-          allowed?: boolean;
-          module?: string;
-          role?: Database["public"]["Enums"]["app_role"];
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      subscription_members: {
-        Row: { added_at: string; player_id: string; subscription_id: string };
-        ComputedFields: never;
-        Insert: { added_at?: string; player_id: string; subscription_id: string };
-        Update: { added_at?: string; player_id?: string; subscription_id?: string };
+          display_name?: string
+          is_wicketkeeper?: boolean
+          leadership?: Database["public"]["Enums"]["player_leadership"] | null
+          photo_path?: string | null
+          player_id?: string
+          playing_role?: Database["public"]["Enums"]["playing_role"] | null
+          playing_style?: string | null
+        }
         Relationships: [
           {
-            foreignKeyName: "subscription_members_player_id_fkey";
-            columns: ["player_id"];
-            isOneToOne: false;
-            referencedRelation: "player_balances";
-            referencedColumns: ["player_id"];
+            foreignKeyName: "public_squad_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: true
+            referencedRelation: "player_balances"
+            referencedColumns: ["player_id"]
           },
           {
-            foreignKeyName: "subscription_members_player_id_fkey";
-            columns: ["player_id"];
-            isOneToOne: false;
-            referencedRelation: "players";
-            referencedColumns: ["id"];
+            foreignKeyName: "public_squad_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: true
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      role_module_access: {
+        Row: {
+          allowed: boolean
+          module: string
+          role: Database["public"]["Enums"]["app_role"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          allowed?: boolean
+          module: string
+          role: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+        }
+        Update: {
+          allowed?: boolean
+          module?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      subscription_members: {
+        Row: {
+          added_at: string
+          player_id: string
+          subscription_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string
+          player_id: string
+          subscription_id: string
+        }
+        Update: {
+          added_at?: string
+          player_id?: string
+          subscription_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_members_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "player_balances"
+            referencedColumns: ["player_id"]
           },
           {
-            foreignKeyName: "subscription_members_subscription_id_fkey";
-            columns: ["subscription_id"];
-            isOneToOne: false;
-            referencedRelation: "subscriptions";
-            referencedColumns: ["id"];
+            foreignKeyName: "subscription_members_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
           },
-        ];
-      };
+          {
+            foreignKeyName: "subscription_members_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subscriptions: {
         Row: {
-          amount: number;
-          created_at: string;
-          id: string;
-          name: string;
-          start_month: string;
-          status: Database["public"]["Enums"]["subscription_status"];
-          updated_at: string;
-        };
-        ComputedFields: never;
+          amount: number
+          created_at: string
+          id: string
+          name: string
+          start_month: string
+          status: Database["public"]["Enums"]["subscription_status"]
+          updated_at: string
+        }
+        ComputedFields: never
         Insert: {
-          amount: number;
-          created_at?: string;
-          id?: string;
-          name: string;
-          start_month?: string;
-          status?: Database["public"]["Enums"]["subscription_status"];
-          updated_at?: string;
-        };
+          amount: number
+          created_at?: string
+          id?: string
+          name: string
+          start_month?: string
+          status?: Database["public"]["Enums"]["subscription_status"]
+          updated_at?: string
+        }
         Update: {
-          amount?: number;
-          created_at?: string;
-          id?: string;
-          name?: string;
-          start_month?: string;
-          status?: Database["public"]["Enums"]["subscription_status"];
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
+          amount?: number
+          created_at?: string
+          id?: string
+          name?: string
+          start_month?: string
+          status?: Database["public"]["Enums"]["subscription_status"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
-          created_at: string;
-          is_active: boolean;
-          role: Database["public"]["Enums"]["app_role"];
-          updated_at: string;
-          user_id: string;
-        };
-        ComputedFields: never;
+          created_at: string
+          is_active: boolean
+          role: Database["public"]["Enums"]["app_role"]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
         Insert: {
-          created_at?: string;
-          is_active?: boolean;
-          role: Database["public"]["Enums"]["app_role"];
-          updated_at?: string;
-          user_id: string;
-        };
+          created_at?: string
+          is_active?: boolean
+          role: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+          user_id: string
+        }
         Update: {
-          created_at?: string;
-          is_active?: boolean;
-          role?: Database["public"]["Enums"]["app_role"];
-          updated_at?: string;
-          user_id?: string;
-        };
-        Relationships: [];
-      };
-    };
+          created_at?: string
+          is_active?: boolean
+          role?: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+    }
     Views: {
       expense_entries: {
         Row: {
-          amount: number | null;
-          category: string | null;
-          description: string | null;
-          entry_date: string | null;
-          id: string | null;
-          source: string | null;
-        };
-        ComputedFields: never;
-        Relationships: [];
-      };
+          amount: number | null
+          category: string | null
+          description: string | null
+          entry_date: string | null
+          id: string | null
+          source: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       income_entries: {
         Row: {
-          amount: number | null;
-          category: string | null;
-          description: string | null;
-          entry_date: string | null;
-          id: string | null;
-          source: string | null;
-        };
-        ComputedFields: never;
-        Relationships: [];
-      };
+          amount: number | null
+          category: string | null
+          description: string | null
+          entry_date: string | null
+          id: string | null
+          source: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       player_balances: {
         Row: {
-          loan_outstanding: number | null;
-          owes: number | null;
-          player_id: string | null;
-          total_charged: number | null;
-          total_loan_repaid: number | null;
-          total_loaned: number | null;
-          total_paid: number | null;
-        };
-        ComputedFields: never;
-        Relationships: [];
-      };
-    };
+          loan_outstanding: number | null
+          owes: number | null
+          player_id: string | null
+          total_charged: number | null
+          total_loan_repaid: number | null
+          total_loaned: number | null
+          total_paid: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+    }
     Functions: {
       approve_registration: {
-        Args: { p_player_id: string; p_subscription_ids?: string[] };
-        Returns: undefined;
-      };
-      my_player_id: { Args: never; Returns: string }
-      generate_subscription_charges: { Args: { p_month?: string }; Returns: number };
+        Args: { p_player_id: string; p_subscription_ids?: string[] }
+        Returns: undefined
+      }
+      generate_subscription_charges: {
+        Args: { p_month?: string }
+        Returns: number
+      }
+      my_player_id: { Args: Record<PropertyKey, never>; Returns: string }
       pay_expense_claim: {
-        Args: { p_claim_id: string; p_paid_on: string; p_payment_receipt_path?: string };
-        Returns: string;
-      };
-      reject_registration: { Args: { p_player_id: string }; Returns: undefined };
-    };
+        Args: {
+          p_claim_id: string
+          p_paid_on: string
+          p_payment_receipt_path?: string
+        }
+        Returns: string
+      }
+      reject_registration: { Args: { p_player_id: string }; Returns: undefined }
+    }
     Enums: {
-      app_role: "super_admin" | "admin" | "player";
-      event_kind: "match" | "tournament";
-      expense_claim_status: "pending" | "paid" | "rejected";
-      notification_channel: "email" | "whatsapp";
-      player_leadership: "captain" | "vice_captain";
-      player_status: "pending" | "approved" | "rejected";
-      player_transaction_kind: "monthly_payment" | "one_time_payment" | "loan" | "loan_repayment";
-      playing_role: "batter" | "all_rounder" | "bowler";
-      subscription_status: "active" | "paused" | "ended";
-    };
+      app_role: "super_admin" | "admin" | "player"
+      event_kind: "match" | "tournament"
+      expense_claim_status: "pending" | "paid" | "rejected"
+      notification_channel: "email" | "whatsapp"
+      player_leadership: "captain" | "vice_captain"
+      player_status: "pending" | "approved" | "rejected"
+      player_transaction_kind:
+        | "monthly_payment"
+        | "one_time_payment"
+        | "loan"
+        | "loan_repayment"
+      playing_role: "batter" | "all_rounder" | "bowler"
+      subscription_status: "active" | "paused" | "ended"
+    }
     CompositeTypes: {
-      [_ in never]: never;
-    };
-  };
-};
+      [_ in never]: never
+    }
+  }
+}
 
-type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
 
-type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">];
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
 
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals;
+    schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
     : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
+  schema: keyof DatabaseWithoutInternals
 }
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
       DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
-      Row: infer R;
+      Row: infer R
     }
     ? R
     : never
-  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
-    ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
-        Row: infer R;
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
       }
       ? R
       : never
-    : never;
+    : never
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals;
+    schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
     : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
+  schema: keyof DatabaseWithoutInternals
 }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Insert: infer I;
+      Insert: infer I
     }
     ? I
     : never
   : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
     ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Insert: infer I;
+        Insert: infer I
       }
       ? I
       : never
-    : never;
+    : never
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals;
+    schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
     : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
+  schema: keyof DatabaseWithoutInternals
 }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Update: infer U;
+      Update: infer U
     }
     ? U
     : never
   : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
     ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Update: infer U;
+        Update: infer U
       }
       ? U
       : never
-    : never;
+    : never
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    keyof DefaultSchema["Enums"] | { schema: keyof DatabaseWithoutInternals },
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
   EnumName extends (DefaultSchemaEnumNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals;
+    schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
     : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
+  schema: keyof DatabaseWithoutInternals
 }
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
     ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
-    : never;
+    : never
 
 export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
-    keyof DefaultSchema["CompositeTypes"] | { schema: keyof DatabaseWithoutInternals },
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
   CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals;
+    schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
     : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
+  schema: keyof DatabaseWithoutInternals
 }
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
     ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
-    : never;
+    : never
 
 export const Constants = {
   public: {
@@ -981,9 +1055,14 @@ export const Constants = {
       notification_channel: ["email", "whatsapp"],
       player_leadership: ["captain", "vice_captain"],
       player_status: ["pending", "approved", "rejected"],
-      player_transaction_kind: ["monthly_payment", "one_time_payment", "loan", "loan_repayment"],
+      player_transaction_kind: [
+        "monthly_payment",
+        "one_time_payment",
+        "loan",
+        "loan_repayment",
+      ],
       playing_role: ["batter", "all_rounder", "bowler"],
       subscription_status: ["active", "paused", "ended"],
     },
   },
-} as const;
+} as const
