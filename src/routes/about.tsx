@@ -154,11 +154,18 @@ function FeaturedMember({ member, player }: { member: ManagementMember; player?:
   const photo = memberPhotoUrl(member, player);
   const plays = playerLine(player);
   return (
-    <article className="grid items-center gap-8 border-l-4 border-gold bg-card py-8 pr-6 pl-8 ring-1 ring-border sm:grid-cols-[auto_1fr]">
+    <article className="grid items-center gap-6 border-l-4 border-gold bg-card p-5 ring-1 ring-border sm:grid-cols-[auto_1fr] sm:gap-8 sm:py-8 sm:pr-6 sm:pl-8">
       {photo ? (
-        <img src={photo} alt="" className="size-40 rounded-md object-cover sm:size-48" />
+        <img
+          src={photo}
+          alt=""
+          className="aspect-square w-full rounded-md object-cover sm:size-48"
+        />
       ) : (
-        <Initials name={member.name} className="size-40 rounded-md text-5xl sm:size-48" />
+        <Initials
+          name={member.name}
+          className="aspect-square w-full rounded-md text-6xl sm:size-48 sm:text-5xl"
+        />
       )}
       <div>
         <p className="text-lg text-muted-foreground">{member.role}</p>

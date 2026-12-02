@@ -266,7 +266,7 @@ function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-background md:grid md:grid-cols-[16.5rem_minmax(0,1fr)]">
-      <aside className="bg-gradient-to-b from-navy to-[oklch(0.22_0.09_264)] text-white md:sticky md:top-0 md:flex md:h-screen md:flex-col md:overflow-y-auto">
+      <aside className="bg-[#04102e] text-white md:sticky md:top-0 md:flex md:h-screen md:flex-col md:overflow-y-auto">
         <div className="flex items-center gap-3 px-5 py-4 md:py-6">
           <ClubBadge className="size-10 shrink-0" src={club?.logoUrl} />
           <div className="min-w-0 flex-1">
