@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+import { isValidHetu } from "@/components/admin/player-form";
+import { PlayingStyleFields, readPlayingStyle } from "@/components/PlayingStyleFields";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/site/ui";
 import { Input } from "@/components/ui/input";
@@ -67,10 +69,22 @@ function RegisterPage() {
     const lastName = text(form, "last_name");
     const email = text(form, "email");
     const postalCode = text(form, "postal_code");
+    const phone = text(form, "phone");
+    const whatsapp = text(form, "whatsapp");
+    const ssn = text(form, "ssn")?.toUpperCase() ?? null;
     const photo = form.get("photo");
+    const phonePattern = /^\+?[0-9 ]{5,20}$/;
 
     if (!firstName || !lastName || !email) return setError("Enter your name and email address.");
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setError("Check your email address.");
+    if (!phone || !phonePattern.test(phone))
+      return setError("Enter your phone number with country code, e.g. +358 40 123 4567.");
+    if (!whatsapp || !phonePattern.test(whatsapp))
+      return setError("Enter your WhatsApp number with country code, e.g. +358 40 123 4567.");
+    if (!ssn) return setError("Enter your personal identity code (henkilötunnus).");
+    if (!isValidHetu(ssn))
+      return setError("Check your personal identity code. It looks like 131052-308T.");
+    if (!form.get("batting_style")) return setError("Choose your batting style.");
     if (postalCode && !/^\d{5}$/.test(postalCode))
       return setError("The postal code should be 5 digits.");
     if (!(photo instanceof File) || photo.size === 0) return setError("Add a profile photo.");
@@ -86,23 +100,26 @@ function RegisterPage() {
         first_name: firstName,
         last_name: lastName,
         email,
-        phone: text(form, "phone"),
-        whatsapp: text(form, "whatsapp"),
+        phone,
+        whatsapp,
+        ssn,
         suomi_sports_id: text(form, "suomi_sports_id"),
         address: text(form, "address"),
         postal_code: postalCode,
         city: text(form, "city"),
         playing_role: (text(form, "playing_role") as Enums<"playing_role"> | null) ?? null,
-        playing_style: text(form, "playing_style"),
+        playing_style: readPlayingStyle(form),
         is_wicketkeeper: form.get("is_wicketkeeper") === "on",
         registration_photo_path: photoPath,
       });
       if (insertError) {
         console.error(insertError);
         throw new Error(
-          insertError.code === "23514"
-            ? "Some details aren't valid. Check your email, phone numbers and postal code."
-            : "Your registration couldn't be sent. Try again in a moment.",
+          insertError.code === "23505"
+            ? "This personal identity code is already registered. Contact the club if you need help."
+            : insertError.code === "23514"
+              ? "Some details aren't valid. Check your email, phone numbers, identity code and postal code."
+              : "Your registration couldn't be sent. Try again in a moment.",
         );
       }
       // "Registration received" email. Best effort: the registration is saved either way.
@@ -180,15 +197,27 @@ function RegisterPage() {
               name="phone"
               placeholder="+358 40 123 4567"
               type="tel"
+              required
               autoComplete="tel"
-              help="e.g. +358 40 123 4567"
+              help="With country code"
             />
             <TextField
               label="WhatsApp"
               name="whatsapp"
               placeholder="+358 40 123 4567"
               type="tel"
-              help="If different from your phone"
+              required
+              help="Can be the same as your phone"
+            />
+            <TextField
+              label="Personal identity code (henkilötunnus)"
+              name="ssn"
+              placeholder="DDMMYY-XXXX"
+              required
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={11}
+              help="e.g. 131052-308T. Only club admins can see it."
             />
             <TextField
               label="Suomi Sports ID"
@@ -237,13 +266,8 @@ function RegisterPage() {
                 ))}
               </select>
             </div>
-            <TextField
-              label="Playing style"
-              name="playing_style"
-              placeholder="e.g. Right-hand bat, right-arm fast"
-              help="e.g. Right-hand bat, right-arm fast"
-              maxLength={100}
-            />
+            <div className="hidden sm:block" />
+            <PlayingStyleFields idPrefix="register" requireBatting selectClassName="h-11" />
             <label className="flex items-center gap-2 sm:col-span-2">
               <input type="checkbox" name="is_wicketkeeper" className="size-5" />I keep wicket
             </label>
@@ -265,9 +289,10 @@ function RegisterPage() {
           <label className="flex items-start gap-3 rounded-xl border border-border bg-card shadow-card p-4">
             <input type="checkbox" name="consent" className="mt-1 size-5 shrink-0" required />
             <span className="text-sm">
-              I agree that Nordic Capitals stores these details and my photo to manage my membership
-              and payments. Only club admins can see them, except my name, playing role and profile
-              photo, which are shown on the website if I'm approved.
+              I agree that Nordic Capitals stores these details, including my personal identity
+              code, and my photo to manage my membership and payments. Only club admins can see
+              them, except my name, playing role and profile photo, which are shown on the website
+              if I'm approved.
             </span>
           </label>
 

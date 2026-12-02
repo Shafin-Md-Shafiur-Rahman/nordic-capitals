@@ -82,6 +82,29 @@ function ClaimsPage() {
         title="Expense claims"
         description="Money players spent for the club. Pay the player back, attach the payment receipt and mark it paid — it's then added to the club's expenses automatically."
       />
+      <details className="mt-5 rounded-md border border-border bg-card p-4 text-sm">
+        <summary className="cursor-pointer font-semibold">How expense claims work</summary>
+        <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-muted-foreground">
+          <li>
+            A player pays for something for the club, such as balls or ground rent, with their own
+            money.
+          </li>
+          <li>
+            On their player page they submit a claim with what they bought, the amount, the date,
+            the expense category and a photo of the receipt.
+          </li>
+          <li>The claim appears here as pending, and the menu shows how many are waiting.</li>
+          <li>
+            You check the receipt, pay the player back by bank transfer, then press Mark paid and
+            attach the payment receipt. The amount is added to the club&apos;s expenses under that
+            category, so the finance report stays right.
+          </li>
+          <li>
+            If something is wrong, reject it with a reason. The player sees the reason on their page
+            and can submit a new claim.
+          </li>
+        </ol>
+      </details>
       {isPending ? (
         <Loading />
       ) : error ? (

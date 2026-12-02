@@ -138,7 +138,7 @@ function memberPhotoUrl(member: ManagementMember, player?: SquadPlayer) {
   );
 }
 
-/** "Captain, batter" for a board member who is also in the squad. */
+/** "Captain, batsman" for a board member who is also in the squad. */
 function playerLine(player?: SquadPlayer) {
   if (!player) return null;
   const parts = [
