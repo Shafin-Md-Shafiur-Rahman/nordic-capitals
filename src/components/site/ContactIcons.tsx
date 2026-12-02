@@ -13,7 +13,7 @@ type Contacts = {
 };
 
 const iconLink =
-  "inline-flex size-9 items-center justify-center rounded-full bg-navy text-white transition-colors hover:bg-ball focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy";
+  "inline-flex size-9 items-center justify-center rounded-full border border-border text-navy transition-colors hover:border-navy hover:bg-navy hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy";
 
 /** Round icon links for a management member's Facebook, email, phone and WhatsApp. */
 export function ContactIcons({

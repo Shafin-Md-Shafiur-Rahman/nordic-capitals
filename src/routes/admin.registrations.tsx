@@ -77,7 +77,7 @@ function RegistrationsPage() {
     <div className="max-w-5xl">
       <PageHeader
         title="Registrations"
-        description="Players who signed up on the website. Check their details and selfie, choose their subscription, then approve. Approved players appear on the squad page and in Players."
+        description="Players who signed up on the website. Check their details and photo, choose their subscription, then approve. Approved players appear on the squad page and in Players."
       />
       {link && (
         <div className="mt-6">
@@ -230,7 +230,9 @@ function RegistrationCard({
             help="Becomes public when approved."
             url={photos?.photo ?? null}
           />
-          <PrivatePhoto title="Selfie" help="Admins only." url={photos?.selfie ?? null} />
+          {photos?.selfie && (
+            <PrivatePhoto title="Selfie" help="Admins only." url={photos.selfie} />
+          )}
         </div>
       </div>
     </article>

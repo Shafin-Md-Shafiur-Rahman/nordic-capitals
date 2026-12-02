@@ -19,7 +19,7 @@ export function PartnerList({
               <img src={logo} alt="" loading="lazy" className="h-14 w-24 shrink-0 object-contain" />
             )}
             <div className="min-w-0">
-              <p className="text-lg font-semibold text-navy">{partner.name}</p>
+              <p className="font-display text-2xl font-semibold text-navy">{partner.name}</p>
               {partner.description && (
                 <p className="text-muted-foreground">{partner.description}</p>
               )}
@@ -33,12 +33,12 @@ export function PartnerList({
                 href={partner.website_url}
                 target="_blank"
                 rel="noreferrer"
-                className="flex h-full items-center gap-4 rounded-xl border border-border bg-card shadow-card p-5 transition-colors hover:border-navy"
+                className="flex h-full items-center gap-5 rounded-md border border-border bg-card p-5 transition-colors hover:border-navy"
               >
                 {content}
               </a>
             ) : (
-              <div className="flex h-full items-center gap-4 rounded-xl border border-border bg-card shadow-card p-5">
+              <div className="flex h-full items-center gap-5 rounded-md border border-border bg-card p-5">
                 {content}
               </div>
             )}

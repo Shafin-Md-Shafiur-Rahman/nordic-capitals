@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { ListRow, PageHeader } from "@/components/site/ui";
+import { textLink } from "@/components/site/styles";
 import { club, news } from "@/lib/club-data";
 
 const title = "News — Nordic Capitals Cricket Club";
@@ -20,33 +22,36 @@ export const Route = createFileRoute("/news")({
 
 function NewsPage() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-16">
-      <h1 className="text-4xl text-navy sm:text-5xl">Club news</h1>
-      <p className="mt-4 text-lg text-muted-foreground">
+    <div>
+      <PageHeader title="Club news">
         Highlights from the club's Facebook page.{" "}
         <a
           href={club.facebook}
           target="_blank"
           rel="noreferrer"
-          className="font-semibold text-primary underline"
+          className="font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white"
         >
           See every post on Facebook
         </a>
-        .
-      </p>
-      <ol className="mt-12 border-l-4 border-sky">
-        {news.map((item) => (
-          <li key={item.title} className="relative pb-10 pl-7 last:pb-0">
-            <span
-              aria-hidden
-              className="absolute top-1.5 -left-[10px] size-4 rounded-full border-4 border-background bg-navy"
+      </PageHeader>
+      <div className="mx-auto max-w-6xl px-4 pt-8 pb-24">
+        <ol>
+          {news.map((item) => (
+            <ListRow
+              key={item.title}
+              when={item.date}
+              title={item.title}
+              detail={<p className="max-w-2xl">{item.summary}</p>}
             />
-            <p className="text-sm font-semibold text-primary">{item.date}</p>
-            <h2 className="mt-1 text-2xl text-navy">{item.title}</h2>
-            <p className="mt-2 text-muted-foreground">{item.summary}</p>
-          </li>
-        ))}
-      </ol>
+          ))}
+        </ol>
+        <p className="mt-10 text-lg text-muted-foreground">
+          Looking for older posts?{" "}
+          <a href={club.facebook} target="_blank" rel="noreferrer" className={textLink}>
+            Visit the club on Facebook
+          </a>
+        </p>
+      </div>
     </div>
   );
 }

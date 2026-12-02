@@ -15,7 +15,7 @@ export function Initials({
   return (
     <span
       aria-hidden
-      className={`flex shrink-0 items-center justify-center rounded-full bg-sky font-display text-navy ${className}`}
+      className={`flex shrink-0 items-center justify-center rounded-full bg-secondary font-display font-semibold text-navy ring-1 ring-navy/10 ${className}`}
     >
       {letters}
     </span>
