@@ -21,12 +21,15 @@ import { Route as SigninRouteImport } from './routes/signin'
 import { Route as TeamsRouteImport } from './routes/teams'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAccountRouteImport } from './routes/admin.account'
+import { Route as AdminAchievementsRouteImport } from './routes/admin.achievements'
 import { Route as AdminAdminsRouteImport } from './routes/admin.admins'
 import { Route as AdminClaimsRouteImport } from './routes/admin.claims'
 import { Route as AdminClubRouteImport } from './routes/admin.club'
 import { Route as AdminEventsRouteImport } from './routes/admin.events'
 import { Route as AdminFinanceRouteImport } from './routes/admin.finance'
+import { Route as AdminHomePicturesRouteImport } from './routes/admin.home-pictures'
 import { Route as AdminManagementRouteImport } from './routes/admin.management'
+import { Route as AdminNewsRouteImport } from './routes/admin.news'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
 import { Route as AdminPartnersRouteImport } from './routes/admin.partners'
 import { Route as AdminPaymentAccountRouteImport } from './routes/admin.payment-account'
@@ -100,6 +103,11 @@ const AdminAccountRoute = AdminAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAchievementsRoute = AdminAchievementsRouteImport.update({
+  id: '/achievements',
+  path: '/achievements',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminAdminsRoute = AdminAdminsRouteImport.update({
   id: '/admins',
   path: '/admins',
@@ -125,9 +133,19 @@ const AdminFinanceRoute = AdminFinanceRouteImport.update({
   path: '/finance',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminHomePicturesRoute = AdminHomePicturesRouteImport.update({
+  id: '/home-pictures',
+  path: '/home-pictures',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminManagementRoute = AdminManagementRouteImport.update({
   id: '/management',
   path: '/management',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminNewsRoute = AdminNewsRouteImport.update({
+  id: '/news',
+  path: '/news',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
@@ -203,12 +221,15 @@ export interface FileRoutesByFullPath {
   '/signin': typeof SigninRoute
   '/teams': typeof TeamsRoute
   '/admin/account': typeof AdminAccountRoute
+  '/admin/achievements': typeof AdminAchievementsRoute
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/claims': typeof AdminClaimsRoute
   '/admin/club': typeof AdminClubRoute
   '/admin/events': typeof AdminEventsRoute
   '/admin/finance': typeof AdminFinanceRoute
+  '/admin/home-pictures': typeof AdminHomePicturesRoute
   '/admin/management': typeof AdminManagementRoute
+  '/admin/news': typeof AdminNewsRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/partners': typeof AdminPartnersRoute
   '/admin/payment-account': typeof AdminPaymentAccountRoute
@@ -233,12 +254,15 @@ export interface FileRoutesByTo {
   '/signin': typeof SigninRoute
   '/teams': typeof TeamsRoute
   '/admin/account': typeof AdminAccountRoute
+  '/admin/achievements': typeof AdminAchievementsRoute
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/claims': typeof AdminClaimsRoute
   '/admin/club': typeof AdminClubRoute
   '/admin/events': typeof AdminEventsRoute
   '/admin/finance': typeof AdminFinanceRoute
+  '/admin/home-pictures': typeof AdminHomePicturesRoute
   '/admin/management': typeof AdminManagementRoute
+  '/admin/news': typeof AdminNewsRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/partners': typeof AdminPartnersRoute
   '/admin/payment-account': typeof AdminPaymentAccountRoute
@@ -266,12 +290,15 @@ export interface FileRoutesById {
   '/signin': typeof SigninRoute
   '/teams': typeof TeamsRoute
   '/admin/account': typeof AdminAccountRoute
+  '/admin/achievements': typeof AdminAchievementsRoute
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/claims': typeof AdminClaimsRoute
   '/admin/club': typeof AdminClubRoute
   '/admin/events': typeof AdminEventsRoute
   '/admin/finance': typeof AdminFinanceRoute
+  '/admin/home-pictures': typeof AdminHomePicturesRoute
   '/admin/management': typeof AdminManagementRoute
+  '/admin/news': typeof AdminNewsRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/partners': typeof AdminPartnersRoute
   '/admin/payment-account': typeof AdminPaymentAccountRoute
@@ -300,12 +327,15 @@ export interface FileRouteTypes {
     | '/signin'
     | '/teams'
     | '/admin/account'
+    | '/admin/achievements'
     | '/admin/admins'
     | '/admin/claims'
     | '/admin/club'
     | '/admin/events'
     | '/admin/finance'
+    | '/admin/home-pictures'
     | '/admin/management'
+    | '/admin/news'
     | '/admin/notifications'
     | '/admin/partners'
     | '/admin/payment-account'
@@ -330,12 +360,15 @@ export interface FileRouteTypes {
     | '/signin'
     | '/teams'
     | '/admin/account'
+    | '/admin/achievements'
     | '/admin/admins'
     | '/admin/claims'
     | '/admin/club'
     | '/admin/events'
     | '/admin/finance'
+    | '/admin/home-pictures'
     | '/admin/management'
+    | '/admin/news'
     | '/admin/notifications'
     | '/admin/partners'
     | '/admin/payment-account'
@@ -362,12 +395,15 @@ export interface FileRouteTypes {
     | '/signin'
     | '/teams'
     | '/admin/account'
+    | '/admin/achievements'
     | '/admin/admins'
     | '/admin/claims'
     | '/admin/club'
     | '/admin/events'
     | '/admin/finance'
+    | '/admin/home-pictures'
     | '/admin/management'
+    | '/admin/news'
     | '/admin/notifications'
     | '/admin/partners'
     | '/admin/payment-account'
@@ -482,6 +518,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAccountRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/achievements': {
+      id: '/admin/achievements'
+      path: '/achievements'
+      fullPath: '/admin/achievements'
+      preLoaderRoute: typeof AdminAchievementsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/admins': {
       id: '/admin/admins'
       path: '/admins'
@@ -517,11 +560,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminFinanceRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/home-pictures': {
+      id: '/admin/home-pictures'
+      path: '/home-pictures'
+      fullPath: '/admin/home-pictures'
+      preLoaderRoute: typeof AdminHomePicturesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/management': {
       id: '/admin/management'
       path: '/management'
       fullPath: '/admin/management'
       preLoaderRoute: typeof AdminManagementRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/news': {
+      id: '/admin/news'
+      path: '/news'
+      fullPath: '/admin/news'
+      preLoaderRoute: typeof AdminNewsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/notifications': {
@@ -613,12 +670,15 @@ declare module '@tanstack/react-router' {
 
 interface AdminRouteChildren {
   AdminAccountRoute: typeof AdminAccountRoute
+  AdminAchievementsRoute: typeof AdminAchievementsRoute
   AdminAdminsRoute: typeof AdminAdminsRoute
   AdminClaimsRoute: typeof AdminClaimsRoute
   AdminClubRoute: typeof AdminClubRoute
   AdminEventsRoute: typeof AdminEventsRoute
   AdminFinanceRoute: typeof AdminFinanceRoute
+  AdminHomePicturesRoute: typeof AdminHomePicturesRoute
   AdminManagementRoute: typeof AdminManagementRoute
+  AdminNewsRoute: typeof AdminNewsRoute
   AdminNotificationsRoute: typeof AdminNotificationsRoute
   AdminPartnersRoute: typeof AdminPartnersRoute
   AdminPaymentAccountRoute: typeof AdminPaymentAccountRoute
@@ -633,12 +693,15 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAccountRoute: AdminAccountRoute,
+  AdminAchievementsRoute: AdminAchievementsRoute,
   AdminAdminsRoute: AdminAdminsRoute,
   AdminClaimsRoute: AdminClaimsRoute,
   AdminClubRoute: AdminClubRoute,
   AdminEventsRoute: AdminEventsRoute,
   AdminFinanceRoute: AdminFinanceRoute,
+  AdminHomePicturesRoute: AdminHomePicturesRoute,
   AdminManagementRoute: AdminManagementRoute,
+  AdminNewsRoute: AdminNewsRoute,
   AdminNotificationsRoute: AdminNotificationsRoute,
   AdminPartnersRoute: AdminPartnersRoute,
   AdminPaymentAccountRoute: AdminPaymentAccountRoute,

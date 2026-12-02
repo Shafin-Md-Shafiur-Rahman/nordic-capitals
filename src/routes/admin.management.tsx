@@ -33,7 +33,14 @@ export const Route = createFileRoute("/admin/management")({
   ),
 });
 
-type LinkablePlayer = { id: string; first_name: string; last_name: string };
+type LinkablePlayer = {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+};
 
 // Approved players, for linking a board member to their player profile.
 function useLinkablePlayers() {
@@ -43,7 +50,7 @@ function useLinkablePlayers() {
       unwrap(
         await supabase
           .from("players")
-          .select("id, first_name, last_name")
+          .select("id, first_name, last_name, email, phone, whatsapp")
           .eq("status", "approved")
           .order("first_name")
           .order("last_name"),
@@ -205,7 +212,8 @@ function MemberDialog({
           label="Linked player"
           name="player_id"
           defaultValue={member?.player_id ?? ""}
-          help="Links this board member to their player profile. Their squad photo is used if you don't add one here."
+          onChange={(e) => fillFromPlayer(e.currentTarget, players)}
+          help="Fills in their name and contact details from the player profile; check them before saving, as they're shown publicly. Their squad photo is used if you don't add one here."
         >
           <option value="">Not a player</option>
           {players.map((p) => (
@@ -242,6 +250,24 @@ function MemberDialog({
       </p>
     </FormDialog>
   );
+}
+
+/**
+ * When a player is chosen, copy their name and contact details into the form.
+ * Empty player fields leave what's already typed.
+ */
+function fillFromPlayer(select: HTMLSelectElement, players: LinkablePlayer[]) {
+  const player = players.find((p) => p.id === select.value);
+  const form = select.form;
+  if (!player || !form) return;
+  const set = (name: string, value: string | null) => {
+    const input = form.elements.namedItem(name);
+    if (input instanceof HTMLInputElement && value) input.value = value;
+  };
+  set("name", `${player.first_name} ${player.last_name}`.trim());
+  set("email", player.email);
+  set("phone", player.phone);
+  set("whatsapp", player.whatsapp ?? player.phone);
 }
 
 function DeleteButton({ member }: { member: ManagementMember }) {

@@ -4,7 +4,12 @@ import { MapPin } from "lucide-react";
 import { ListRow, PageHeader, ResultTag, SectionHeading } from "@/components/site/ui";
 import { textLink } from "@/components/site/styles";
 import { club, results } from "@/lib/club-data";
-import { eventsQuery, formatEventWhen, upcomingEvents } from "@/lib/site-content";
+import {
+  achievementsQuery,
+  eventsQuery,
+  formatEventWhen,
+  upcomingEvents,
+} from "@/lib/site-content";
 
 const title = "Matches — Nordic Capitals Cricket Club";
 const description =
@@ -19,12 +24,18 @@ export const Route = createFileRoute("/fixtures")({
       { property: "og:description", content: description },
     ],
   }),
-  loader: async ({ context }) => upcomingEvents(await context.queryClient.fetchQuery(eventsQuery)),
+  loader: async ({ context }) => {
+    const [events, achievements] = await Promise.all([
+      context.queryClient.fetchQuery(eventsQuery),
+      context.queryClient.fetchQuery(achievementsQuery),
+    ]);
+    return { fixtures: upcomingEvents(events), achievements };
+  },
   component: MatchesPage,
 });
 
 function MatchesPage() {
-  const fixtures = Route.useLoaderData();
+  const { fixtures, achievements } = Route.useLoaderData();
   return (
     <div>
       <PageHeader title="Matches">Fixtures, tournaments and results for {club.name}.</PageHeader>
@@ -73,6 +84,23 @@ function MatchesPage() {
           )}
         </section>
 
+        {achievements.length > 0 && (
+          <section className="mt-16">
+            <SectionHeading title="Achievements" />
+            <ol>
+              {achievements.map((a) => (
+                <ListRow
+                  key={a.id}
+                  when={a.season ?? a.achieved_on.slice(0, 4)}
+                  title={a.competition}
+                  detail={a.notes}
+                  aside={<ResultTag>{a.title}</ResultTag>}
+                />
+              ))}
+            </ol>
+          </section>
+        )}
+
         <section className="mt-16">
           <SectionHeading title="Played" />
           <ol>
@@ -91,7 +119,7 @@ function MatchesPage() {
             ))}
           </ol>
           <p className="mt-6 text-sm text-muted-foreground">
-            Scores weren't posted for these matches, so only finishing positions are shown.
+            Scores weren't posted for these matches.
           </p>
         </section>
       </div>

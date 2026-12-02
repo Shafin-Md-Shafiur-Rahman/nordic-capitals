@@ -1,16 +1,20 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
-import { ClubBadge } from "@/components/site/ClubBadge";
+import { HomeHero } from "@/components/site/HomeHero";
 import { Initials } from "@/components/site/Initials";
 import { PartnerList } from "@/components/site/PartnerList";
 import { ListRow, ResultTag, SectionHeading } from "@/components/site/ui";
 import { button, textLink } from "@/components/site/styles";
-import { club, honours, news, results } from "@/lib/club-data";
+import { club, results } from "@/lib/club-data";
 import { useClubProfile } from "@/lib/club-profile";
 import { leadershipLabels, squadPhotoUrl } from "@/lib/players";
 import {
+  achievementsQuery,
   eventsQuery,
   formatEventWhen,
+  homePicturesQuery,
+  newsDate,
+  newsQuery,
   partnersQuery,
   squadQuery,
   upcomingEvents,
@@ -30,19 +34,28 @@ export const Route = createFileRoute("/")({
     ],
   }),
   loader: async ({ context }) => {
-    const [squad, partners, events] = await Promise.all([
+    const [squad, partners, events, achievements, news, pictures] = await Promise.all([
       context.queryClient.fetchQuery(squadQuery),
       context.queryClient.fetchQuery(partnersQuery),
       context.queryClient.fetchQuery(eventsQuery),
+      context.queryClient.fetchQuery(achievementsQuery),
+      context.queryClient.fetchQuery(newsQuery),
+      context.queryClient.fetchQuery(homePicturesQuery),
     ]);
-    return { squad, partners, upcoming: upcomingEvents(events) };
+    return {
+      squad,
+      partners,
+      upcoming: upcomingEvents(events),
+      best: achievements.find((a) => a.is_best) ?? achievements[0] ?? null,
+      news: news.slice(0, 3),
+      pictures,
+    };
   },
   component: Index,
 });
 
 function Index() {
-  const honour = honours[0];
-  const { squad, partners, upcoming } = Route.useLoaderData();
+  const { squad, partners, upcoming, best, news, pictures } = Route.useLoaderData();
   const next = upcoming[0];
   const leaders = squad
     .filter((player) => player.leadership)
@@ -51,7 +64,9 @@ function Index() {
 
   // The scoreboard under the hero: three facts about the club, read left to right.
   const scoreboard = [
-    { label: "Best finish", value: honour.title, detail: honour.event },
+    best
+      ? { label: "Best finish", value: best.title, detail: best.competition }
+      : { label: "Best finish", value: "First season", detail: "Achievements coming soon" },
     next
       ? { label: "Next match", value: next.name, detail: formatEventWhen(next) }
       : { label: "Next match", value: "2027 season", detail: "Fixtures to be announced" },
@@ -60,33 +75,11 @@ function Index() {
 
   return (
     <div>
-      <section className="bg-navy text-white">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-14 pb-28 sm:pt-20 lg:grid-cols-[1.25fr_1fr] lg:pb-36">
-          <div>
-            <h1 className="text-[clamp(4rem,11vw,8.5rem)]">
-              Nordic
-              <br />
-              Capitals
-            </h1>
-            <p className="mt-7 max-w-lg text-xl leading-relaxed text-white/75">{club.intro}</p>
-            <div className="mt-9 flex flex-wrap gap-3">
-              <Link to="/register" className={button.onDark}>
-                Join the club
-              </Link>
-              <Link to="/fixtures" className={button.outlineOnDark}>
-                See matches
-              </Link>
-            </div>
-          </div>
-          <div className="order-first flex justify-start lg:order-none lg:justify-end">
-            <ClubBadge
-              src={profile?.logoUrl}
-              alt={`${profile?.clubName ?? club.name} badge`}
-              className="size-36 drop-shadow-[0_20px_40px_rgb(0_0_0/0.35)] sm:size-48 lg:size-[26rem]"
-            />
-          </div>
-        </div>
-      </section>
+      <HomeHero
+        pictures={pictures}
+        logoUrl={profile?.logoUrl}
+        clubName={profile?.clubName ?? club.name}
+      />
 
       <section aria-label="Club at a glance" className="px-4">
         <dl className="relative mx-auto -mt-16 grid max-w-6xl border-t-4 border-gold bg-card shadow-[0_24px_48px_-24px_oklch(0.22_0.05_262/0.35)] ring-1 ring-border md:grid-cols-3">
@@ -148,12 +141,12 @@ function Index() {
           }
         />
         <ol>
-          {news.slice(0, 3).map((item) => (
+          {news.map((post) => (
             <ListRow
-              key={item.title}
-              when={item.date}
-              title={item.title}
-              detail={<p className="max-w-2xl">{item.summary}</p>}
+              key={post.id}
+              when={newsDate(post)}
+              title={post.title}
+              detail={<p className="max-w-2xl">{post.summary}</p>}
             />
           ))}
         </ol>

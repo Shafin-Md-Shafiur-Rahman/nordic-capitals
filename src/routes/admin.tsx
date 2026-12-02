@@ -29,6 +29,9 @@ import {
   UsersRound,
   Wallet,
   X,
+  Images,
+  Newspaper,
+  Trophy,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -144,6 +147,27 @@ const nav = [
     to: "/admin/events",
     label: "Matches",
     icon: CalendarDays,
+    access: "site_content",
+    group: "Website",
+  },
+  {
+    to: "/admin/news",
+    label: "Club news",
+    icon: Newspaper,
+    access: "site_content",
+    group: "Website",
+  },
+  {
+    to: "/admin/achievements",
+    label: "Achievements",
+    icon: Trophy,
+    access: "site_content",
+    group: "Website",
+  },
+  {
+    to: "/admin/home-pictures",
+    label: "Home pictures",
+    icon: Images,
     access: "site_content",
     group: "Website",
   },
