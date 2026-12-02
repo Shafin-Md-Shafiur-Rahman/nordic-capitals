@@ -1,6 +1,7 @@
 import { Facebook, Mail, MessageCircle, Phone } from "lucide-react";
 
 import { Initials } from "@/components/site/Initials";
+import { squadPhotoUrl } from "@/lib/players";
 import { siteMediaUrl, whatsappUrl } from "@/lib/site-content";
 import { cn } from "@/lib/utils";
 
@@ -61,17 +62,82 @@ export function ContactIcons({
   );
 }
 
+/** Email, phone and WhatsApp written out with an icon each, plus Facebook. */
+export function ContactList({
+  name,
+  facebook_url,
+  email,
+  phone,
+  whatsapp,
+  className,
+}: Contacts & { className?: string }) {
+  const rows = [
+    email && { href: `mailto:${email}`, label: "Email", text: email, icon: Mail, external: false },
+    phone && {
+      href: `tel:${phone.replace(/\s/g, "")}`,
+      label: "Phone",
+      text: phone,
+      icon: Phone,
+      external: false,
+    },
+    whatsapp && {
+      href: whatsappUrl(whatsapp),
+      label: "WhatsApp",
+      text: whatsapp,
+      icon: MessageCircle,
+      external: true,
+    },
+    facebook_url && {
+      href: facebook_url,
+      label: "Facebook",
+      text: "Facebook",
+      icon: Facebook,
+      external: true,
+    },
+  ].filter(Boolean) as {
+    href: string;
+    label: string;
+    text: string;
+    icon: typeof Mail;
+    external: boolean;
+  }[];
+
+  if (rows.length === 0) return null;
+  return (
+    <ul className={cn("space-y-1.5 text-sm", className)}>
+      {rows.map(({ href, label, text, icon: Icon, external }) => (
+        <li key={label}>
+          <a
+            href={href}
+            className="group inline-flex max-w-full items-center gap-2 text-muted-foreground transition-colors hover:text-navy"
+            aria-label={`${label} ${name}: ${text}`}
+            {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
+          >
+            <Icon className="size-4 shrink-0 text-primary" aria-hidden />
+            <span className="truncate underline decoration-transparent underline-offset-4 group-hover:decoration-current">
+              {text}
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** A management member's photo, or their initials. */
 export function MemberPhoto({
   name,
   photo_path,
+  player_photo_path,
   className = "size-14 text-xl",
 }: {
   name: string;
   photo_path: string | null;
+  /** The linked player's profile photo, used when there's no board photo. */
+  player_photo_path?: string | null;
   className?: string;
 }) {
-  const url = siteMediaUrl(photo_path);
+  const url = siteMediaUrl(photo_path) ?? squadPhotoUrl(player_photo_path);
   return url ? (
     <img src={url} alt="" className={cn("shrink-0 rounded-full object-cover", className)} />
   ) : (

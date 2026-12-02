@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ContactIcons } from "@/components/site/ContactIcons";
+import { ContactList } from "@/components/site/ContactIcons";
 import { Initials } from "@/components/site/Initials";
 import { PartnerList } from "@/components/site/PartnerList";
 import { PageHeader, SectionHeading } from "@/components/site/ui";
@@ -103,7 +103,7 @@ function AboutPage() {
               ) : (
                 <div key={tier.key} className="mt-14">
                   <h3 className="text-2xl text-navy">{tier.heading}</h3>
-                  <ul className="mt-5 grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-5">
+                  <ul className="mt-5 grid gap-x-6 gap-y-10 min-[480px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                     {members.map((member) => (
                       <MemberCard
                         key={member.id}
@@ -129,9 +129,13 @@ function AboutPage() {
   );
 }
 
-/** Board photo, or the linked player's squad photo, or initials. */
+/** Board photo, or the linked player's profile photo, or initials. */
 function memberPhotoUrl(member: ManagementMember, player?: SquadPlayer) {
-  return siteMediaUrl(member.photo_path) ?? squadPhotoUrl(player?.photo_path);
+  return (
+    siteMediaUrl(member.photo_path) ??
+    squadPhotoUrl(member.player_photo_path) ??
+    squadPhotoUrl(player?.photo_path)
+  );
 }
 
 /** "Captain, batter" for a board member who is also in the squad. */
@@ -160,7 +164,7 @@ function FeaturedMember({ member, player }: { member: ManagementMember; player?:
         <p className="text-lg text-muted-foreground">{member.role}</p>
         <h3 className="mt-1 text-[clamp(2.25rem,5vw,3.25rem)] text-navy">{member.name}</h3>
         {plays && <p className="mt-2 text-muted-foreground">{plays}</p>}
-        <ContactIcons {...member} className="mt-5" />
+        <ContactList {...member} className="mt-5" />
       </div>
     </article>
   );
@@ -187,7 +191,7 @@ function MemberCard({ member, player }: { member: ManagementMember; player?: Squ
       <p className="mt-3 text-sm text-muted-foreground">{member.role}</p>
       <p className="font-display text-2xl leading-tight font-semibold text-navy">{member.name}</p>
       {plays && <p className="mt-1 text-sm text-muted-foreground">{plays}</p>}
-      <ContactIcons {...member} className="mt-3" />
+      <ContactList {...member} className="mt-3" />
     </li>
   );
 }
