@@ -6,7 +6,7 @@ import { PartnerList } from "@/components/site/PartnerList";
 import { ListRow, ResultTag, SectionHeading } from "@/components/site/ui";
 import { button, textLink } from "@/components/site/styles";
 import { club, results } from "@/lib/club-data";
-import { useClubProfile } from "@/lib/club-profile";
+import { clubContact, formatFounded, useClubProfile } from "@/lib/club-profile";
 import { leadershipLabels, squadPhotoUrl } from "@/lib/players";
 import {
   achievementsQuery,
@@ -73,7 +73,11 @@ function Index() {
     next
       ? { label: "Next match", value: next.name, detail: formatEventWhen(next) }
       : { label: "Next match", value: "2027 season", detail: "Fixtures to be announced" },
-    { label: "Founded", value: club.foundedLabel, detail: "Finland" },
+    {
+      label: "Founded",
+      value: formatFounded(clubContact(profile).foundedOn) ?? club.foundedLabel,
+      detail: "Finland",
+    },
   ];
 
   return (

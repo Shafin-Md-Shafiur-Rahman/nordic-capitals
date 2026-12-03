@@ -94,28 +94,49 @@ export type Database = {
       club_profile: {
         Row: {
           banner_path: string | null
+          business_id: string | null
           club_name: string
+          email: string | null
+          facebook_url: string | null
           favicon_path: string | null
+          founded_on: string | null
           id: number
+          instagram_url: string | null
           logo_path: string | null
+          phone: string | null
           updated_at: string
+          website_url: string | null
         }
         ComputedFields: never
         Insert: {
           banner_path?: string | null
+          business_id?: string | null
           club_name?: string
+          email?: string | null
+          facebook_url?: string | null
           favicon_path?: string | null
+          founded_on?: string | null
           id?: number
+          instagram_url?: string | null
           logo_path?: string | null
+          phone?: string | null
           updated_at?: string
+          website_url?: string | null
         }
         Update: {
           banner_path?: string | null
+          business_id?: string | null
           club_name?: string
+          email?: string | null
+          facebook_url?: string | null
           favicon_path?: string | null
+          founded_on?: string | null
           id?: number
+          instagram_url?: string | null
           logo_path?: string | null
+          phone?: string | null
           updated_at?: string
+          website_url?: string | null
         }
         Relationships: []
       }

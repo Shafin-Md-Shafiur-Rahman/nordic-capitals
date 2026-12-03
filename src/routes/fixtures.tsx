@@ -3,6 +3,7 @@ import { MapPin } from "lucide-react";
 
 import { ListRow, PageHeader, ResultTag, SectionHeading } from "@/components/site/ui";
 import { textLink } from "@/components/site/styles";
+import { clubContact, useClubProfile } from "@/lib/club-profile";
 import { club, results } from "@/lib/club-data";
 import {
   achievementsQuery,
@@ -35,6 +36,7 @@ export const Route = createFileRoute("/fixtures")({
 });
 
 function MatchesPage() {
+  const facebook = clubContact(useClubProfile()).facebookUrl ?? undefined;
   const { fixtures, achievements } = Route.useLoaderData();
   return (
     <div>
@@ -46,7 +48,7 @@ function MatchesPage() {
           {fixtures.length === 0 ? (
             <p className="py-8 text-lg text-muted-foreground">
               The 2027 fixtures haven't been announced yet. Follow the club on{" "}
-              <a href={club.facebook} target="_blank" rel="noreferrer" className={textLink}>
+              <a href={facebook} target="_blank" rel="noreferrer" className={textLink}>
                 Facebook
               </a>{" "}
               for the first dates.
