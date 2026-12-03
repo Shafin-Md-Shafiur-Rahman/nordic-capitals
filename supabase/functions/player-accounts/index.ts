@@ -38,23 +38,14 @@ const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
 const BANNED = "876000h";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Same rule as private.can_access() in the database. */
+/** Same rule as private.can_access() in the database: Players or Registrations. */
 async function callerMayManagePlayers(userId: string) {
-  const { data: role } = await admin
-    .from("user_roles")
-    .select("role, is_active")
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (!role || !role.is_active) return false;
-  if (role.role === "super_admin") return true;
-  if (role.role !== "admin") return false;
-  const { data: modules } = await admin
-    .from("role_module_access")
-    .select("module")
-    .eq("role", "admin")
-    .eq("allowed", true)
-    .in("module", ["registrations", "players"]);
-  return (modules ?? []).length > 0;
+  for (const module of ["players", "registrations"]) {
+    const { data, error } = await admin.rpc("user_can_access", { p_user: userId, p_module: module });
+    if (error) throw error;
+    if (data === true) return true;
+  }
+  return false;
 }
 
 async function findUserByEmail(email: string) {

@@ -25,7 +25,7 @@ import {
 
 export const Route = createFileRoute("/admin/home-pictures")({
   component: () => (
-    <ModuleOnly module="site_content">
+    <ModuleOnly module="home_pictures">
       <HomePicturesPage />
     </ModuleOnly>
   ),

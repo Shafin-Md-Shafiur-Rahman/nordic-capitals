@@ -29,7 +29,7 @@ import {
 
 export const Route = createFileRoute("/admin/management")({
   component: () => (
-    <ModuleOnly module="site_content">
+    <ModuleOnly module="management">
       <ManagementPage />
     </ModuleOnly>
   ),

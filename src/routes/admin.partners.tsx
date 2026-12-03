@@ -10,7 +10,7 @@ import {
   LoadError,
   Loading,
   PageHeader,
-  SuperAdminOnly,
+  ModuleOnly,
 } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,9 +25,9 @@ import {
 
 export const Route = createFileRoute("/admin/partners")({
   component: () => (
-    <SuperAdminOnly>
+    <ModuleOnly module="partners">
       <PartnersPage />
-    </SuperAdminOnly>
+    </ModuleOnly>
   ),
 });
 

@@ -50,21 +50,12 @@ const MAX_RECIPIENTS = 200;
 
 /** Same rule as private.can_access('notifications') in the database. */
 async function callerMaySendEmail(userId: string) {
-  const { data: role } = await admin
-    .from("user_roles")
-    .select("role, is_active")
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (!role || !role.is_active) return false;
-  if (role.role === "super_admin") return true;
-  if (role.role !== "admin") return false;
-  const { data } = await admin
-    .from("role_module_access")
-    .select("allowed")
-    .eq("role", "admin")
-    .eq("module", "notifications")
-    .maybeSingle();
-  return !!data?.allowed;
+  const { data, error } = await admin.rpc("user_can_access", {
+    p_user: userId,
+    p_module: "notifications",
+  });
+  if (error) throw error;
+  return data === true;
 }
 
 type Message = { to: string; subject: string; html: string; text: string };

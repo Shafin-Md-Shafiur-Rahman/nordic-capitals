@@ -23,7 +23,7 @@ import { describeError, formatMoney, unwrap } from "@/lib/admin";
 
 export const Route = createFileRoute("/admin/year-end")({
   component: () => (
-    <ModuleOnly module="players">
+    <ModuleOnly module="year_end">
       <YearEndPage />
     </ModuleOnly>
   ),

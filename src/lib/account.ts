@@ -19,16 +19,28 @@ export type Account = {
   playerId: string | null;
 };
 
+// One permission per dashboard menu item, in menu order.
 export const adminModules = [
   "dashboard",
   "players",
-  "subscriptions",
-  "finance",
-  "reports",
   "registrations",
-  "expense_claims",
   "notifications",
-  "site_content",
+  "reports",
+  "year_end",
+  "finance",
+  "expense_claims",
+  "subscriptions",
+  "management",
+  "matches",
+  "news",
+  "achievements",
+  "home_pictures",
+  "partners",
+  "sponsors",
+  "permissions",
+  "payment_account",
+  "club",
+  "admins",
 ] as const;
 export const playerModules = ["my_profile", "my_payments", "submit_expenses"] as const;
 export type Module = (typeof adminModules)[number] | (typeof playerModules)[number];
@@ -36,17 +48,51 @@ export type Module = (typeof adminModules)[number] | (typeof playerModules)[numb
 export const moduleLabels: Record<Module, string> = {
   dashboard: "Dashboard",
   players: "Players",
-  subscriptions: "Subscriptions",
-  finance: "Financial",
-  reports: "Reports (due list)",
   registrations: "Registrations",
-  expense_claims: "Expense claims",
   notifications: "Notifications",
-  site_content: "Website content (management, matches)",
+  reports: "Due report",
+  year_end: "Year-end balances",
+  finance: "Financial",
+  expense_claims: "Expense claims",
+  subscriptions: "Subscriptions",
+  management: "Management",
+  matches: "Matches",
+  news: "Club news",
+  achievements: "Achievements",
+  home_pictures: "Home pictures",
+  partners: "Media partners",
+  sponsors: "Sponsorship",
+  permissions: "Permissions",
+  payment_account: "Payment account",
+  club: "Club",
+  admins: "Admins",
   my_profile: "My profile",
   my_payments: "My payments",
   submit_expenses: "Submit expenses",
 };
+
+/** Menu groups, as in the dashboard sidebar. */
+export const adminModuleGroups: { label: string; modules: (typeof adminModules)[number][] }[] = [
+  { label: "Overview", modules: ["dashboard"] },
+  { label: "People", modules: ["players", "registrations", "notifications"] },
+  {
+    label: "Money",
+    modules: ["reports", "year_end", "finance", "expense_claims", "subscriptions"],
+  },
+  {
+    label: "Website",
+    modules: [
+      "management",
+      "matches",
+      "news",
+      "achievements",
+      "home_pictures",
+      "partners",
+      "sponsors",
+    ],
+  },
+  { label: "Settings", modules: ["permissions", "payment_account", "club", "admins"] },
+];
 
 /** Whether the account may use a module. The database enforces the same rule. */
 export function canUse(account: Account, module: Module) {

@@ -20,7 +20,7 @@ import { achievementsQuery, type Achievement } from "@/lib/site-content";
 
 export const Route = createFileRoute("/admin/achievements")({
   component: () => (
-    <ModuleOnly module="site_content">
+    <ModuleOnly module="achievements">
       <AchievementsPage />
     </ModuleOnly>
   ),
