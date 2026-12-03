@@ -11,6 +11,7 @@ import { leadershipLabels, playingRoleLabels, squadPhotoUrl } from "@/lib/player
 import {
   managementQuery,
   partnersQuery,
+  sponsorsQuery,
   siteMediaUrl,
   squadQuery,
   type ManagementMember,
@@ -31,18 +32,19 @@ export const Route = createFileRoute("/about")({
     ],
   }),
   loader: async ({ context }) => {
-    const [management, partners, squad] = await Promise.all([
+    const [management, partners, squad, sponsors] = await Promise.all([
       context.queryClient.fetchQuery(managementQuery),
       context.queryClient.fetchQuery(partnersQuery),
       context.queryClient.fetchQuery(squadQuery),
+      context.queryClient.fetchQuery(sponsorsQuery),
     ]);
-    return { management, partners, squad };
+    return { management, partners, squad, sponsors };
   },
   component: AboutPage,
 });
 
 function AboutPage() {
-  const { management, partners, squad } = Route.useLoaderData();
+  const { management, partners, squad, sponsors } = Route.useLoaderData();
   const squadById = new Map(squad.map((p) => [p.player_id, p]));
   const tiers = groupByHierarchy(management);
   // A player can hold several roles; each card mentions the others.
@@ -132,6 +134,13 @@ function AboutPage() {
           <section className="mt-20">
             <SectionHeading title="Media partners" />
             <PartnerList partners={partners} className="mt-8" />
+          </section>
+        )}
+
+        {sponsors.length > 0 && (
+          <section className="mt-20">
+            <SectionHeading title="Sponsorship" />
+            <PartnerList partners={sponsors} className="mt-8" />
           </section>
         )}
       </div>

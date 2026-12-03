@@ -16,6 +16,7 @@ import {
   newsDate,
   newsQuery,
   partnersQuery,
+  sponsorsQuery,
   squadQuery,
   upcomingEvents,
 } from "@/lib/site-content";
@@ -34,17 +35,19 @@ export const Route = createFileRoute("/")({
     ],
   }),
   loader: async ({ context }) => {
-    const [squad, partners, events, achievements, news, pictures] = await Promise.all([
+    const [squad, partners, events, achievements, news, pictures, sponsors] = await Promise.all([
       context.queryClient.fetchQuery(squadQuery),
       context.queryClient.fetchQuery(partnersQuery),
       context.queryClient.fetchQuery(eventsQuery),
       context.queryClient.fetchQuery(achievementsQuery),
       context.queryClient.fetchQuery(newsQuery),
       context.queryClient.fetchQuery(homePicturesQuery),
+      context.queryClient.fetchQuery(sponsorsQuery),
     ]);
     return {
       squad,
       partners,
+      sponsors,
       upcoming: upcomingEvents(events),
       best: achievements.find((a) => a.is_best) ?? achievements[0] ?? null,
       news: news.slice(0, 3),
@@ -55,7 +58,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const { squad, partners, upcoming, best, news, pictures } = Route.useLoaderData();
+  const { squad, partners, sponsors, upcoming, best, news, pictures } = Route.useLoaderData();
   const next = upcoming[0];
   const leaders = squad
     .filter((player) => player.leadership)
@@ -198,6 +201,13 @@ function Index() {
         <section className="mx-auto max-w-6xl px-4 pt-24">
           <SectionHeading title="Media partners" />
           <PartnerList partners={partners} className="mt-8" />
+        </section>
+      )}
+
+      {sponsors.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 pt-24">
+          <SectionHeading title="Sponsorship" />
+          <PartnerList partners={sponsors} className="mt-8" />
         </section>
       )}
 

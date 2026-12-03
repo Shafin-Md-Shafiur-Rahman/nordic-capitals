@@ -1,12 +1,12 @@
-import { siteMediaUrl, type MediaPartner } from "@/lib/site-content";
+import { siteMediaUrl, type MediaPartner, type Sponsor } from "@/lib/site-content";
 import { cn } from "@/lib/utils";
 
-/** Media partner cards with logos, used on the home and About pages. */
+/** Media partner and sponsor cards with logos, used on the home and club pages. */
 export function PartnerList({
   partners,
   className,
 }: {
-  partners: MediaPartner[];
+  partners: (MediaPartner | Sponsor)[];
   className?: string;
 }) {
   return (
