@@ -14,22 +14,28 @@ import {
   PageHeader,
   SectionTitle,
   SelectField,
-  SuperAdminOnly,
   td,
   th,
+  ModuleOnly,
 } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { InviteLink } from "@/components/admin/invite-link";
 import { PlayerPicker } from "@/components/admin/PlayerPicker";
 import { supabase } from "@/integrations/supabase/client";
-import { adminModules, moduleLabels, type Module } from "@/lib/account";
+import {
+  adminModuleGroups,
+  adminModules,
+  isSuperAdmin,
+  moduleLabels,
+  type Module,
+} from "@/lib/account";
 import { callFunction, describeError, formatDate, unwrap } from "@/lib/admin";
 
 export const Route = createFileRoute("/admin/admins")({
   component: () => (
-    <SuperAdminOnly>
+    <ModuleOnly module="admins">
       <AdminsPage />
-    </SuperAdminOnly>
+    </ModuleOnly>
   ),
 });
 
@@ -105,10 +111,10 @@ function parseAccess(value: string): { role: AdminRole; adminRoleId: string | nu
     : { role: "admin", adminRoleId: value.slice("role:".length) || null };
 }
 
-function AccessOptions({ roles }: { roles: RoleWithModules[] }) {
+function AccessOptions({ roles, withSuper }: { roles: RoleWithModules[]; withSuper: boolean }) {
   return (
     <>
-      <option value="super_admin">Super admin (everything)</option>
+      {withSuper && <option value="super_admin">Super admin (everything)</option>}
       {roles.map((r) => (
         <option key={r.id} value={`role:${r.id}`}>
           {r.name}
@@ -120,6 +126,7 @@ function AccessOptions({ roles }: { roles: RoleWithModules[] }) {
 
 function AdminsPage() {
   const { account } = Route.useRouteContext();
+  const callerIsSuper = isSuperAdmin(account);
   const { data, isPending, error } = useAdmins();
   const roles = useAdminRoles();
   const queryClient = useQueryClient();
@@ -149,9 +156,10 @@ function AdminsPage() {
     <div className="max-w-5xl">
       <PageHeader
         title="Admins"
-        description="People who can use this dashboard and what each can do. Create admin roles, tick the permissions each role gets, then give people a role. Super admins can use everything, including this page."
+        description="People who can use this dashboard and what each can do. Create admin roles, tick the menus each role can use, then give people a role. Super admins can use everything, and only they can add or change super admins."
         actions={
           <AddAdminButton
+            withSuper={callerIsSuper}
             onLink={setLink}
             roles={roles.data ?? []}
             disabled={!roles.data || roles.data.length === 0}
@@ -193,6 +201,8 @@ function AdminsPage() {
             <tbody>
               {data.map((admin) => {
                 const isMe = admin.userId === account.userId;
+                // Only super admins can change super admins.
+                const locked = isMe || (!callerIsSuper && admin.role === "super_admin");
                 return (
                   <tr key={admin.userId} className="group">
                     <th scope="row" className={`${td} font-semibold break-all`}>
@@ -209,7 +219,7 @@ function AdminsPage() {
                       )}
                     </th>
                     <td className={td}>
-                      {isMe ? (
+                      {locked ? (
                         admin.role === "super_admin" ? (
                           "Super admin"
                         ) : (
@@ -225,7 +235,7 @@ function AdminsPage() {
                           {admin.role === "admin" && !admin.adminRoleId && (
                             <option value="role:">Choose a role</option>
                           )}
-                          <AccessOptions roles={roles.data ?? []} />
+                          <AccessOptions roles={roles.data ?? []} withSuper={callerIsSuper} />
                         </select>
                       )}
                     </td>
@@ -248,7 +258,7 @@ function AdminsPage() {
                         : "Not signed in yet"}
                     </td>
                     <td className={`${td} text-right`}>
-                      {!isMe && (
+                      {!locked && (
                         <Button
                           size="sm"
                           variant={admin.isActive ? "secondary" : "default"}
@@ -287,7 +297,9 @@ function AddAdminButton({
   onLink,
   roles,
   disabled,
+  withSuper,
 }: {
+  withSuper: boolean;
   onLink: (link: { email: string; url: string }) => void;
   roles: RoleWithModules[];
   disabled: boolean;
@@ -377,9 +389,54 @@ function AddAdminButton({
         name="access"
         defaultValue={roles[0] ? `role:${roles[0].id}` : "super_admin"}
       >
-        <AccessOptions roles={roles} />
+        <AccessOptions roles={roles} withSuper={withSuper} />
       </SelectField>
     </FormDialog>
+  );
+}
+
+function ModuleCheckboxes({
+  checked,
+  onToggle,
+  name,
+}: {
+  /** Controlled: the role's current modules. Leave out for a new role (all ticked). */
+  checked?: Set<Module>;
+  onToggle?: (module: Module, allowed: boolean) => void;
+  name?: string;
+}) {
+  return (
+    <div className="space-y-3">
+      {adminModuleGroups.map((group) => (
+        <fieldset key={group.label}>
+          <legend className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            {group.label}
+          </legend>
+          <div className="grid gap-0.5 sm:grid-cols-2">
+            {group.modules.map((module) => (
+              <label
+                key={module}
+                className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-secondary"
+              >
+                <input
+                  type="checkbox"
+                  name={name}
+                  value={module}
+                  className="size-4 accent-[var(--color-navy)]"
+                  {...(checked
+                    ? {
+                        checked: checked.has(module),
+                        onChange: (e) => onToggle?.(module, e.target.checked),
+                      }
+                    : { defaultChecked: true })}
+                />
+                {moduleLabels[module]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+    </div>
   );
 }
 
@@ -488,23 +545,9 @@ function RoleCard({ role, people }: { role: RoleWithModules; people: AdminRow[] 
           </Button>
         </div>
       </div>
-      <fieldset className="mt-4 grid gap-1 sm:grid-cols-2">
-        <legend className="sr-only">Permissions for {role.name}</legend>
-        {adminModules.map((module) => (
-          <label
-            key={module}
-            className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-secondary"
-          >
-            <input
-              type="checkbox"
-              className="size-4 accent-[var(--color-navy)]"
-              checked={role.modules.has(module)}
-              onChange={(e) => void toggle(module, e.target.checked)}
-            />
-            {moduleLabels[module]}
-          </label>
-        ))}
-      </fieldset>
+      <div className="mt-4">
+        <ModuleCheckboxes checked={role.modules} onToggle={(m, on) => void toggle(m, on)} />
+      </div>
       <p className="mt-2 text-xs text-muted-foreground">
         {role.modules.size} of {adminModules.length} permissions
       </p>
@@ -517,7 +560,7 @@ function CreateRoleButton() {
   return (
     <FormDialog
       title="Create admin role"
-      description="Every permission is ticked to start with, like a super admin. Untick what this role shouldn't use. Admins, Club, Payment account, Media partners and Permissions stay super-admin only."
+      description="Every menu is ticked to start with, like a super admin. Untick what this role shouldn't use."
       submitLabel="Create role"
       trigger={
         <Button size="sm" variant="secondary">
@@ -549,26 +592,12 @@ function CreateRoleButton() {
       }}
     >
       <Field label="Role name" name="name" required maxLength={60} placeholder="e.g. Treasurer" />
-      <fieldset className="space-y-1">
-        <legend className="mb-1.5 text-sm font-semibold">Permissions</legend>
-        <div className="grid gap-1 rounded-md border border-border p-2 sm:grid-cols-2">
-          {adminModules.map((module) => (
-            <label
-              key={module}
-              className="flex cursor-pointer items-center gap-2.5 rounded px-2 py-1.5 text-sm hover:bg-secondary"
-            >
-              <input
-                type="checkbox"
-                name="module"
-                value={module}
-                defaultChecked
-                className="size-4 accent-[var(--color-navy)]"
-              />
-              {moduleLabels[module]}
-            </label>
-          ))}
+      <div>
+        <p className="mb-2 text-sm font-semibold">Permissions, one per menu</p>
+        <div className="max-h-[50vh] overflow-y-auto rounded-md border border-border p-3">
+          <ModuleCheckboxes name="module" />
         </div>
-      </fieldset>
+      </div>
     </FormDialog>
   );
 }

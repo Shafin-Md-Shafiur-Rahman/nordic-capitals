@@ -8,9 +8,9 @@ import {
   Loading,
   PageHeader,
   SectionTitle,
-  SuperAdminOnly,
   td,
   th,
+  ModuleOnly,
 } from "@/components/admin/ui";
 import { supabase } from "@/integrations/supabase/client";
 import { describeError, unwrap } from "@/lib/admin";
@@ -18,9 +18,9 @@ import { moduleLabels, playerModules, type Module } from "@/lib/account";
 
 export const Route = createFileRoute("/admin/permissions")({
   component: () => (
-    <SuperAdminOnly>
+    <ModuleOnly module="permissions">
       <PermissionsPage />
-    </SuperAdminOnly>
+    </ModuleOnly>
   ),
 });
 

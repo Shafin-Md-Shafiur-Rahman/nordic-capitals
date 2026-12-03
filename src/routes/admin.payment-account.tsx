@@ -9,7 +9,7 @@ import {
   LoadError,
   Loading,
   PageHeader,
-  SuperAdminOnly,
+  ModuleOnly,
 } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,9 +17,9 @@ import { describeError, emptyToNull, formatIban, unwrap } from "@/lib/admin";
 
 export const Route = createFileRoute("/admin/payment-account")({
   component: () => (
-    <SuperAdminOnly>
+    <ModuleOnly module="payment_account">
       <PaymentAccountPage />
-    </SuperAdminOnly>
+    </ModuleOnly>
   ),
 });
 

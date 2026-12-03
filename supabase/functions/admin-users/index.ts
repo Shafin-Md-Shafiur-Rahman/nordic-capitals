@@ -1,4 +1,6 @@
-// Admin management for the club dashboard. Only active super admins can call it.
+// Admin management for the club dashboard. Super admins, and admins whose role
+// has the Admins permission, can call it. Only super admins can make or change
+// super admins.
 //
 // Actions (POST JSON):
 //   { action: "list" }
@@ -241,8 +243,15 @@ Deno.serve(async (req) => {
       .select("role, is_active")
       .eq("user_id", caller.user.id)
       .maybeSingle();
-    if (!callerRole || callerRole.role !== "super_admin" || !callerRole.is_active) {
-      return json({ error: "Only super admins can manage admins." }, 403);
+    if (!callerRole || !callerRole.is_active) return json({ error: "No access." }, 403);
+    const callerIsSuper = callerRole.role === "super_admin";
+    if (!callerIsSuper) {
+      const { data: allowed, error: accessError } = await admin.rpc("user_can_access", {
+        p_user: caller.user.id,
+        p_module: "admins",
+      });
+      if (accessError) throw accessError;
+      if (allowed !== true) return json({ error: "You don't have the Admins permission." }, 403);
     }
 
     const body = await req.json().catch(() => ({}));
@@ -250,8 +259,21 @@ Deno.serve(async (req) => {
       case "list":
         return json({ admins: await listAdmins() });
       case "invite":
+        if (!callerIsSuper && body.role === "super_admin")
+          return json({ error: "Only super admins can add super admins." }, 403);
         return await invite(body.email, body.playerId, body.role, body.adminRoleId, body.redirectTo);
       case "update":
+        if (!callerIsSuper) {
+          if (body.role === "super_admin")
+            return json({ error: "Only super admins can make someone a super admin." }, 403);
+          const { data: target } = await admin
+            .from("user_roles")
+            .select("role")
+            .eq("user_id", body.userId)
+            .maybeSingle();
+          if (target?.role === "super_admin")
+            return json({ error: "Only super admins can change a super admin." }, 403);
+        }
         return await update(caller.user.id, body.userId, body.role, body.adminRoleId, body.isActive);
       default:
         return json({ error: "Unknown action." }, 400);

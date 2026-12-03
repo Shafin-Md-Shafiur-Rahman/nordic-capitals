@@ -11,7 +11,7 @@ import {
   Loading,
   PageHeader,
   SectionTitle,
-  SuperAdminOnly,
+  ModuleOnly,
 } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,9 +21,9 @@ import { assetUrl, CLUB_ASSETS_BUCKET } from "@/lib/club-profile";
 
 export const Route = createFileRoute("/admin/club")({
   component: () => (
-    <SuperAdminOnly>
+    <ModuleOnly module="club">
       <ClubPage />
-    </SuperAdminOnly>
+    </ModuleOnly>
   ),
 });
 

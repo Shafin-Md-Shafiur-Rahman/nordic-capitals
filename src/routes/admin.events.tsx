@@ -24,7 +24,7 @@ import { eventsQuery, formatEventWhen, helsinkiToday, type ClubEvent } from "@/l
 
 export const Route = createFileRoute("/admin/events")({
   component: () => (
-    <ModuleOnly module="site_content">
+    <ModuleOnly module="matches">
       <EventsPage />
     </ModuleOnly>
   ),
