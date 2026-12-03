@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { canUse } from "@/lib/account";
 import {
   formatDate,
   formatMonth,
@@ -10,6 +9,7 @@ import {
   transactionKindLabels,
 } from "@/lib/admin";
 import { myPaymentsQuery, myPlayerQuery } from "@/lib/portal";
+import { usePortalSubject } from "@/lib/portal-subject";
 
 export const Route = createFileRoute("/portal/payments")({
   component: PaymentsPage,
@@ -17,11 +17,11 @@ export const Route = createFileRoute("/portal/payments")({
 
 const card = "rounded-md border border-border bg-card p-5";
 
-function PaymentsPage() {
-  const { account } = Route.useRouteContext();
-  const { data, isPending, error } = useQuery(myPaymentsQuery(account.playerId));
+export function PaymentsPage() {
+  const subject = usePortalSubject();
+  const { data, isPending, error } = useQuery(myPaymentsQuery(subject.playerId));
 
-  if (!canUse(account, "my_payments"))
+  if (!subject.can("my_payments"))
     return <p className="text-muted-foreground">Payments are switched off for players.</p>;
   if (isPending) return <p className="text-muted-foreground">Loading your payments…</p>;
   if (error) return <p role="alert">Couldn't load your payments: {error.message}</p>;
@@ -102,8 +102,8 @@ function PaymentsPage() {
 
 /** Players can't read the club's bank details (admins only), so point to the reminder. */
 function PayInstructions() {
-  const { account } = Route.useRouteContext();
-  const { data: me } = useQuery(myPlayerQuery(account.playerId));
+  const subject = usePortalSubject();
+  const { data: me } = useQuery(myPlayerQuery(subject.playerId));
   const reference = me?.reference_number ?? null;
   return (
     <p className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">

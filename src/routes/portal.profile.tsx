@@ -12,7 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import type { Enums, Tables } from "@/integrations/supabase/types";
-import { canUse } from "@/lib/account";
 import { describeError, formatReference } from "@/lib/admin";
 import {
   checkImage,
@@ -23,6 +22,7 @@ import {
   squadPhotoUrl,
 } from "@/lib/players";
 import { myPlayerQuery } from "@/lib/portal";
+import { usePortalSubject } from "@/lib/portal-subject";
 
 export const Route = createFileRoute("/portal/profile")({
   component: ProfilePage,
@@ -30,12 +30,12 @@ export const Route = createFileRoute("/portal/profile")({
 
 type Player = Tables<"players">;
 
-function ProfilePage() {
-  const { account } = Route.useRouteContext();
-  const { data: player, isPending, error } = useQuery(myPlayerQuery(account.playerId));
+export function ProfilePage() {
+  const subject = usePortalSubject();
+  const { data: player, isPending, error } = useQuery(myPlayerQuery(subject.playerId));
   const [editing, setEditing] = useState(false);
 
-  if (!canUse(account, "my_profile"))
+  if (!subject.can("my_profile"))
     return <p className="text-muted-foreground">Profiles are switched off for players.</p>;
   if (isPending) return <p className="text-muted-foreground">Loading your profile…</p>;
   if (error) return <p role="alert">Couldn't load your profile: {error.message}</p>;
@@ -52,7 +52,7 @@ function ProfilePage() {
             Keep your contact details up to date so the club can reach you.
           </p>
         </div>
-        {!editing && (
+        {!editing && !subject.readOnly && (
           <Button onClick={() => setEditing(true)}>
             <Pencil aria-hidden /> Edit my details
           </Button>
@@ -60,7 +60,7 @@ function ProfilePage() {
       </div>
 
       <div className="mt-6 grid gap-8 md:grid-cols-[14rem_1fr]">
-        <PhotoPanel player={player} />
+        <PhotoPanel player={player} readOnly={subject.readOnly} />
         {editing ? (
           <EditForm player={player} onDone={() => setEditing(false)} />
         ) : (
@@ -107,7 +107,7 @@ function Details({ player }: { player: Player }) {
   );
 }
 
-function PhotoPanel({ player }: { player: Player }) {
+function PhotoPanel({ player, readOnly }: { player: Player; readOnly: boolean }) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
   const photo = squadPhotoUrl(player.photo_path);
@@ -154,46 +154,50 @@ function PhotoPanel({ player }: { player: Player }) {
           className="aspect-square w-full rounded-md text-6xl"
         />
       )}
-      <label
-        htmlFor={inputId}
-        className={`mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm font-semibold text-navy hover:border-navy ${pending ? "pointer-events-none opacity-60" : ""}`}
-      >
-        <Camera className="size-4" aria-hidden />
-        {pending ? "Uploading…" : photo ? "Change photo" : "Add photo"}
-      </label>
-      <input
-        id={inputId}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        className="sr-only"
-        disabled={pending}
-        onChange={(e) => {
-          const file = e.currentTarget.files?.[0];
-          e.currentTarget.value = "";
-          if (file) setCropSource(file);
-        }}
-      />
-      {photo && (
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => setCropSource(photo)}
-          className="mt-2 flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-navy hover:bg-muted"
-        >
-          <Crop className="size-4" aria-hidden /> Reframe photo
-        </button>
+      {!readOnly && (
+        <>
+          <label
+            htmlFor={inputId}
+            className={`mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm font-semibold text-navy hover:border-navy ${pending ? "pointer-events-none opacity-60" : ""}`}
+          >
+            <Camera className="size-4" aria-hidden />
+            {pending ? "Uploading…" : photo ? "Change photo" : "Add photo"}
+          </label>
+          <input
+            id={inputId}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="sr-only"
+            disabled={pending}
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = "";
+              if (file) setCropSource(file);
+            }}
+          />
+          {photo && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => setCropSource(photo)}
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-navy hover:bg-muted"
+            >
+              <Crop className="size-4" aria-hidden /> Reframe photo
+            </button>
+          )}
+          <p className="mt-2 text-xs text-muted-foreground">
+            Shown on the squad page. You choose the square that's shown. Up to 5 MB.
+          </p>
+          <PhotoCropper
+            source={cropSource}
+            onCancel={() => setCropSource(null)}
+            onCropped={async (file) => {
+              setCropSource(null);
+              await upload(file);
+            }}
+          />
+        </>
       )}
-      <p className="mt-2 text-xs text-muted-foreground">
-        Shown on the squad page. You choose the square that's shown. Up to 5 MB.
-      </p>
-      <PhotoCropper
-        source={cropSource}
-        onCancel={() => setCropSource(null)}
-        onCropped={async (file) => {
-          setCropSource(null);
-          await upload(file);
-        }}
-      />
     </div>
   );
 }

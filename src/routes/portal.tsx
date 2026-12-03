@@ -11,6 +11,7 @@ import { canUse, canUseDashboard, getAccount, hasPlayerPage } from "@/lib/accoun
 import { formatReference } from "@/lib/admin";
 import { leadershipLabels, playingRoleLabels, squadPhotoUrl } from "@/lib/players";
 import { myPlayerQuery } from "@/lib/portal";
+import { PortalSubjectProvider } from "@/lib/portal-subject";
 
 // The player's own page: profile, payments and expense claims.
 // The database only returns the signed-in player's own rows.
@@ -165,7 +166,16 @@ function PortalLayout() {
             </Link>
           </nav>
           <div className="mt-8">
-            <Outlet />
+            <PortalSubjectProvider
+              value={{
+                playerId: account.playerId,
+                userId: account.userId,
+                readOnly: false,
+                can: (module) => canUse(account, module),
+              }}
+            >
+              <Outlet />
+            </PortalSubjectProvider>
           </div>
         </>
       )}

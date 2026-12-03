@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { Receipt, UserRound, Wallet } from "lucide-react";
 
-import { canUse } from "@/lib/account";
 import { formatMoney, formatReference } from "@/lib/admin";
 import { myPaymentsQuery, myPlayerQuery } from "@/lib/portal";
+import { usePortalSubject } from "@/lib/portal-subject";
 
 export const Route = createFileRoute("/portal/")({
   component: PortalHome,
@@ -31,14 +32,14 @@ function callName(firstName: string) {
 const card =
   "group flex flex-col rounded-md border border-border bg-card p-5 transition-colors hover:border-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-function PortalHome() {
-  const { account } = Route.useRouteContext();
-  const showProfile = canUse(account, "my_profile");
-  const showPayments = canUse(account, "my_payments");
-  const showExpenses = canUse(account, "submit_expenses");
-  const { data: me } = useQuery(myPlayerQuery(account.playerId));
+export function PortalHome() {
+  const subject = usePortalSubject();
+  const showProfile = subject.can("my_profile");
+  const showPayments = subject.can("my_payments");
+  const showExpenses = subject.can("submit_expenses");
+  const { data: me } = useQuery(myPlayerQuery(subject.playerId));
   const { data: payments } = useQuery({
-    ...myPaymentsQuery(account.playerId),
+    ...myPaymentsQuery(subject.playerId),
     enabled: showPayments,
   });
 
@@ -73,7 +74,7 @@ function PortalHome() {
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {showPayments && (
-          <Link to="/portal/payments" className={card}>
+          <CardLink to="/portal/payments">
             <Wallet className="size-5 text-primary" aria-hidden />
             <p className="mt-3 text-sm text-muted-foreground">
               {payments && payments.due > 0 ? "Due now" : "Payments"}
@@ -86,29 +87,46 @@ function PortalHome() {
             <p className="mt-auto pt-3 text-sm text-muted-foreground">
               {me ? `Reference ${formatReference(me.reference_number)}` : "See your history"}
             </p>
-          </Link>
+          </CardLink>
         )}
         {showProfile && (
-          <Link to="/portal/profile" className={card}>
+          <CardLink to="/portal/profile">
             <UserRound className="size-5 text-primary" aria-hidden />
             <p className="mt-3 text-sm text-muted-foreground">Profile</p>
             <p className="font-display text-3xl font-semibold text-navy">My details</p>
             <p className="mt-auto pt-3 text-sm text-muted-foreground">
               Phone, address, playing style and photo
             </p>
-          </Link>
+          </CardLink>
         )}
         {showExpenses && (
-          <Link to="/portal/expenses" className={card}>
+          <CardLink to="/portal/expenses">
             <Receipt className="size-5 text-primary" aria-hidden />
             <p className="mt-3 text-sm text-muted-foreground">Expenses</p>
             <p className="font-display text-3xl font-semibold text-navy">Claim money back</p>
             <p className="mt-auto pt-3 text-sm text-muted-foreground">
               Upload a receipt for something you paid for the club
             </p>
-          </Link>
+          </CardLink>
         )}
       </div>
     </div>
+  );
+}
+
+/** A shortcut card; plain (not a link) in the dashboard's read-only preview. */
+function CardLink({
+  to,
+  children,
+}: {
+  to: "/portal/payments" | "/portal/profile" | "/portal/expenses";
+  children: ReactNode;
+}) {
+  const { readOnly } = usePortalSubject();
+  if (readOnly) return <div className={card}>{children}</div>;
+  return (
+    <Link to={to} className={card}>
+      {children}
+    </Link>
   );
 }
