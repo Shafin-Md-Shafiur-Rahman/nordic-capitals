@@ -141,6 +141,16 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
+
+  // On GitHub Pages every page is pre-built at deploy time, so its content is
+  // a snapshot. Once the page has loaded, fetch the latest data (news, squad,
+  // club details...) and update it, so dashboard edits show without a redeploy.
+  useEffect(() => {
+    if (!import.meta.env.SSR && import.meta.env.VITE_STATIC_SITE === "true") {
+      void queryClient.invalidateQueries().then(() => router.invalidate());
+    }
+  }, [queryClient, router]);
   // The dashboard has its own navigation.
   const isAdmin = useRouterState({
     select: (state) => /^\/admin(\/|$)/.test(state.location.pathname),

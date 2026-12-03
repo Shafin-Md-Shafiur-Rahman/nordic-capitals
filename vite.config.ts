@@ -25,7 +25,11 @@ const staticPages = [
 ];
 
 export default defineConfig({
-  vite: isGithubPages ? { base: basePath } : {},
+  // VITE_STATIC_SITE tells the app its pages are pre-built snapshots, so it
+  // refreshes their data in the browser (see RootComponent in __root.tsx).
+  vite: isGithubPages
+    ? { base: basePath, define: { "import.meta.env.VITE_STATIC_SITE": JSON.stringify("true") } }
+    : {},
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
