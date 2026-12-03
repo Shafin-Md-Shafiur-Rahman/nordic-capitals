@@ -21,7 +21,9 @@ const money = (value: number) => formatMoney(value).replace(/[\u00a0\u202f]/g, "
 
 export async function downloadPlayersPdf(players: PdfPlayer[], title: string) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([
-    import("jspdf"),
+    // The browser build by path: the package's "." entry has no match for the
+    // server (workerd) build, which fails to resolve it.
+    import("jspdf/dist/jspdf.es.min.js"),
     import("jspdf-autotable"),
   ]);
 
