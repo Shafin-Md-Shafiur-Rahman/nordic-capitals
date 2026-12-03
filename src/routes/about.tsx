@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { ClubContactList } from "@/components/site/ClubContactList";
 import { ContactList } from "@/components/site/ContactIcons";
 import { Initials } from "@/components/site/Initials";
 import { PartnerList } from "@/components/site/PartnerList";
 import { PageHeader, SectionHeading } from "@/components/site/ui";
 import { club, honours } from "@/lib/club-data";
-import { useClubProfile } from "@/lib/club-profile";
+import { clubContact, formatFounded, useClubProfile } from "@/lib/club-profile";
 import { groupByHierarchy } from "@/lib/management";
 import { leadershipLabels, playingRoleLabels, squadPhotoUrl } from "@/lib/players";
 import {
@@ -55,10 +56,12 @@ function AboutPage() {
           .map((m) => m.role)
       : [];
   const profile = useClubProfile();
+  const contact = clubContact(profile);
   return (
     <div>
       <PageHeader title="The club">
-        A cricket family from the Finland–Bangladesh community, founded on {club.foundedLabel}.
+        A cricket family from the Finland–Bangladesh community
+        {contact.foundedOn ? `, founded on ${formatFounded(contact.foundedOn)}` : ""}.
       </PageHeader>
 
       <div className="mx-auto max-w-6xl px-4 pb-24">
@@ -75,16 +78,19 @@ function AboutPage() {
               events like the Nordic Fall Soiree.
             </p>
           </div>
-          <ul className="border-l-4 border-gold pl-6">
-            {club.motto.map((line) => (
-              <li
-                key={line}
-                className="font-display text-[clamp(2.5rem,5vw,3.5rem)] leading-[1.05] font-semibold text-navy"
-              >
-                {line}
-              </li>
-            ))}
-          </ul>
+          <div>
+            <ul className="border-l-4 border-gold pl-6">
+              {club.motto.map((line) => (
+                <li
+                  key={line}
+                  className="font-display text-[clamp(2.5rem,5vw,3.5rem)] leading-[1.05] font-semibold text-navy"
+                >
+                  {line}
+                </li>
+              ))}
+            </ul>
+            <ClubContactList contact={contact} className="mt-8 text-base" />
+          </div>
         </div>
 
         {profile?.bannerUrl && (

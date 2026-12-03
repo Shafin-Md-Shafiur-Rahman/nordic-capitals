@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Mail } from "lucide-react";
 
 import { PageHeader } from "@/components/site/ui";
-import { club } from "@/lib/club-data";
+import { clubContactRows } from "@/components/site/ClubContactList";
+import { clubContact, useClubProfile } from "@/lib/club-profile";
 
 const title = "Contact — Nordic Capitals Cricket Club";
 const description =
@@ -21,9 +21,17 @@ export const Route = createFileRoute("/contact")({
 });
 
 const contactRow =
-  "group grid gap-1 border-b border-border py-7 transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:grid-cols-[11rem_1fr] sm:items-baseline";
+  "group grid gap-1 border-b border-border py-7 transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:grid-cols-[13rem_1fr] sm:items-center";
 
 function ContactPage() {
+  // Business ID and founding date read better without the repeated label here.
+  const rows = clubContactRows(clubContact(useClubProfile())).map((row) =>
+    row.key === "business" && row.text.startsWith("Business ID ")
+      ? { ...row, text: row.text.slice("Business ID ".length) }
+      : row.key === "founded" && row.text.startsWith("Founded ")
+        ? { ...row, text: row.text.slice("Founded ".length) }
+        : row,
+  );
   return (
     <div>
       <PageHeader title="Contact">
@@ -31,24 +39,35 @@ function ContactPage() {
       </PageHeader>
 
       <div className="mx-auto max-w-6xl px-4 pt-8 pb-24">
-        <a href={`mailto:${club.email}`} className={contactRow}>
-          <span className="flex items-center gap-2 font-medium text-muted-foreground">
-            <Mail className="size-4" aria-hidden />
-            Email
-          </span>
-          <span className="font-display text-[clamp(1.75rem,4vw,2.5rem)] font-semibold break-all text-navy group-hover:text-primary">
-            {club.email}
-          </span>
-        </a>
-        <a href={club.facebook} target="_blank" rel="noreferrer" className={contactRow}>
-          <span className="font-medium text-muted-foreground">Facebook</span>
-          <span>
-            <span className="block font-display text-[clamp(1.75rem,4vw,2.5rem)] font-semibold text-navy group-hover:text-primary">
-              facebook.com/nordic.capitals
-            </span>
-            <span className="text-muted-foreground">Message the club or follow match updates</span>
-          </span>
-        </a>
+        {rows.map(({ key, label, text, href, icon: Icon }) => {
+          const inner = (
+            <>
+              <span className="flex items-center gap-2.5 font-medium text-muted-foreground">
+                <span className="flex size-9 items-center justify-center rounded-full bg-secondary text-navy">
+                  <Icon className="size-4" aria-hidden />
+                </span>
+                {label}
+              </span>
+              <span className="font-display text-[clamp(1.5rem,4vw,2.25rem)] font-semibold break-all text-navy group-hover:text-primary">
+                {text}
+              </span>
+            </>
+          );
+          return href ? (
+            <a
+              key={key}
+              href={href}
+              className={contactRow}
+              {...(href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}
+            >
+              {inner}
+            </a>
+          ) : (
+            <div key={key} className={contactRow}>
+              {inner}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

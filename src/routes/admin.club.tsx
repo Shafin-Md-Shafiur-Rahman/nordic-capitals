@@ -15,7 +15,7 @@ import {
 } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import type { TablesUpdate } from "@/integrations/supabase/types";
+import type { Tables, TablesUpdate } from "@/integrations/supabase/types";
 import { describeError, unwrap } from "@/lib/admin";
 import { assetUrl, CLUB_ASSETS_BUCKET } from "@/lib/club-profile";
 
@@ -77,7 +77,10 @@ function ClubPage() {
 
   return (
     <div className="max-w-3xl">
-      <PageHeader title="Club" description="The club's name and images on the public website." />
+      <PageHeader
+        title="Club"
+        description="The club's name, contact details and images. They're used everywhere on the public website: the footer, the contact, club and home pages."
+      />
       {isPending ? (
         <Loading />
       ) : error ? (
@@ -85,6 +88,7 @@ function ClubPage() {
       ) : (
         <>
           <NameForm name={data.club_name} />
+          <DetailsForm profile={data} />
           {images.map((image) => (
             <ImageUpload key={image.kind} {...image} path={data[column[image.kind]]} />
           ))}
@@ -149,6 +153,116 @@ function NameForm({ name }: { name: string }) {
       <div className="mt-3 max-w-lg">
         <FormError message={error} />
       </div>
+    </section>
+  );
+}
+
+function DetailsForm({ profile }: { profile: Tables<"club_profile"> }) {
+  const refresh = useRefreshProfile();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const value = (name: string) => {
+      const v = String(form.get(name) ?? "").trim();
+      return v === "" ? null : v;
+    };
+    const values = {
+      email: value("email"),
+      phone: value("phone"),
+      facebook_url: value("facebook_url"),
+      instagram_url: value("instagram_url"),
+      website_url: value("website_url"),
+      business_id: value("business_id"),
+      founded_on: value("founded_on"),
+    };
+    if (
+      values.facebook_url &&
+      !/^https:\/\/([a-z0-9-]+\.)*(facebook\.com|fb\.com)\//i.test(values.facebook_url)
+    )
+      return setError("The Facebook link should start with https://www.facebook.com/");
+    if (
+      values.instagram_url &&
+      !/^https:\/\/([a-z0-9-]+\.)*instagram\.com\//i.test(values.instagram_url)
+    )
+      return setError("The Instagram link should start with https://www.instagram.com/");
+    if (values.website_url && !/^https?:\/\//i.test(values.website_url))
+      return setError("The website should start with https://");
+    if (values.business_id && !/^\d{7}-\d$/.test(values.business_id))
+      return setError("The Business ID looks like 1234567-8.");
+    if (values.phone && !/^\+?[0-9 ]{5,20}$/.test(values.phone))
+      return setError("Write the phone number with digits and spaces, e.g. +358 40 123 4567.");
+    setError(null);
+    setPending(true);
+    const { error: saveError } = await supabase.from("club_profile").update(values).eq("id", 1);
+    setPending(false);
+    if (saveError)
+      return setError(
+        saveError.code === "23514"
+          ? "Check the email address and links."
+          : describeError(saveError),
+      );
+    await refresh();
+    toast.success("Club details saved");
+  }
+
+  return (
+    <section>
+      <SectionTitle>Contact and club details</SectionTitle>
+      <form className="grid max-w-3xl gap-4 sm:grid-cols-2" onSubmit={handleSubmit} noValidate>
+        <Field label="Email" name="email" type="email" defaultValue={profile.email ?? ""} />
+        <Field
+          label="Phone"
+          name="phone"
+          type="tel"
+          placeholder="+358 40 123 4567"
+          defaultValue={profile.phone ?? ""}
+        />
+        <Field
+          label="Facebook link"
+          name="facebook_url"
+          type="url"
+          placeholder="https://www.facebook.com/…"
+          defaultValue={profile.facebook_url ?? ""}
+        />
+        <Field
+          label="Instagram link"
+          name="instagram_url"
+          type="url"
+          placeholder="https://www.instagram.com/…"
+          defaultValue={profile.instagram_url ?? ""}
+        />
+        <Field
+          label="Website"
+          name="website_url"
+          type="url"
+          placeholder="https://nordiccapitals.fi"
+          defaultValue={profile.website_url ?? ""}
+        />
+        <Field
+          label="Business ID (Y-tunnus)"
+          name="business_id"
+          placeholder="1234567-8"
+          defaultValue={profile.business_id ?? ""}
+        />
+        <Field
+          label="Foundation date"
+          name="founded_on"
+          type="date"
+          defaultValue={profile.founded_on ?? ""}
+        />
+        <div className="flex items-end">
+          <Button type="submit" disabled={pending}>
+            {pending ? "Saving…" : "Save details"}
+          </Button>
+        </div>
+        <div className="sm:col-span-2">
+          <FormError message={error} />
+          <p className="text-sm text-muted-foreground">Empty fields are hidden on the website.</p>
+        </div>
+      </form>
     </section>
   );
 }

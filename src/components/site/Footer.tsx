@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
 
 import { club } from "@/lib/club-data";
-import { useClubProfile } from "@/lib/club-profile";
+import { clubContact, useClubProfile } from "@/lib/club-profile";
 import { ClubBadge } from "./ClubBadge";
+import { ClubContactList } from "./ClubContactList";
 
 const linkClass = "text-white/70 transition-colors hover:text-white";
 
@@ -56,18 +57,7 @@ export function Footer() {
 
         <div>
           <h2 className="text-xl text-white">Get in touch</h2>
-          <ul className="mt-4 space-y-2.5">
-            <li>
-              <a href={`mailto:${club.email}`} className={`${linkClass} break-all`}>
-                {club.email}
-              </a>
-            </li>
-            <li>
-              <a href={club.facebook} target="_blank" rel="noreferrer" className={linkClass}>
-                Facebook
-              </a>
-            </li>
-          </ul>
+          <ClubContactList contact={clubContact(profile)} onDark className="mt-4" />
         </div>
       </div>
       <div className="border-t border-white/10">

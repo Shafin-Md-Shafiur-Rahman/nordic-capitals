@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { ListRow, PageHeader } from "@/components/site/ui";
 import { textLink } from "@/components/site/styles";
+import { clubContact, useClubProfile } from "@/lib/club-profile";
 import { club } from "@/lib/club-data";
 import { newsDate, newsQuery, siteMediaUrl } from "@/lib/site-content";
 
@@ -24,12 +25,13 @@ export const Route = createFileRoute("/news")({
 
 function NewsPage() {
   const news = Route.useLoaderData();
+  const facebook = clubContact(useClubProfile()).facebookUrl ?? undefined;
   return (
     <div>
       <PageHeader title="Club news">
         Highlights from the club's Facebook page.{" "}
         <a
-          href={club.facebook}
+          href={facebook}
           target="_blank"
           rel="noreferrer"
           className="font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white"
@@ -70,7 +72,7 @@ function NewsPage() {
         )}
         <p className="mt-10 text-lg text-muted-foreground">
           Looking for older posts?{" "}
-          <a href={club.facebook} target="_blank" rel="noreferrer" className={textLink}>
+          <a href={facebook} target="_blank" rel="noreferrer" className={textLink}>
             Visit the club on Facebook
           </a>
         </p>
