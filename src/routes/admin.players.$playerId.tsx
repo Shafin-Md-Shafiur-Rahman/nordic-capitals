@@ -16,11 +16,11 @@ import {
   ModuleOnly,
   SectionTitle,
   SelectField,
-  Stat,
   td,
   tdNum,
   th,
 } from "@/components/admin/ui";
+import { PaymentSummary, paymentTotals } from "@/components/PaymentSummary";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
@@ -333,11 +333,9 @@ function PaymentsTab({
 }: {
   data: PlayerData & { player: NonNullable<PlayerData["player"]> };
 }) {
-  const { player, balance, charges, transactions, subscriptions } = data;
+  const { player, charges, transactions, subscriptions } = data;
   const carryovers = withRemaining(data.carryovers, transactions);
   const queryClient = useQueryClient();
-  const owes = Number(balance?.owes ?? 0);
-  const loanLeft = Number(balance?.loan_outstanding ?? 0);
 
   async function deleteRow(table: "player_transactions" | "player_charges", id: string) {
     if (!window.confirm("Delete this entry? This can't be undone.")) return;
@@ -349,62 +347,17 @@ function PaymentsTab({
 
   return (
     <div className="mt-4">
-      {/* Everything in one figure: what the club still owes minus what the player owes. */}
-      <NetBalance loanLeft={loanLeft} owes={owes} />
-
-      {carryovers.length > 0 && (
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {carryovers
-            .filter((c, i) => i === 0 || Math.abs(c.remaining) >= 0.005)
-            .map((c) => (
-              <PreviousYearCard key={c.id} carryover={c} />
-            ))}
-        </div>
-      )}
-
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <OpenAmount
-          label="Club still has to repay"
-          amount={loanLeft}
-          forPlayer
-          detail={
-            loanLeft > 0
-              ? `Of ${formatMoney(balance?.total_loaned)} the player lent the club`
-              : Number(balance?.total_loaned ?? 0) > 0
-                ? "Every loan from this player is repaid"
-                : "The player hasn't lent the club money"
-          }
-        />
-        <OpenAmount
-          label={owes < 0 ? "Player has credit" : "Player still has to pay"}
-          amount={-owes}
-          forPlayer
-          detail={owes < 0 ? "Paid more than charged" : "Charged minus paid"}
-        />
-      </div>
-
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat
-          label="Total paid to club"
-          value={formatMoney(balance?.total_paid)}
-          hint="Monthly and one-time payments"
-        />
-        <Stat
-          label="Repayment done"
-          value={formatMoney(balance?.total_loan_repaid)}
-          hint="Loans the club has paid back"
-        />
-        <Stat
-          label="Total loaned to club"
-          value={formatMoney(balance?.total_loaned)}
-          hint="Money the player lent the club"
-        />
-        <Stat
-          label="Total charged"
-          value={formatMoney(balance?.total_charged)}
-          hint="Monthly fees and other charges"
-        />
-      </div>
+      <PaymentSummary totals={paymentTotals(charges, transactions)} audience="admin">
+        {carryovers.length > 0 && (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {carryovers
+              .filter((c, i) => i === 0 || Math.abs(c.remaining) >= 0.005)
+              .map((c) => (
+                <PreviousYearCard key={c.id} carryover={c} />
+              ))}
+          </div>
+        )}
+      </PaymentSummary>
 
       <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
         <p>
@@ -554,90 +507,6 @@ function SignedAmount({ amount }: { amount: number }) {
       {value < 0 ? "−" : "+"}
       {formatMoney(Math.abs(value))}
     </span>
-  );
-}
-
-/**
- * The single figure to settle: loans the club still has to repay minus what the
- * player still owes. Positive: the club pays the player. Negative: the player pays.
- */
-function NetBalance({ loanLeft, owes }: { loanLeft: number; owes: number }) {
-  const net = loanLeft - owes;
-  const settled = Math.abs(net) < 0.005;
-  const title = settled
-    ? "All settled"
-    : net > 0
-      ? "Payable to the player"
-      : "Receivable from the player";
-  const explain = settled
-    ? "Nothing to pay either way."
-    : net > 0
-      ? "The club pays this to the player."
-      : "The player pays this to the club.";
-  return (
-    <div className={`rounded-md p-6 text-white ${settled ? "bg-emerald-700" : "bg-[#04102e]"}`}>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold text-white/70">Net balance</p>
-          <p className="mt-1 font-display text-2xl font-semibold">{title}</p>
-          <p
-            className={`mt-1 font-display text-6xl leading-none font-bold tabular-nums ${settled ? "text-white" : net > 0 ? "text-[#4ade80]" : "text-[#ff6b6b]"}`}
-          >
-            {settled ? "" : net > 0 ? "+" : "−"}
-            {formatMoney(Math.abs(net))}
-          </p>
-          <p className="mt-2 text-sm text-white/75">{explain}</p>
-        </div>
-        <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
-          <dt className="text-white/70">Club still has to repay</dt>
-          <dd className="text-right text-[#4ade80]">+{formatMoney(loanLeft)}</dd>
-          <dt className="text-white/70">
-            {owes < 0 ? "Player credit" : "Player still has to pay"}
-          </dt>
-          <dd className={`text-right ${owes < 0 ? "text-[#4ade80]" : "text-[#ff6b6b]"}`}>
-            {owes < 0 ? "+" : "−"}
-            {formatMoney(Math.abs(owes))}
-          </dd>
-          <dt className="border-t border-white/20 pt-1 font-semibold">Net</dt>
-          <dd className="border-t border-white/20 pt-1 text-right font-semibold">
-            {net > 0 ? "+" : net < 0 ? "−" : ""}
-            {formatMoney(Math.abs(net))}
-          </dd>
-        </dl>
-      </div>
-    </div>
-  );
-}
-
-/**
- * A big amount from the player's side: green with + when the player gets money
- * from the club, red with − when the player owes the club, plain at zero.
- */
-function OpenAmount({
-  label,
-  amount,
-  detail,
-}: {
-  label: string;
-  amount: number;
-  detail: string;
-  forPlayer?: boolean;
-}) {
-  const zero = Math.abs(amount) < 0.005;
-  const gets = amount > 0;
-  return (
-    <div
-      className={`rounded-md border p-5 ${zero ? "border-border bg-card" : gets ? "border-emerald-600/30 bg-emerald-50" : "border-ball/40 bg-ball/5"}`}
-    >
-      <p className="text-sm font-semibold text-muted-foreground">{label}</p>
-      <p
-        className={`mt-1 font-display text-5xl leading-none font-bold tabular-nums ${zero ? "text-navy" : gets ? "text-emerald-700" : "text-ball"}`}
-      >
-        {zero ? "" : gets ? "+" : "−"}
-        {formatMoney(Math.abs(amount))}
-      </p>
-      <p className="mt-2 text-sm text-muted-foreground">{detail}</p>
-    </div>
   );
 }
 

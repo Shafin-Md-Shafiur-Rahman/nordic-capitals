@@ -61,13 +61,8 @@ export function Footer() {
         </div>
       </div>
       <div className="border-t border-white/10">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-white/50">
-          <p>
-            © {new Date().getFullYear()} {clubName} Cricket Club, Finland
-          </p>
-          <Link to="/signin" className="transition-colors hover:text-white">
-            Member sign in
-          </Link>
+        <div className="mx-auto max-w-6xl px-4 py-6 text-center text-sm text-white/50">
+          <p>© Session 2026-27 · {clubName} Cricket Club, Finland</p>
         </div>
       </div>
     </footer>

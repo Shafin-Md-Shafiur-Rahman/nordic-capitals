@@ -299,9 +299,11 @@ function RegisterPage() {
             <input type="checkbox" name="consent" className="mt-1 size-5 shrink-0" required />
             <span className="text-sm">
               I agree that Nordic Capitals stores these details, including my personal identity
-              code, and my photo to manage my membership and payments. Only club admins can see
-              them, except my name, playing role and profile photo, which are shown on the website
-              if I'm approved.
+              code, and my photo to manage my membership and payments. If I'm approved, the website
+              shows my name, profile photo, playing role, batting and bowling style, and whether I'm
+              captain, vice-captain or wicketkeeper. If I'm also in the club management, my email,
+              phone and WhatsApp are shown on the club page too. Everything else, including my
+              identity code, address and payments, is seen only by club admins.
             </span>
           </label>
 

@@ -7,6 +7,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { unwrap } from "@/lib/admin";
 import { withRemaining } from "@/lib/carryovers";
+import { paymentTotals } from "@/components/PaymentSummary";
 
 const NONE = "00000000-0000-0000-0000-000000000000";
 
@@ -49,16 +50,13 @@ export function myPaymentsQuery(playerId: string | null) {
       ]);
       const c = unwrap(charges);
       const t = unwrap(transactions);
-      const charged = c.reduce((sum, row) => sum + Number(row.amount), 0);
-      const paid = t
-        .filter((row) => row.kind === "monthly_payment" || row.kind === "one_time_payment")
-        .reduce((sum, row) => sum + Number(row.amount), 0);
+      const totals = paymentTotals(c, t);
       return {
         charges: c,
         transactions: t,
-        charged,
-        paid,
-        due: charged - paid,
+        charged: totals.charged,
+        paid: totals.paid,
+        due: totals.owes,
         carryovers: withRemaining(unwrap(carryovers), t),
       };
     },

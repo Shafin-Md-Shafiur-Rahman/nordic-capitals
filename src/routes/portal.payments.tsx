@@ -10,13 +10,12 @@ import {
 } from "@/lib/admin";
 import { myPaymentsQuery, myPlayerQuery } from "@/lib/portal";
 import { usePortalSubject } from "@/lib/portal-subject";
+import { PaymentSummary, paymentTotals } from "@/components/PaymentSummary";
 import { PreviousYearCard } from "@/components/PreviousYearCard";
 
 export const Route = createFileRoute("/portal/payments")({
   component: PaymentsPage,
 });
-
-const card = "rounded-md border border-border bg-card p-5";
 
 export function PaymentsPage() {
   const subject = usePortalSubject();
@@ -27,44 +26,28 @@ export function PaymentsPage() {
   if (isPending) return <p className="text-muted-foreground">Loading your payments…</p>;
   if (error) return <p role="alert">Couldn't load your payments: {error.message}</p>;
 
-  const { charged, paid, due } = data;
+  const totals = paymentTotals(data.charges, data.transactions);
 
   return (
     <section aria-labelledby="payments-title">
       <h2 id="payments-title" className="text-3xl text-navy">
         Payments
       </h2>
-      <p className="mt-1 text-muted-foreground">
-        What you've been charged and what you've paid, including earlier plans.
+      <p className="mt-1 mb-4 text-muted-foreground">
+        What you've been charged and paid, and any loans to the club, including earlier plans.
       </p>
-      <div className="mt-4 grid gap-4 sm:grid-cols-3">
-        <div className={`${card} border-t-4 border-t-sky`}>
-          <p className="text-sm text-muted-foreground">Charged so far</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{formatMoney(charged)}</p>
-        </div>
-        <div className={`${card} border-t-4 border-t-sky`}>
-          <p className="text-sm text-muted-foreground">Paid</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{formatMoney(paid)}</p>
-        </div>
-        <div className={`${card} border-t-4 ${due > 0 ? "border-t-ball" : "border-t-emerald-600"}`}>
-          <p className="text-sm text-muted-foreground">{due > 0 ? "Due now" : "Balance"}</p>
-          <p
-            className={`mt-1 text-2xl font-semibold tabular-nums ${due > 0 ? "text-ball" : "text-emerald-700"}`}
-          >
-            {formatMoney(Math.max(due, 0))}
-          </p>
-        </div>
-      </div>
-      {data.carryovers.length > 0 && (
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          {data.carryovers
-            .filter((c, i) => i === 0 || Math.abs(c.remaining) >= 0.005)
-            .map((c) => (
-              <PreviousYearCard key={c.id} carryover={c} />
-            ))}
-        </div>
-      )}
-      {due > 0 && <PayInstructions />}
+      <PaymentSummary totals={totals} audience="player">
+        {data.carryovers.length > 0 && (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {data.carryovers
+              .filter((c, i) => i === 0 || Math.abs(c.remaining) >= 0.005)
+              .map((c) => (
+                <PreviousYearCard key={c.id} carryover={c} />
+              ))}
+          </div>
+        )}
+      </PaymentSummary>
+      {totals.owes > 0 && <PayInstructions />}
 
       <h3 className="mt-8 text-xl text-navy">History</h3>
       {data.charges.length === 0 && data.transactions.length === 0 ? (
