@@ -294,6 +294,11 @@ function ProfileTab({
         >
           <PlayerFields player={player} />
         </FormDialog>
+        <Button asChild variant="secondary">
+          <Link to="/admin/view-as/$playerId" params={{ playerId: player.id }}>
+            <Eye aria-hidden /> View as player
+          </Link>
+        </Button>
         <Button variant="secondary" onClick={() => setActive(!player.is_active)}>
           {player.is_active ? "Mark inactive" : "Mark active"}
         </Button>

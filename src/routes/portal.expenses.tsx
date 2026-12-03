@@ -9,13 +9,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, formatMoney, parseAmount, today, unwrap } from "@/lib/admin";
-import { canUse } from "@/lib/account";
 import {
   claimStatusLabels,
   EXPENSE_RECEIPTS_BUCKET,
   MAX_RECEIPT_BYTES,
   receiptExtension,
 } from "@/lib/claims";
+import { usePortalSubject } from "@/lib/portal-subject";
 
 export const Route = createFileRoute("/portal/expenses")({
   component: PortalExpenses,
@@ -27,12 +27,11 @@ const statusClass = {
   rejected: "bg-secondary text-muted-foreground",
 } as const;
 
-function useMyClaims() {
+function useMyClaims(playerId: string | null) {
   return useQuery({
-    queryKey: ["portal", "claims"],
+    queryKey: ["portal", "claims", playerId],
     queryFn: async () => {
-      // Only this player's own claims (an admin who is also a player can read everyone's).
-      const playerId = unwrap(await supabase.rpc("my_player_id"));
+      // Only this player's claims (an admin can read everyone's).
       const [claims, categories] = await Promise.all([
         supabase
           .from("expense_claims")
@@ -59,11 +58,11 @@ async function openReceipt(path: string) {
   else window.location.href = data.signedUrl;
 }
 
-function PortalExpenses() {
-  const { account } = Route.useRouteContext();
-  const { data, isPending, error } = useMyClaims();
+export function PortalExpenses() {
+  const subject = usePortalSubject();
+  const { data, isPending, error } = useMyClaims(subject.playerId);
 
-  if (!canUse(account, "submit_expenses"))
+  if (!subject.can("submit_expenses"))
     return <p className="text-muted-foreground">Expense claims are switched off for players.</p>;
   if (isPending) return <p className="text-muted-foreground">Loading…</p>;
   if (error) return <p role="alert">Couldn't load your expenses: {error.message}</p>;
@@ -71,7 +70,17 @@ function PortalExpenses() {
 
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-      <ClaimForm userId={account.userId} playerId={data.playerId} categories={data.categories} />
+      {subject.readOnly ? (
+        <p className="text-sm text-muted-foreground">
+          Preview: the claim form isn't shown here. The player submits claims from their own page.
+        </p>
+      ) : (
+        <ClaimForm
+          userId={subject.userId ?? ""}
+          playerId={data.playerId}
+          categories={data.categories}
+        />
+      )}
       <section aria-labelledby="claims-title">
         <h2 id="claims-title" className="text-2xl text-navy">
           My claims
@@ -81,7 +90,7 @@ function PortalExpenses() {
         ) : (
           <ul className="mt-4 space-y-3">
             {data.claims.map((claim) => (
-              <ClaimRow key={claim.id} claim={claim} />
+              <ClaimRow key={claim.id} claim={claim} readOnly={subject.readOnly} />
             ))}
           </ul>
         )}
@@ -92,7 +101,7 @@ function PortalExpenses() {
 
 type Claim = NonNullable<ReturnType<typeof useMyClaims>["data"]>["claims"][number];
 
-function ClaimRow({ claim }: { claim: Claim }) {
+function ClaimRow({ claim, readOnly }: { claim: Claim; readOnly: boolean }) {
   const queryClient = useQueryClient();
 
   async function remove() {
@@ -139,7 +148,7 @@ function ClaimRow({ claim }: { claim: Claim }) {
             <FileText aria-hidden /> Payment receipt
           </Button>
         )}
-        {claim.status === "pending" && (
+        {claim.status === "pending" && !readOnly && (
           <Button size="sm" variant="ghost" className="text-destructive" onClick={remove}>
             <Trash2 aria-hidden /> Withdraw
           </Button>

@@ -45,6 +45,7 @@ import { Route as PortalPaymentsRouteImport } from './routes/portal.payments'
 import { Route as PortalProfileRouteImport } from './routes/portal.profile'
 import { Route as AdminPlayersIndexRouteImport } from './routes/admin.players.index'
 import { Route as AdminPlayersPlayerIdRouteImport } from './routes/admin.players.$playerId'
+import { Route as AdminViewAsPlayerIdRouteImport } from './routes/admin.view-as.$playerId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -226,6 +227,11 @@ const AdminPlayersPlayerIdRoute = AdminPlayersPlayerIdRouteImport.update({
   path: '/players/$playerId',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminViewAsPlayerIdRoute = AdminViewAsPlayerIdRouteImport.update({
+  id: '/view-as/$playerId',
+  path: '/view-as/$playerId',
+  getParentRoute: () => AdminRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -263,6 +269,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/portal/': typeof PortalIndexRoute
   '/admin/players/$playerId': typeof AdminPlayersPlayerIdRoute
+  '/admin/view-as/$playerId': typeof AdminViewAsPlayerIdRoute
   '/admin/players/': typeof AdminPlayersIndexRoute
 }
 export interface FileRoutesByTo {
@@ -299,6 +306,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/portal': typeof PortalIndexRoute
   '/admin/players/$playerId': typeof AdminPlayersPlayerIdRoute
+  '/admin/view-as/$playerId': typeof AdminViewAsPlayerIdRoute
   '/admin/players': typeof AdminPlayersIndexRoute
 }
 export interface FileRoutesById {
@@ -338,6 +346,7 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/portal/': typeof PortalIndexRoute
   '/admin/players/$playerId': typeof AdminPlayersPlayerIdRoute
+  '/admin/view-as/$playerId': typeof AdminViewAsPlayerIdRoute
   '/admin/players/': typeof AdminPlayersIndexRoute
 }
 export interface FileRouteTypes {
@@ -378,6 +387,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/portal/'
     | '/admin/players/$playerId'
+    | '/admin/view-as/$playerId'
     | '/admin/players/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -414,6 +424,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/portal'
     | '/admin/players/$playerId'
+    | '/admin/view-as/$playerId'
     | '/admin/players'
   id:
     | '__root__'
@@ -452,6 +463,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/portal/'
     | '/admin/players/$playerId'
+    | '/admin/view-as/$playerId'
     | '/admin/players/'
   fileRoutesById: FileRoutesById
 }
@@ -722,6 +734,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPlayersPlayerIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/view-as/$playerId': {
+      id: '/admin/view-as/$playerId'
+      path: '/view-as/$playerId'
+      fullPath: '/admin/view-as/$playerId'
+      preLoaderRoute: typeof AdminViewAsPlayerIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
   }
 }
 
@@ -746,6 +765,7 @@ interface AdminRouteChildren {
   AdminSubscriptionsRoute: typeof AdminSubscriptionsRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminPlayersPlayerIdRoute: typeof AdminPlayersPlayerIdRoute
+  AdminViewAsPlayerIdRoute: typeof AdminViewAsPlayerIdRoute
   AdminPlayersIndexRoute: typeof AdminPlayersIndexRoute
 }
 
@@ -770,6 +790,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSubscriptionsRoute: AdminSubscriptionsRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminPlayersPlayerIdRoute: AdminPlayersPlayerIdRoute,
+  AdminViewAsPlayerIdRoute: AdminViewAsPlayerIdRoute,
   AdminPlayersIndexRoute: AdminPlayersIndexRoute,
 }
 
