@@ -4,11 +4,11 @@ import { Home, KeyRound, LayoutDashboard, LogOut, Receipt, UserRound, Wallet } f
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { ReferenceLine } from "@/components/ReferenceLine";
 import { Initials } from "@/components/site/Initials";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { canUse, canUseDashboard, getAccount, hasPlayerPage } from "@/lib/account";
-import { formatReference } from "@/lib/admin";
 import { leadershipLabels, playingRoleLabels, squadPhotoUrl } from "@/lib/players";
 import { myPlayerQuery } from "@/lib/portal";
 import { PortalSubjectProvider } from "@/lib/portal-subject";
@@ -67,7 +67,6 @@ function PortalLayout() {
     ? [
         me.leadership && leadershipLabels[me.leadership],
         me.playing_role && playingRoleLabels[me.playing_role],
-        `Reference ${formatReference(me.reference_number)}`,
       ].filter(Boolean)
     : [];
 
@@ -107,6 +106,7 @@ function PortalLayout() {
               <p className="truncate text-sm text-white/70">
                 {details.length ? details.join(", ") : account.email}
               </p>
+              {me && <ReferenceLine reference={me.reference_number} />}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">

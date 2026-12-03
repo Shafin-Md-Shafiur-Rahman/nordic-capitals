@@ -4,8 +4,8 @@ import { ArrowLeft, Eye, Home, Receipt, UserRound, Wallet } from "lucide-react";
 import { useState } from "react";
 
 import { LoadError, Loading, ModuleOnly } from "@/components/admin/ui";
+import { ReferenceLine } from "@/components/ReferenceLine";
 import { Initials } from "@/components/site/Initials";
-import { formatReference } from "@/lib/admin";
 import { leadershipLabels, playingRoleLabels, squadPhotoUrl } from "@/lib/players";
 import { myPlayerQuery } from "@/lib/portal";
 import { PortalSubjectProvider } from "@/lib/portal-subject";
@@ -47,7 +47,6 @@ function ViewAsPlayer() {
   const details = [
     player.leadership && leadershipLabels[player.leadership],
     player.playing_role && playingRoleLabels[player.playing_role],
-    `Reference ${formatReference(player.reference_number)}`,
   ].filter(Boolean);
 
   return (
@@ -83,7 +82,10 @@ function ViewAsPlayer() {
           <div className="min-w-0">
             <p className="text-sm font-medium text-sky">Welcome back</p>
             <h1 className="truncate text-3xl text-white sm:text-4xl">{name}</h1>
-            <p className="truncate text-sm text-white/70">{details.join(", ")}</p>
+            {details.length > 0 && (
+              <p className="truncate text-sm text-white/70">{details.join(", ")}</p>
+            )}
+            <ReferenceLine reference={player.reference_number} />
           </div>
         </div>
       </div>
