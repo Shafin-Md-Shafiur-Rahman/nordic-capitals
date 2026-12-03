@@ -289,7 +289,6 @@ function AdminLayout() {
             <p className="truncate font-display text-base leading-tight text-white">
               {club?.clubName ?? "Nordic Capitals"}
             </p>
-            <p className="text-xs font-medium text-sky">Club dashboard</p>
           </div>
           <button
             type="button"
