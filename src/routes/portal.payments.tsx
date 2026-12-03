@@ -10,6 +10,7 @@ import {
 } from "@/lib/admin";
 import { myPaymentsQuery, myPlayerQuery } from "@/lib/portal";
 import { usePortalSubject } from "@/lib/portal-subject";
+import { PreviousYearCard } from "@/components/PreviousYearCard";
 
 export const Route = createFileRoute("/portal/payments")({
   component: PaymentsPage,
@@ -54,6 +55,15 @@ export function PaymentsPage() {
           </p>
         </div>
       </div>
+      {data.carryovers.length > 0 && (
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          {data.carryovers
+            .filter((c, i) => i === 0 || Math.abs(c.remaining) >= 0.005)
+            .map((c) => (
+              <PreviousYearCard key={c.id} carryover={c} />
+            ))}
+        </div>
+      )}
       {due > 0 && <PayInstructions />}
 
       <h3 className="mt-8 text-xl text-navy">History</h3>

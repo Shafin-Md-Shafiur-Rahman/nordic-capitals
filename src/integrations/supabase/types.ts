@@ -51,6 +51,46 @@ export type Database = {
         }
         Relationships: []
       }
+      balance_carryovers: {
+        Row: {
+          amount: number
+          created_at: string
+          from_year: number
+          id: string
+          player_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          from_year: number
+          id?: string
+          player_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          from_year?: number
+          id?: string
+          player_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "balance_carryovers_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "player_balances"
+            referencedColumns: ["player_id"]
+          },
+          {
+            foreignKeyName: "balance_carryovers_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_profile: {
         Row: {
           banner_path: string | null
@@ -715,6 +755,7 @@ export type Database = {
       player_transactions: {
         Row: {
           amount: number
+          carryover_id: string | null
           created_at: string
           for_month: string | null
           id: string
@@ -726,6 +767,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount: number
+          carryover_id?: string | null
           created_at?: string
           for_month?: string | null
           id?: string
@@ -736,6 +778,7 @@ export type Database = {
         }
         Update: {
           amount?: number
+          carryover_id?: string | null
           created_at?: string
           for_month?: string | null
           id?: string
@@ -745,6 +788,27 @@ export type Database = {
           player_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "player_transactions_carryover_id_fkey"
+            columns: ["carryover_id"]
+            isOneToOne: false
+            referencedRelation: "balance_carryovers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_transactions_carryover_id_fkey"
+            columns: ["carryover_id"]
+            isOneToOne: false
+            referencedRelation: "player_year_balances"
+            referencedColumns: ["carried_in_id"]
+          },
+          {
+            foreignKeyName: "player_transactions_carryover_id_fkey"
+            columns: ["carryover_id"]
+            isOneToOne: false
+            referencedRelation: "player_year_balances"
+            referencedColumns: ["carried_out_id"]
+          },
           {
             foreignKeyName: "player_transactions_player_id_fkey"
             columns: ["player_id"]
@@ -1093,6 +1157,24 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      player_year_balances: {
+        Row: {
+          balance: number | null
+          carried_in: number | null
+          carried_in_id: string | null
+          carried_out: number | null
+          carried_out_id: string | null
+          charges: number | null
+          loans: number | null
+          open_balance: number | null
+          payments: number | null
+          player_id: string | null
+          repayments: number | null
+          year: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
     }
     Functions: {
       approve_registration: {
@@ -1102,6 +1184,10 @@ export type Database = {
           p_subscription_id?: string
         }
         Returns: undefined
+      }
+      carry_forward_balances: {
+        Args: { p_player_ids: string[]; p_year: number }
+        Returns: number
       }
       email_secret_for_sending: {
         Args: { p_provider: Database["public"]["Enums"]["email_provider"] }

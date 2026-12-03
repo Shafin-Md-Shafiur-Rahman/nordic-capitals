@@ -11,6 +11,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
   Building2,
+  CalendarClock,
   CalendarDays,
   CreditCard,
   ExternalLink,
@@ -116,6 +117,13 @@ const nav = [
     group: "People",
   },
   { to: "/admin/reports", label: "Due report", icon: FileText, access: "reports", group: "Money" },
+  {
+    to: "/admin/year-end",
+    label: "Year-end balances",
+    icon: CalendarClock,
+    access: "players",
+    group: "Money",
+  },
   { to: "/admin/finance", label: "Financial", icon: Wallet, access: "finance", group: "Money" },
   {
     to: "/admin/claims",

@@ -40,6 +40,8 @@ import {
   unwrap,
 } from "@/lib/admin";
 import { leadershipLabels, playingRoleLabels } from "@/lib/players";
+import { PreviousYearCard } from "@/components/PreviousYearCard";
+import { withRemaining, type Carryover } from "@/lib/carryovers";
 
 export const Route = createFileRoute("/admin/players/$playerId")({
   component: () => (
@@ -53,26 +55,32 @@ function usePlayer(playerId: string) {
   return useQuery({
     queryKey: ["player", playerId],
     queryFn: async () => {
-      const [player, balance, charges, transactions, memberships, plans] = await Promise.all([
-        supabase.from("players").select("*").eq("id", playerId).maybeSingle(),
-        supabase.from("player_balances").select("*").eq("player_id", playerId).maybeSingle(),
-        supabase
-          .from("player_charges")
-          .select("*")
-          .eq("player_id", playerId)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("player_transactions")
-          .select("*")
-          .eq("player_id", playerId)
-          .order("paid_on", { ascending: false })
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("subscription_members")
-          .select("start_month, subscriptions(id, name, amount, status)")
-          .eq("player_id", playerId),
-        supabase.from("subscriptions").select("id, name, amount, status").order("name"),
-      ]);
+      const [player, balance, charges, transactions, memberships, plans, carryovers] =
+        await Promise.all([
+          supabase.from("players").select("*").eq("id", playerId).maybeSingle(),
+          supabase.from("player_balances").select("*").eq("player_id", playerId).maybeSingle(),
+          supabase
+            .from("player_charges")
+            .select("*")
+            .eq("player_id", playerId)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("player_transactions")
+            .select("*")
+            .eq("player_id", playerId)
+            .order("paid_on", { ascending: false })
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("subscription_members")
+            .select("start_month, subscriptions(id, name, amount, status)")
+            .eq("player_id", playerId),
+          supabase.from("subscriptions").select("id, name, amount, status").order("name"),
+          supabase
+            .from("balance_carryovers")
+            .select("id, from_year, amount")
+            .eq("player_id", playerId)
+            .order("from_year", { ascending: false }),
+        ]);
       return {
         player: unwrap(player),
         balance: unwrap(balance),
@@ -82,6 +90,7 @@ function usePlayer(playerId: string) {
           .filter((m) => m.subscriptions !== null)
           .map((m) => ({ ...m.subscriptions!, start_month: m.start_month })),
         plans: unwrap(plans),
+        carryovers: unwrap(carryovers),
       };
     },
   });
@@ -325,6 +334,7 @@ function PaymentsTab({
   data: PlayerData & { player: NonNullable<PlayerData["player"]> };
 }) {
   const { player, balance, charges, transactions, subscriptions } = data;
+  const carryovers = withRemaining(data.carryovers, transactions);
   const queryClient = useQueryClient();
   const owes = Number(balance?.owes ?? 0);
   const loanLeft = Number(balance?.loan_outstanding ?? 0);
@@ -342,10 +352,21 @@ function PaymentsTab({
       {/* Everything in one figure: what the club still owes minus what the player owes. */}
       <NetBalance loanLeft={loanLeft} owes={owes} />
 
+      {carryovers.length > 0 && (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {carryovers
+            .filter((c, i) => i === 0 || Math.abs(c.remaining) >= 0.005)
+            .map((c) => (
+              <PreviousYearCard key={c.id} carryover={c} />
+            ))}
+        </div>
+      )}
+
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <OpenAmount
           label="Club still has to repay"
           amount={loanLeft}
+          forPlayer
           detail={
             loanLeft > 0
               ? `Of ${formatMoney(balance?.total_loaned)} the player lent the club`
@@ -356,7 +377,8 @@ function PaymentsTab({
         />
         <OpenAmount
           label={owes < 0 ? "Player has credit" : "Player still has to pay"}
-          amount={owes}
+          amount={-owes}
+          forPlayer
           detail={owes < 0 ? "Paid more than charged" : "Charged minus paid"}
         />
       </div>
@@ -405,7 +427,7 @@ function PaymentsTab({
       </div>
 
       <div className="mt-6 flex flex-wrap gap-2">
-        <RecordPaymentButton playerId={player.id} />
+        <RecordPaymentButton playerId={player.id} carryovers={carryovers} />
         <AddChargeButton playerId={player.id} />
       </div>
 
@@ -439,7 +461,12 @@ function PaymentsTab({
                 <td className={`${td} whitespace-nowrap`}>{formatDate(t.paid_on)}</td>
                 <td className={td}>{transactionKindLabels[t.kind]}</td>
                 <td className={`${td} hidden text-muted-foreground sm:table-cell`}>
-                  {[t.for_month && `For ${formatMonth(t.for_month)}`, t.note]
+                  {[
+                    t.for_month && `For ${formatMonth(t.for_month)}`,
+                    t.carryover_id &&
+                      `Towards ${carryovers.find((c) => c.id === t.carryover_id)?.from_year ?? "previous year"} balance`,
+                    t.note,
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                 </td>
@@ -554,25 +581,26 @@ function NetBalance({ loanLeft, owes }: { loanLeft: number; owes: number }) {
           <p className="text-sm font-semibold text-white/70">Net balance</p>
           <p className="mt-1 font-display text-2xl font-semibold">{title}</p>
           <p
-            className={`mt-1 font-display text-6xl leading-none font-bold tabular-nums ${settled ? "text-white" : "text-[#ff6b6b]"}`}
+            className={`mt-1 font-display text-6xl leading-none font-bold tabular-nums ${settled ? "text-white" : net > 0 ? "text-[#4ade80]" : "text-[#ff6b6b]"}`}
           >
+            {settled ? "" : net > 0 ? "+" : "−"}
             {formatMoney(Math.abs(net))}
           </p>
           <p className="mt-2 text-sm text-white/75">{explain}</p>
         </div>
         <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
           <dt className="text-white/70">Club still has to repay</dt>
-          <dd className="text-right">{formatMoney(loanLeft)}</dd>
+          <dd className="text-right text-[#4ade80]">+{formatMoney(loanLeft)}</dd>
           <dt className="text-white/70">
             {owes < 0 ? "Player credit" : "Player still has to pay"}
           </dt>
-          <dd className="text-right">
+          <dd className={`text-right ${owes < 0 ? "text-[#4ade80]" : "text-[#ff6b6b]"}`}>
             {owes < 0 ? "+" : "−"}
             {formatMoney(Math.abs(owes))}
           </dd>
           <dt className="border-t border-white/20 pt-1 font-semibold">Net</dt>
           <dd className="border-t border-white/20 pt-1 text-right font-semibold">
-            {net >= 0 ? "" : "−"}
+            {net > 0 ? "+" : net < 0 ? "−" : ""}
             {formatMoney(Math.abs(net))}
           </dd>
         </dl>
@@ -581,17 +609,31 @@ function NetBalance({ loanLeft, owes }: { loanLeft: number; owes: number }) {
   );
 }
 
-/** A big amount: bold red while something is still open, green when settled. */
-function OpenAmount({ label, amount, detail }: { label: string; amount: number; detail: string }) {
-  const open = amount > 0;
+/**
+ * A big amount from the player's side: green with + when the player gets money
+ * from the club, red with − when the player owes the club, plain at zero.
+ */
+function OpenAmount({
+  label,
+  amount,
+  detail,
+}: {
+  label: string;
+  amount: number;
+  detail: string;
+  forPlayer?: boolean;
+}) {
+  const zero = Math.abs(amount) < 0.005;
+  const gets = amount > 0;
   return (
     <div
-      className={`rounded-md border p-5 ${open ? "border-ball/40 bg-ball/5" : "border-border bg-card"}`}
+      className={`rounded-md border p-5 ${zero ? "border-border bg-card" : gets ? "border-emerald-600/30 bg-emerald-50" : "border-ball/40 bg-ball/5"}`}
     >
       <p className="text-sm font-semibold text-muted-foreground">{label}</p>
       <p
-        className={`mt-1 font-display text-5xl leading-none font-bold tabular-nums ${open ? "text-ball" : "text-emerald-700"}`}
+        className={`mt-1 font-display text-5xl leading-none font-bold tabular-nums ${zero ? "text-navy" : gets ? "text-emerald-700" : "text-ball"}`}
       >
+        {zero ? "" : gets ? "+" : "−"}
         {formatMoney(Math.abs(amount))}
       </p>
       <p className="mt-2 text-sm text-muted-foreground">{detail}</p>
@@ -599,9 +641,16 @@ function OpenAmount({ label, amount, detail }: { label: string; amount: number; 
   );
 }
 
-function RecordPaymentButton({ playerId }: { playerId: string }) {
+function RecordPaymentButton({
+  playerId,
+  carryovers,
+}: {
+  playerId: string;
+  carryovers: Carryover[];
+}) {
   const queryClient = useQueryClient();
   const [kind, setKind] = useState<Kind>("monthly_payment");
+  const openCarryovers = carryovers.filter((c) => Math.abs(c.remaining) >= 0.005);
 
   return (
     <FormDialog
@@ -623,6 +672,7 @@ function RecordPaymentButton({ playerId }: { playerId: string }) {
           paid_on: String(form.get("paid_on") || today()),
           for_month: kind === "monthly_payment" && forMonth ? monthToDate(forMonth) : null,
           note: emptyToNull(form.get("note")),
+          carryover_id: emptyToNull(form.get("carryover_id")),
         });
         if (error) return describeError(error);
         await queryClient.invalidateQueries();
@@ -648,6 +698,22 @@ function RecordPaymentButton({ playerId }: { playerId: string }) {
       </div>
       {kind === "monthly_payment" && (
         <Field label="For month" name="for_month" type="month" defaultValue={thisMonth()} />
+      )}
+      {openCarryovers.length > 0 && (
+        <SelectField
+          label="Towards previous year balance"
+          name="carryover_id"
+          defaultValue=""
+          help="Mark this as paying a balance carried forward from an earlier year, so the Previous year balance card goes down."
+        >
+          <option value="">No, this year</option>
+          {openCarryovers.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.from_year} balance, still open {c.remaining > 0 ? "+" : "−"}
+              {formatMoney(Math.abs(c.remaining))}
+            </option>
+          ))}
+        </SelectField>
       )}
       <Field label="Note" name="note" autoComplete="off" />
     </FormDialog>

@@ -38,6 +38,7 @@ import { Route as AdminRegistrationsRouteImport } from './routes/admin.registrat
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
 import { Route as AdminSubscriptionsRouteImport } from './routes/admin.subscriptions'
+import { Route as AdminYearEndRouteImport } from './routes/admin.year-end'
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
 import { Route as PortalAccountRouteImport } from './routes/portal.account'
 import { Route as PortalExpensesRouteImport } from './routes/portal.expenses'
@@ -192,6 +193,11 @@ const AdminSubscriptionsRoute = AdminSubscriptionsRouteImport.update({
   path: '/subscriptions',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminYearEndRoute = AdminYearEndRouteImport.update({
+  id: '/year-end',
+  path: '/year-end',
+  getParentRoute: () => AdminRoute,
+} as any)
 const PortalIndexRoute = PortalIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -262,6 +268,7 @@ export interface FileRoutesByFullPath {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
+  '/admin/year-end': typeof AdminYearEndRoute
   '/portal/account': typeof PortalAccountRoute
   '/portal/expenses': typeof PortalExpensesRoute
   '/portal/payments': typeof PortalPaymentsRoute
@@ -299,6 +306,7 @@ export interface FileRoutesByTo {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
+  '/admin/year-end': typeof AdminYearEndRoute
   '/portal/account': typeof PortalAccountRoute
   '/portal/expenses': typeof PortalExpensesRoute
   '/portal/payments': typeof PortalPaymentsRoute
@@ -339,6 +347,7 @@ export interface FileRoutesById {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
+  '/admin/year-end': typeof AdminYearEndRoute
   '/portal/account': typeof PortalAccountRoute
   '/portal/expenses': typeof PortalExpensesRoute
   '/portal/payments': typeof PortalPaymentsRoute
@@ -380,6 +389,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/sponsors'
     | '/admin/subscriptions'
+    | '/admin/year-end'
     | '/portal/account'
     | '/portal/expenses'
     | '/portal/payments'
@@ -417,6 +427,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/sponsors'
     | '/admin/subscriptions'
+    | '/admin/year-end'
     | '/portal/account'
     | '/portal/expenses'
     | '/portal/payments'
@@ -456,6 +467,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/sponsors'
     | '/admin/subscriptions'
+    | '/admin/year-end'
     | '/portal/account'
     | '/portal/expenses'
     | '/portal/payments'
@@ -685,6 +697,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSubscriptionsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/year-end': {
+      id: '/admin/year-end'
+      path: '/year-end'
+      fullPath: '/admin/year-end'
+      preLoaderRoute: typeof AdminYearEndRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/portal/': {
       id: '/portal/'
       path: '/'
@@ -763,6 +782,7 @@ interface AdminRouteChildren {
   AdminReportsRoute: typeof AdminReportsRoute
   AdminSponsorsRoute: typeof AdminSponsorsRoute
   AdminSubscriptionsRoute: typeof AdminSubscriptionsRoute
+  AdminYearEndRoute: typeof AdminYearEndRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminPlayersPlayerIdRoute: typeof AdminPlayersPlayerIdRoute
   AdminViewAsPlayerIdRoute: typeof AdminViewAsPlayerIdRoute
@@ -788,6 +808,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminReportsRoute: AdminReportsRoute,
   AdminSponsorsRoute: AdminSponsorsRoute,
   AdminSubscriptionsRoute: AdminSubscriptionsRoute,
+  AdminYearEndRoute: AdminYearEndRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminPlayersPlayerIdRoute: AdminPlayersPlayerIdRoute,
   AdminViewAsPlayerIdRoute: AdminViewAsPlayerIdRoute,
