@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
+import { categoryColors, DonutChart } from "@/components/admin/DonutChart";
 import {
   DataTable,
   LoadError,
@@ -41,7 +42,7 @@ function useDashboardData() {
   return useQuery({
     queryKey: ["dashboard", year.from, month.from],
     queryFn: async () => {
-      const [players, incomes, expenses, upcoming] = await Promise.all([
+      const [players, incomes, expenses, upcoming, incomeCats, expenseCats] = await Promise.all([
         supabase.from("players").select("id", { count: "exact", head: true }).eq("is_active", true),
         supabase
           .from("income_entries")
@@ -62,6 +63,9 @@ function useDashboardData() {
           .is("paid_on", null)
           .lte("due_date", month.to)
           .order("due_date"),
+        // Category names fix each category's colour in the charts.
+        supabase.from("income_categories").select("name"),
+        supabase.from("expense_categories").select("name"),
       ]);
       if (players.error) throw new Error(players.error.message);
       return {
@@ -69,6 +73,8 @@ function useDashboardData() {
         incomes: unwrap(incomes) as Entry[],
         expenses: unwrap(expenses) as Entry[],
         upcoming: unwrap(upcoming),
+        incomeCategories: (incomeCats.data ?? []).map((c) => c.name),
+        expenseCategories: (expenseCats.data ?? []).map((c) => c.name),
       };
     },
   });
@@ -135,8 +141,21 @@ function DashboardContent({
         />
       </div>
 
-      <SectionTitle>Expenses by category, {year}</SectionTitle>
-      <CategoryBreakdown entries={data.expenses} total={yearExpense} />
+      <SectionTitle>Income and expenses by category, {year}</SectionTitle>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <DonutChart
+          title="Income"
+          rows={byCategory(data.incomes)}
+          colorOf={categoryColors(data.incomeCategories)}
+          emptyText="No income recorded this year yet."
+        />
+        <DonutChart
+          title="Expenses"
+          rows={byCategory(data.expenses)}
+          colorOf={categoryColors(data.expenseCategories)}
+          emptyText="No expenses recorded this year yet."
+        />
+      </div>
 
       <SectionTitle
         actions={
@@ -191,46 +210,12 @@ function DashboardContent({
   );
 }
 
-// A ranked bar list: one bar per category, length = share of the year's expenses.
-function CategoryBreakdown({ entries, total }: { entries: Entry[]; total: number }) {
-  if (total === 0)
-    return <p className="text-muted-foreground">No expenses recorded this year yet.</p>;
-
-  const byCategory = new Map<string, number>();
+/** Totals per category, for the ring charts. */
+function byCategory(entries: Entry[]) {
+  const totals = new Map<string, number>();
   for (const e of entries) {
     const key = e.category ?? "Uncategorised";
-    byCategory.set(key, (byCategory.get(key) ?? 0) + Number(e.amount ?? 0));
+    totals.set(key, (totals.get(key) ?? 0) + Number(e.amount ?? 0));
   }
-  const rows = [...byCategory.entries()].sort((a, b) => b[1] - a[1]);
-  const largest = rows[0][1];
-
-  return (
-    <ul className="space-y-3" aria-label="Expenses by category">
-      {rows.map(([category, amount]) => {
-        const share = (amount / total) * 100;
-        const label = `${category}: ${formatMoney(amount)}, ${share.toFixed(1)}% of expenses`;
-        return (
-          <li
-            key={category}
-            className="grid grid-cols-[minmax(6rem,10rem)_1fr_auto] items-center gap-3"
-            title={label}
-          >
-            <span className="truncate text-sm">{category}</span>
-            <span className="h-3 rounded-r-[4px] bg-secondary" aria-hidden>
-              <span
-                className="block h-full rounded-r-[4px] bg-primary"
-                style={{ width: `${Math.max((amount / largest) * 100, 1)}%` }}
-              />
-            </span>
-            <span className="text-right text-sm tabular-nums whitespace-nowrap">
-              {formatMoney(amount)}{" "}
-              <span className="ml-1 inline-block w-14 text-muted-foreground">
-                {share.toFixed(1)}%
-              </span>
-            </span>
-          </li>
-        );
-      })}
-    </ul>
-  );
+  return [...totals.entries()].map(([name, amount]) => ({ name, amount }));
 }

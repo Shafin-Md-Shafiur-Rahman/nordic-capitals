@@ -36,6 +36,7 @@ import { Route as AdminPaymentAccountRouteImport } from './routes/admin.payment-
 import { Route as AdminPermissionsRouteImport } from './routes/admin.permissions'
 import { Route as AdminRegistrationsRouteImport } from './routes/admin.registrations'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
+import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
 import { Route as AdminSubscriptionsRouteImport } from './routes/admin.subscriptions'
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
 import { Route as PortalAccountRouteImport } from './routes/portal.account'
@@ -180,6 +181,11 @@ const AdminReportsRoute = AdminReportsRouteImport.update({
   path: '/reports',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminSponsorsRoute = AdminSponsorsRouteImport.update({
+  id: '/sponsors',
+  path: '/sponsors',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminSubscriptionsRoute = AdminSubscriptionsRouteImport.update({
   id: '/subscriptions',
   path: '/subscriptions',
@@ -248,6 +254,7 @@ export interface FileRoutesByFullPath {
   '/admin/permissions': typeof AdminPermissionsRoute
   '/admin/registrations': typeof AdminRegistrationsRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/portal/account': typeof PortalAccountRoute
   '/portal/expenses': typeof PortalExpensesRoute
@@ -283,6 +290,7 @@ export interface FileRoutesByTo {
   '/admin/permissions': typeof AdminPermissionsRoute
   '/admin/registrations': typeof AdminRegistrationsRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/portal/account': typeof PortalAccountRoute
   '/portal/expenses': typeof PortalExpensesRoute
@@ -321,6 +329,7 @@ export interface FileRoutesById {
   '/admin/permissions': typeof AdminPermissionsRoute
   '/admin/registrations': typeof AdminRegistrationsRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/portal/account': typeof PortalAccountRoute
   '/portal/expenses': typeof PortalExpensesRoute
@@ -360,6 +369,7 @@ export interface FileRouteTypes {
     | '/admin/permissions'
     | '/admin/registrations'
     | '/admin/reports'
+    | '/admin/sponsors'
     | '/admin/subscriptions'
     | '/portal/account'
     | '/portal/expenses'
@@ -395,6 +405,7 @@ export interface FileRouteTypes {
     | '/admin/permissions'
     | '/admin/registrations'
     | '/admin/reports'
+    | '/admin/sponsors'
     | '/admin/subscriptions'
     | '/portal/account'
     | '/portal/expenses'
@@ -432,6 +443,7 @@ export interface FileRouteTypes {
     | '/admin/permissions'
     | '/admin/registrations'
     | '/admin/reports'
+    | '/admin/sponsors'
     | '/admin/subscriptions'
     | '/portal/account'
     | '/portal/expenses'
@@ -647,6 +659,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminReportsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/sponsors': {
+      id: '/admin/sponsors'
+      path: '/sponsors'
+      fullPath: '/admin/sponsors'
+      preLoaderRoute: typeof AdminSponsorsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/subscriptions': {
       id: '/admin/subscriptions'
       path: '/subscriptions'
@@ -723,6 +742,7 @@ interface AdminRouteChildren {
   AdminPermissionsRoute: typeof AdminPermissionsRoute
   AdminRegistrationsRoute: typeof AdminRegistrationsRoute
   AdminReportsRoute: typeof AdminReportsRoute
+  AdminSponsorsRoute: typeof AdminSponsorsRoute
   AdminSubscriptionsRoute: typeof AdminSubscriptionsRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminPlayersPlayerIdRoute: typeof AdminPlayersPlayerIdRoute
@@ -746,6 +766,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminPermissionsRoute: AdminPermissionsRoute,
   AdminRegistrationsRoute: AdminRegistrationsRoute,
   AdminReportsRoute: AdminReportsRoute,
+  AdminSponsorsRoute: AdminSponsorsRoute,
   AdminSubscriptionsRoute: AdminSubscriptionsRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminPlayersPlayerIdRoute: AdminPlayersPlayerIdRoute,

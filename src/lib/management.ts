@@ -19,6 +19,16 @@ const tiers = [
     match: (r: string) => /captain|coach/.test(r),
   },
   {
+    key: "club-managers",
+    heading: "Club managers",
+    match: (r: string) => /club\s*manager/.test(r),
+  },
+  {
+    key: "event-managers",
+    heading: "Event managers",
+    match: (r: string) => /event\s*(manager|coordinator)/.test(r),
+  },
+  {
     key: "managers",
     heading: "Managers",
     match: (r: string) => /manager|coordinator/.test(r),

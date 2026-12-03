@@ -345,3 +345,23 @@
     animation: none;
   }
 }
+
+/* Dashboard ring charts: the slices sweep in clockwise once. */
+@keyframes donut-sweep {
+  from {
+    stroke-dashoffset: var(--donut-length);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@utility animate-donut-sweep {
+  animation: donut-sweep 1.1s cubic-bezier(0.25, 0.8, 0.25, 1) 0.1s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-donut-sweep {
+    animation: none;
+  }
+}

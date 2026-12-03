@@ -18,7 +18,7 @@ export function siteMediaUrl(path: string | null | undefined) {
 
 /** Uploads a management photo or partner logo and returns its path. */
 export async function uploadSiteMedia(
-  folder: "management" | "partners" | "home" | "news",
+  folder: "management" | "partners" | "sponsors" | "home" | "news",
   file: File,
 ) {
   const problem = checkImage(file);
@@ -49,6 +49,7 @@ async function list<T>(
 
 export type ManagementMember = Tables<"management_members">;
 export type MediaPartner = Tables<"media_partners">;
+export type Sponsor = Tables<"sponsors">;
 export type ClubEvent = Tables<"events">;
 export type SquadPlayer = Tables<"public_squad">;
 export type Achievement = Tables<"achievements">;
@@ -115,6 +116,15 @@ export const partnersQuery = queryOptions({
   queryFn: () =>
     list<MediaPartner>("media partners", () =>
       supabase.from("media_partners").select("*").order("sort_order").order("name"),
+    ),
+});
+
+export const sponsorsQuery = queryOptions({
+  queryKey: ["site", "sponsors"],
+  staleTime: 60 * 1000,
+  queryFn: () =>
+    list<Sponsor>("sponsors", () =>
+      supabase.from("sponsors").select("*").order("sort_order").order("name"),
     ),
 });
 
