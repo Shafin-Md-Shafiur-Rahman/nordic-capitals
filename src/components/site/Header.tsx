@@ -1,9 +1,13 @@
-import { Link } from "@tanstack/react-router";
-import { Menu, X } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { LogOut, Menu, UserRound, X } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
+
+import { supabase } from "@/integrations/supabase/client";
 
 import { club } from "@/lib/club-data";
 import { useClubProfile } from "@/lib/club-profile";
+import { useSignedIn } from "@/lib/use-signed-in";
 import { ClubBadge } from "./ClubBadge";
 import { button } from "./styles";
 
@@ -26,6 +30,18 @@ export function Header() {
   const profile = useClubProfile();
   const clubName = profile?.clubName ?? club.name;
   const [open, setOpen] = useState(false);
+  const signedIn = useSignedIn();
+  const navigate = useNavigate();
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function signOut() {
+    setSigningOut(true);
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    setSigningOut(false);
+    setOpen(false);
+    if (error) toast.error("You're still signed in. Try again.");
+    else void navigate({ to: "/" });
+  }
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur">
@@ -59,28 +75,53 @@ export function Header() {
             </Link>
           ))}
           <span aria-hidden className="h-5 w-px bg-border" />
-          <Link
-            to="/signin"
-            activeProps={{ className: activeClass, "aria-current": "page" }}
-            className={linkClass}
-          >
-            Sign in
-          </Link>
-          <Link to="/register" className={`${button.primary} py-2.5`}>
-            Join the club
-          </Link>
+          {signedIn ? (
+            <>
+              <Link
+                to="/portal"
+                activeProps={{ className: activeClass, "aria-current": "page" }}
+                className={`${linkClass} inline-flex items-center gap-1.5`}
+              >
+                <UserRound className="size-4" aria-hidden /> My page
+              </Link>
+              <button
+                type="button"
+                onClick={signOut}
+                disabled={signingOut}
+                className={`${button.primary} gap-2 py-2.5`}
+              >
+                <LogOut className="size-4" aria-hidden />
+                {signingOut ? "Signing out…" : "Sign out"}
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/signin"
+                activeProps={{ className: activeClass, "aria-current": "page" }}
+                className={linkClass}
+              >
+                Sign in
+              </Link>
+              <Link to="/register" className={`${button.primary} py-2.5`}>
+                Join the club
+              </Link>
+            </>
+          )}
         </nav>
 
         <div className="flex items-center gap-2 lg:hidden">
-          <Link
-            to="/register"
-            onClick={() => setOpen(false)}
-            className={`${button.primary} px-3 py-2.5 text-sm whitespace-nowrap`}
-          >
-            <span>
-              Join<span className="hidden min-[380px]:inline"> the club</span>
-            </span>
-          </Link>
+          {!signedIn && (
+            <Link
+              to="/register"
+              onClick={() => setOpen(false)}
+              className={`${button.primary} px-3 py-2.5 text-sm whitespace-nowrap`}
+            >
+              <span>
+                Join<span className="hidden min-[380px]:inline"> the club</span>
+              </span>
+            </Link>
+          )}
           <button
             type="button"
             aria-label={open ? "Close menu" : "Open menu"}
@@ -112,21 +153,45 @@ export function Header() {
               {item.label}
             </Link>
           ))}
-          <Link
-            to="/signin"
-            activeProps={{ className: "text-navy border-l-gold", "aria-current": "page" }}
-            onClick={() => setOpen(false)}
-            className="block border-l-[3px] border-transparent py-3 pl-3 font-display text-2xl font-semibold text-muted-foreground"
-          >
-            Sign in
-          </Link>
-          <Link
-            to="/register"
-            onClick={() => setOpen(false)}
-            className={`${button.primary} mt-4 w-full`}
-          >
-            Join the club
-          </Link>
+          {signedIn ? (
+            <>
+              <Link
+                to="/portal"
+                activeProps={{ className: "text-navy border-l-gold", "aria-current": "page" }}
+                onClick={() => setOpen(false)}
+                className="block border-l-[3px] border-transparent py-3 pl-3 font-display text-2xl font-semibold text-muted-foreground"
+              >
+                My page
+              </Link>
+              <button
+                type="button"
+                onClick={signOut}
+                disabled={signingOut}
+                className={`${button.primary} mt-4 w-full gap-2`}
+              >
+                <LogOut className="size-4" aria-hidden />
+                {signingOut ? "Signing out…" : "Sign out"}
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/signin"
+                activeProps={{ className: "text-navy border-l-gold", "aria-current": "page" }}
+                onClick={() => setOpen(false)}
+                className="block border-l-[3px] border-transparent py-3 pl-3 font-display text-2xl font-semibold text-muted-foreground"
+              >
+                Sign in
+              </Link>
+              <Link
+                to="/register"
+                onClick={() => setOpen(false)}
+                className={`${button.primary} mt-4 w-full`}
+              >
+                Join the club
+              </Link>
+            </>
+          )}
         </nav>
       )}
     </header>

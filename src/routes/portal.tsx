@@ -1,8 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Home, KeyRound, LayoutDashboard, LogOut, Receipt, UserRound, Wallet } from "lucide-react";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { Home, KeyRound, LayoutDashboard, Receipt, UserRound, Wallet } from "lucide-react";
+import { useEffect } from "react";
 
 import { ReferenceLine } from "@/components/ReferenceLine";
 import { Initials } from "@/components/site/Initials";
@@ -42,7 +41,6 @@ const tab =
 function PortalLayout() {
   const { account } = Route.useRouteContext();
   const navigate = useNavigate();
-  const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
@@ -50,14 +48,6 @@ function PortalLayout() {
     });
     return () => data.subscription.unsubscribe();
   }, [navigate]);
-
-  async function signOut() {
-    setSigningOut(true);
-    const { error } = await supabase.auth.signOut({ scope: "local" });
-    setSigningOut(false);
-    if (error) toast.error("You're still signed in. Try again.");
-    else void navigate({ to: "/signin", replace: true });
-  }
 
   const player = hasPlayerPage(account);
   const { data: me } = useQuery({ ...myPlayerQuery(account.playerId), enabled: player });
@@ -117,14 +107,6 @@ function PortalLayout() {
                 </Link>
               </Button>
             )}
-            <Button
-              variant="secondary"
-              className="border-white/20 bg-white/10 text-white hover:bg-white/20"
-              disabled={signingOut}
-              onClick={signOut}
-            >
-              <LogOut aria-hidden /> {signingOut ? "Signing out…" : "Sign out"}
-            </Button>
           </div>
         </div>
       </div>
