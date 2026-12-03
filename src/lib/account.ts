@@ -105,19 +105,11 @@ export async function getAccount(): Promise<Account | null> {
   if (role === "super_admin" && isActive) {
     modules = new Set([...adminModules, ...playerModules]);
   } else if (role && isActive) {
-    // An admin who is also a player gets the player modules players have.
-    const roles: AppRole[] = role === "admin" && playerId ? ["admin", "player"] : [role];
-    const { data: rows, error: modulesError } = await supabase
-      .from("role_module_access")
-      .select("role, module")
-      .in("role", roles)
-      .eq("allowed", true);
+    // The database works out the modules: the admin's custom role, the player
+    // switches, and player modules for an admin who is also a player.
+    const { data: rows, error: modulesError } = await supabase.rpc("my_modules");
     if (modulesError) throw new Error(`Could not load permissions: ${modulesError.message}`);
-    modules = new Set(
-      rows
-        .filter((r) => r.role === role || playerModules.includes(r.module as never))
-        .map((r) => r.module as Module),
-    );
+    modules = new Set((rows ?? []) as Module[]);
   }
 
   return {

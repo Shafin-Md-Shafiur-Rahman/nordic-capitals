@@ -2,11 +2,14 @@
 //
 // Actions (POST JSON):
 //   { action: "list" }
-//   { action: "invite", email, role: "admin" | "super_admin", redirectTo }
+//   { action: "invite", email? | playerId?, role: "admin" | "super_admin", adminRoleId?, redirectTo }
 //       Creates the account (or reuses an existing one), gives it the role and
 //       returns a one-time sign-in link the super admin sends to the new admin.
+//       With playerId the player's own account (or email) is used and the
+//       admin stays linked to the player, so they keep their player page.
+//       Admins need adminRoleId: the custom role whose permissions they get.
 //       No email is sent: Supabase's built-in email only reaches project members.
-//   { action: "update", userId, role?, isActive? }
+//   { action: "update", userId, role?, adminRoleId?, isActive? }
 //       Changes the role or switches the admin on/off. Inactive admins are also
 //       blocked from signing in.
 //
@@ -45,9 +48,15 @@ const BANNED = "876000h";
 async function listAdmins() {
   const { data: roles, error } = await admin
     .from("user_roles")
-    .select("user_id, role, is_active, created_at")
+    .select("user_id, role, is_active, created_at, admin_role_id")
     .in("role", ROLES as unknown as string[]);
   if (error) throw error;
+
+  const { data: linked } = await admin
+    .from("players")
+    .select("id, user_id, first_name, last_name")
+    .in("user_id", roles.map((r) => r.user_id));
+  const playerOf = new Map((linked ?? []).map((p) => [p.user_id, p]));
 
   const admins = [];
   for (const row of roles) {
@@ -56,6 +65,11 @@ async function listAdmins() {
       userId: row.user_id,
       email: data.user?.email ?? "(account removed)",
       role: row.role,
+      adminRoleId: row.admin_role_id,
+      playerId: playerOf.get(row.user_id)?.id ?? null,
+      playerName: playerOf.has(row.user_id)
+        ? `${playerOf.get(row.user_id)!.first_name} ${playerOf.get(row.user_id)!.last_name}`
+        : null,
       isActive: row.is_active,
       addedAt: row.created_at,
       lastSignInAt: data.user?.last_sign_in_at ?? null,
@@ -88,14 +102,53 @@ function safeRedirect(value: unknown) {
   }
 }
 
-async function invite(emailInput: unknown, roleInput: unknown, redirectInput: unknown) {
-  const email = typeof emailInput === "string" ? emailInput.trim().toLowerCase() : "";
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "Enter a valid email address." }, 400);
+async function checkAdminRole(role: Role, adminRoleId: unknown) {
+  if (role === "super_admin") return { id: null as string | null };
+  if (typeof adminRoleId !== "string") return { error: "Pick which admin role they get." };
+  const { data } = await admin.from("admin_roles").select("id").eq("id", adminRoleId).maybeSingle();
+  if (!data) return { error: "That admin role doesn't exist any more." };
+  return { id: data.id as string };
+}
+
+async function invite(
+  emailInput: unknown,
+  playerIdInput: unknown,
+  roleInput: unknown,
+  adminRoleIdInput: unknown,
+  redirectInput: unknown,
+) {
   if (!ROLES.includes(roleInput as Role)) return json({ error: "Pick a role." }, 400);
   const role = roleInput as Role;
+  const adminRole = await checkAdminRole(role, adminRoleIdInput);
+  if ("error" in adminRole) return json({ error: adminRole.error }, 400);
   const redirectTo = safeRedirect(redirectInput);
 
-  const existing = await findUserByEmail(email);
+  // From a player: use their account if they have one, else their email.
+  let player: { id: string; user_id: string | null; email: string | null } | null = null;
+  if (playerIdInput !== undefined && playerIdInput !== null && playerIdInput !== "") {
+    if (typeof playerIdInput !== "string") return json({ error: "Pick a player." }, 400);
+    const { data } = await admin
+      .from("players")
+      .select("id, user_id, email")
+      .eq("id", playerIdInput)
+      .maybeSingle();
+    if (!data) return json({ error: "That player doesn't exist." }, 400);
+    player = data;
+  }
+
+  let existing: Awaited<ReturnType<typeof findUserByEmail>> = null;
+  let email = typeof emailInput === "string" ? emailInput.trim().toLowerCase() : "";
+  if (player?.user_id) {
+    const { data } = await admin.auth.admin.getUserById(player.user_id);
+    existing = data.user ?? null;
+    email = existing?.email?.toLowerCase() ?? "";
+  } else if (player) {
+    email = (player.email ?? "").trim().toLowerCase();
+    if (!email) return json({ error: "This player has no email. Add one to their profile first." }, 400);
+  }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "Enter a valid email address." }, 400);
+  if (!existing) existing = await findUserByEmail(email);
+
   let userId: string;
   let link: string | null = null;
 
@@ -121,20 +174,35 @@ async function invite(emailInput: unknown, roleInput: unknown, redirectInput: un
 
   const { error } = await admin
     .from("user_roles")
-    .upsert({ user_id: userId, role, is_active: true }, { onConflict: "user_id" });
+    .upsert({ user_id: userId, role, is_active: true, admin_role_id: adminRole.id }, { onConflict: "user_id" });
   if (error) throw error;
+
+  // Keep the admin linked to their player profile.
+  if (player && !player.user_id) {
+    const { error: linkError } = await admin.from("players").update({ user_id: userId }).eq("id", player.id);
+    if (linkError) console.error("Could not link the player", linkError);
+  }
 
   return json({ ok: true, link });
 }
 
-async function update(callerId: string, userId: unknown, roleInput: unknown, isActive: unknown) {
+async function update(
+  callerId: string,
+  userId: unknown,
+  roleInput: unknown,
+  adminRoleIdInput: unknown,
+  isActive: unknown,
+) {
   if (typeof userId !== "string") return json({ error: "Missing admin." }, 400);
   if (userId === callerId) return json({ error: "You can't change your own access." }, 400);
 
-  const changes: { role?: Role; is_active?: boolean } = {};
+  const changes: { role?: Role; admin_role_id?: string | null; is_active?: boolean } = {};
   if (roleInput !== undefined) {
     if (!ROLES.includes(roleInput as Role)) return json({ error: "Pick a role." }, 400);
     changes.role = roleInput as Role;
+    const adminRole = await checkAdminRole(changes.role, adminRoleIdInput);
+    if ("error" in adminRole) return json({ error: adminRole.error }, 400);
+    changes.admin_role_id = adminRole.id;
   }
   if (isActive !== undefined) {
     if (typeof isActive !== "boolean") return json({ error: "Invalid status." }, 400);
@@ -182,9 +250,9 @@ Deno.serve(async (req) => {
       case "list":
         return json({ admins: await listAdmins() });
       case "invite":
-        return await invite(body.email, body.role, body.redirectTo);
+        return await invite(body.email, body.playerId, body.role, body.adminRoleId, body.redirectTo);
       case "update":
-        return await update(caller.user.id, body.userId, body.role, body.isActive);
+        return await update(caller.user.id, body.userId, body.role, body.adminRoleId, body.isActive);
       default:
         return json({ error: "Unknown action." }, 400);
     }

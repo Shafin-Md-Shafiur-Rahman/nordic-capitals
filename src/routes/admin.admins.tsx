@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -12,6 +12,7 @@ import {
   LoadError,
   Loading,
   PageHeader,
+  SectionTitle,
   SelectField,
   SuperAdminOnly,
   td,
@@ -19,7 +20,10 @@ import {
 } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { InviteLink } from "@/components/admin/invite-link";
-import { callFunction, formatDate } from "@/lib/admin";
+import { PlayerPicker } from "@/components/admin/PlayerPicker";
+import { supabase } from "@/integrations/supabase/client";
+import { adminModules, moduleLabels, type Module } from "@/lib/account";
+import { callFunction, describeError, formatDate, unwrap } from "@/lib/admin";
 
 export const Route = createFileRoute("/admin/admins")({
   component: () => (
@@ -34,13 +38,15 @@ type AdminRow = {
   userId: string;
   email: string;
   role: AdminRole;
+  adminRoleId: string | null;
+  playerId: string | null;
+  playerName: string | null;
   isActive: boolean;
   addedAt: string;
   lastSignInAt: string | null;
   hasSignedIn: boolean;
 };
-
-const roleLabels: Record<AdminRole, string> = { admin: "Admin", super_admin: "Super admin" };
+type RoleWithModules = { id: string; name: string; modules: Set<Module> };
 
 /** Calls the admin-users Edge Function; it checks that the caller is a super admin. */
 function callAdminUsers<T>(body: Record<string, unknown>) {
@@ -54,19 +60,82 @@ function useAdmins() {
   });
 }
 
+function useAdminRoles() {
+  return useQuery({
+    queryKey: ["admin-roles"],
+    queryFn: async () => {
+      const [roles, modules] = await Promise.all([
+        supabase.from("admin_roles").select("id, name").order("name"),
+        supabase.from("admin_role_modules").select("role_id, module"),
+      ]);
+      const byRole = new Map<string, Set<Module>>();
+      for (const m of unwrap(modules)) {
+        if (!byRole.has(m.role_id)) byRole.set(m.role_id, new Set());
+        byRole.get(m.role_id)!.add(m.module as Module);
+      }
+      return unwrap(roles).map((r): RoleWithModules => ({
+        ...r,
+        modules: byRole.get(r.id) ?? new Set(),
+      }));
+    },
+  });
+}
+
+function usePickablePlayers() {
+  return useQuery({
+    queryKey: ["admins", "players"],
+    queryFn: async () =>
+      unwrap(
+        await supabase
+          .from("players")
+          .select("id, first_name, last_name, email, is_active")
+          .eq("status", "approved")
+          .order("first_name"),
+      ),
+  });
+}
+
+/** "super_admin" or "role:<id>": one select covers both kinds of access. */
+function accessValue(admin: { role: AdminRole; adminRoleId: string | null }) {
+  return admin.role === "super_admin" ? "super_admin" : `role:${admin.adminRoleId ?? ""}`;
+}
+function parseAccess(value: string): { role: AdminRole; adminRoleId: string | null } {
+  return value === "super_admin"
+    ? { role: "super_admin", adminRoleId: null }
+    : { role: "admin", adminRoleId: value.slice("role:".length) || null };
+}
+
+function AccessOptions({ roles }: { roles: RoleWithModules[] }) {
+  return (
+    <>
+      <option value="super_admin">Super admin (everything)</option>
+      {roles.map((r) => (
+        <option key={r.id} value={`role:${r.id}`}>
+          {r.name}
+        </option>
+      ))}
+    </>
+  );
+}
+
 function AdminsPage() {
   const { account } = Route.useRouteContext();
   const { data, isPending, error } = useAdmins();
+  const roles = useAdminRoles();
   const queryClient = useQueryClient();
   const [link, setLink] = useState<{ email: string; url: string } | null>(null);
+  const roleName = new Map((roles.data ?? []).map((r) => [r.id, r.name]));
 
-  async function update(admin: AdminRow, changes: { role?: AdminRole; isActive?: boolean }) {
+  async function update(
+    admin: AdminRow,
+    changes: { role?: AdminRole; adminRoleId?: string | null; isActive?: boolean },
+  ) {
     try {
       await callAdminUsers({ action: "update", userId: admin.userId, ...changes });
       await queryClient.invalidateQueries({ queryKey: ["admins"] });
       toast.success(
         changes.isActive === undefined
-          ? `${admin.email} is now ${roleLabels[changes.role!]}`
+          ? `${admin.playerName ?? admin.email} is now ${changes.role === "super_admin" ? "Super admin" : (roleName.get(changes.adminRoleId ?? "") ?? "Admin")}`
           : changes.isActive
             ? `${admin.email} is active again`
             : `${admin.email} is switched off and can't sign in`,
@@ -80,13 +149,20 @@ function AdminsPage() {
     <div className="max-w-5xl">
       <PageHeader
         title="Admins"
-        description="People who can use this dashboard. Admins handle players, payments, subscriptions, finance and notifications. Super admins can also manage admins, the club profile and the payment account."
-        actions={<AddAdminButton onLink={setLink} />}
+        description="People who can use this dashboard and what each can do. Create admin roles, tick the permissions each role gets, then give people a role. Super admins can use everything, including this page."
+        actions={
+          <AddAdminButton
+            onLink={setLink}
+            roles={roles.data ?? []}
+            disabled={!roles.data || roles.data.length === 0}
+          />
+        }
       />
 
       {link && <InviteLink email={link.email} url={link.url} onClose={() => setLink(null)} />}
 
-      <div className="mt-8">
+      <SectionTitle>People</SectionTitle>
+      <div>
         {isPending ? (
           <Loading />
         ) : error ? (
@@ -98,7 +174,7 @@ function AdminsPage() {
             <thead>
               <tr>
                 <th scope="col" className={th}>
-                  Email
+                  Person
                 </th>
                 <th scope="col" className={th}>
                   Role
@@ -120,25 +196,36 @@ function AdminsPage() {
                 return (
                   <tr key={admin.userId} className="group">
                     <th scope="row" className={`${td} font-semibold break-all`}>
-                      {admin.email}
+                      {admin.playerName ?? admin.email}
                       {isMe && (
                         <span className="ml-2 text-xs font-normal text-muted-foreground">
                           (you)
                         </span>
                       )}
+                      {admin.playerName && (
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          {admin.email} · player
+                        </span>
+                      )}
                     </th>
                     <td className={td}>
                       {isMe ? (
-                        roleLabels[admin.role]
+                        admin.role === "super_admin" ? (
+                          "Super admin"
+                        ) : (
+                          (roleName.get(admin.adminRoleId ?? "") ?? "Admin")
+                        )
                       ) : (
                         <select
                           aria-label={`Role for ${admin.email}`}
-                          value={admin.role}
-                          onChange={(e) => update(admin, { role: e.target.value as AdminRole })}
+                          value={accessValue(admin)}
+                          onChange={(e) => update(admin, parseAccess(e.target.value))}
                           className="field-control h-8 w-auto px-2 text-sm"
                         >
-                          <option value="admin">Admin</option>
-                          <option value="super_admin">Super admin</option>
+                          {admin.role === "admin" && !admin.adminRoleId && (
+                            <option value="role:">Choose a role</option>
+                          )}
+                          <AccessOptions roles={roles.data ?? []} />
                         </select>
                       )}
                     </td>
@@ -190,34 +277,53 @@ function AdminsPage() {
           You can't change your own role or switch yourself off.
         </p>
       </div>
+
+      <RolesSection roles={roles} admins={data ?? []} />
     </div>
   );
 }
 
-function AddAdminButton({ onLink }: { onLink: (link: { email: string; url: string }) => void }) {
+function AddAdminButton({
+  onLink,
+  roles,
+  disabled,
+}: {
+  onLink: (link: { email: string; url: string }) => void;
+  roles: RoleWithModules[];
+  disabled: boolean;
+}) {
   const queryClient = useQueryClient();
+  const players = usePickablePlayers();
+  const [from, setFrom] = useState<"player" | "email">("player");
   return (
     <FormDialog
       title="Add admin"
-      description="You'll get a one-time link to send them. They open it, then set their own password on the My account page."
+      description="Search for a player to make them an admin, or add someone by email. If they haven't signed in before you'll get a one-time link to send them."
       submitLabel="Add admin"
       trigger={
-        <Button>
+        <Button disabled={disabled}>
           <Plus aria-hidden /> Add admin
         </Button>
       }
       onSubmit={async (form) => {
+        const access = parseAccess(String(form.get("access") ?? ""));
+        const playerId = String(form.get("player_id") ?? "");
         const email = String(form.get("email") ?? "").trim();
-        const role = String(form.get("role")) as AdminRole;
+        if (from === "player" && !playerId) return "Search for the player and pick them.";
         try {
           const result = await callAdminUsers<{ ok: true; link: string | null }>({
             action: "invite",
-            email,
-            role,
+            ...(from === "player" ? { playerId } : { email }),
+            role: access.role,
+            adminRoleId: access.adminRoleId,
             redirectTo: `${window.location.origin}/admin/account`,
           });
           await queryClient.invalidateQueries({ queryKey: ["admins"] });
-          if (result.link) onLink({ email, url: result.link });
+          const who =
+            from === "player"
+              ? (players.data?.find((p) => p.id === playerId)?.email ?? "the player")
+              : email;
+          if (result.link) onLink({ email: who, url: result.link });
           toast.success(
             result.link
               ? "Admin added. Send them the link."
@@ -229,11 +335,240 @@ function AddAdminButton({ onLink }: { onLink: (link: { email: string; url: strin
         }
       }}
     >
-      <Field label="Email" name="email" type="email" required autoComplete="off" />
-      <SelectField label="Role" name="role" defaultValue="admin">
-        <option value="admin">Admin</option>
-        <option value="super_admin">Super admin</option>
+      <div
+        role="radiogroup"
+        aria-label="Add from"
+        className="inline-flex gap-1 rounded-lg bg-muted p-1"
+      >
+        {(
+          [
+            ["player", "From a player"],
+            ["email", "By email"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="radio"
+            aria-checked={from === key}
+            onClick={() => setFrom(key)}
+            className={`rounded-md px-3 py-1.5 text-sm font-semibold ${from === key ? "bg-card text-navy shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-navy"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {from === "player" ? (
+        players.isPending ? (
+          <Loading />
+        ) : (
+          <PlayerPicker
+            label="Player"
+            name="player_id"
+            players={players.data ?? []}
+            help="They keep their player page and can switch between admin and player."
+          />
+        )
+      ) : (
+        <Field label="Email" name="email" type="email" required autoComplete="off" />
+      )}
+      <SelectField
+        label="Role"
+        name="access"
+        defaultValue={roles[0] ? `role:${roles[0].id}` : "super_admin"}
+      >
+        <AccessOptions roles={roles} />
       </SelectField>
+    </FormDialog>
+  );
+}
+
+function RolesSection({
+  roles,
+  admins,
+}: {
+  roles: ReturnType<typeof useAdminRoles>;
+  admins: AdminRow[];
+}) {
+  return (
+    <section className="mt-10">
+      <SectionTitle actions={<CreateRoleButton />}>Admin roles and permissions</SectionTitle>
+      <p className="-mt-2 mb-4 text-sm text-muted-foreground">
+        Tick what each role can use. Changes save straight away and apply the next time its admins
+        open a page.
+      </p>
+      {roles.isPending ? (
+        <Loading />
+      ) : roles.error ? (
+        <LoadError error={roles.error} />
+      ) : roles.data.length === 0 ? (
+        <Empty>No roles yet. Create one to add admins.</Empty>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {roles.data.map((role) => (
+            <RoleCard
+              key={role.id}
+              role={role}
+              people={admins.filter((a) => a.role === "admin" && a.adminRoleId === role.id)}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function RoleCard({ role, people }: { role: RoleWithModules; people: AdminRow[] }) {
+  const queryClient = useQueryClient();
+
+  async function toggle(module: Module, allowed: boolean) {
+    const { error } = allowed
+      ? await supabase.from("admin_role_modules").insert({ role_id: role.id, module })
+      : await supabase
+          .from("admin_role_modules")
+          .delete()
+          .eq("role_id", role.id)
+          .eq("module", module);
+    if (error) return toast.error(describeError(error));
+    await queryClient.invalidateQueries({ queryKey: ["admin-roles"] });
+    toast.success(`${moduleLabels[module]} ${allowed ? "on" : "off"} for ${role.name}`);
+  }
+
+  async function rename() {
+    const name = window.prompt("New name for this role", role.name)?.trim();
+    if (!name || name === role.name) return;
+    const { error } = await supabase.from("admin_roles").update({ name }).eq("id", role.id);
+    if (error)
+      return toast.error(
+        error.code === "23505" ? "A role with that name already exists." : describeError(error),
+      );
+    await queryClient.invalidateQueries({ queryKey: ["admin-roles"] });
+  }
+
+  async function remove() {
+    if (!window.confirm(`Delete the role ${role.name}?`)) return;
+    const { error } = await supabase.from("admin_roles").delete().eq("id", role.id);
+    if (error)
+      return toast.error(
+        error.code === "23503"
+          ? "Someone still has this role. Give them another role first."
+          : describeError(error),
+      );
+    await queryClient.invalidateQueries({ queryKey: ["admin-roles"] });
+    toast.success(`${role.name} deleted`);
+  }
+
+  return (
+    <article className="rounded-xl border border-border bg-card p-5 shadow-card">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="flex items-center gap-2 text-xl text-navy">
+            <ShieldCheck className="size-5 text-primary" aria-hidden /> {role.name}
+          </h3>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            {people.length === 0
+              ? "Nobody has this role yet"
+              : people.map((p) => p.playerName ?? p.email).join(", ")}
+          </p>
+        </div>
+        <div className="flex shrink-0 gap-1">
+          <Button size="icon" variant="ghost" aria-label={`Rename ${role.name}`} onClick={rename}>
+            <Pencil aria-hidden />
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="text-destructive"
+            aria-label={`Delete ${role.name}`}
+            disabled={people.length > 0}
+            title={people.length > 0 ? "Give its admins another role first" : undefined}
+            onClick={remove}
+          >
+            <Trash2 aria-hidden />
+          </Button>
+        </div>
+      </div>
+      <fieldset className="mt-4 grid gap-1 sm:grid-cols-2">
+        <legend className="sr-only">Permissions for {role.name}</legend>
+        {adminModules.map((module) => (
+          <label
+            key={module}
+            className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-secondary"
+          >
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--color-navy)]"
+              checked={role.modules.has(module)}
+              onChange={(e) => void toggle(module, e.target.checked)}
+            />
+            {moduleLabels[module]}
+          </label>
+        ))}
+      </fieldset>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {role.modules.size} of {adminModules.length} permissions
+      </p>
+    </article>
+  );
+}
+
+function CreateRoleButton() {
+  const queryClient = useQueryClient();
+  return (
+    <FormDialog
+      title="Create admin role"
+      description="Every permission is ticked to start with, like a super admin. Untick what this role shouldn't use. Admins, Club, Payment account, Media partners and Permissions stay super-admin only."
+      submitLabel="Create role"
+      trigger={
+        <Button size="sm" variant="secondary">
+          <Plus aria-hidden /> Create role
+        </Button>
+      }
+      onSubmit={async (form) => {
+        const name = String(form.get("name") ?? "").trim();
+        if (!name) return "Give the role a name.";
+        const modules = form.getAll("module").map(String);
+        const { data, error } = await supabase
+          .from("admin_roles")
+          .insert({ name })
+          .select("id")
+          .single();
+        if (error)
+          return error.code === "23505"
+            ? "A role with that name already exists."
+            : describeError(error);
+        if (modules.length > 0) {
+          const { error: modulesError } = await supabase
+            .from("admin_role_modules")
+            .insert(modules.map((module) => ({ role_id: data.id, module })));
+          if (modulesError) return describeError(modulesError);
+        }
+        await queryClient.invalidateQueries({ queryKey: ["admin-roles"] });
+        toast.success(`${name} created`);
+        return null;
+      }}
+    >
+      <Field label="Role name" name="name" required maxLength={60} placeholder="e.g. Treasurer" />
+      <fieldset className="space-y-1">
+        <legend className="mb-1.5 text-sm font-semibold">Permissions</legend>
+        <div className="grid gap-1 rounded-md border border-border p-2 sm:grid-cols-2">
+          {adminModules.map((module) => (
+            <label
+              key={module}
+              className="flex cursor-pointer items-center gap-2.5 rounded px-2 py-1.5 text-sm hover:bg-secondary"
+            >
+              <input
+                type="checkbox"
+                name="module"
+                value={module}
+                defaultChecked
+                className="size-4 accent-[var(--color-navy)]"
+              />
+              {moduleLabels[module]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
     </FormDialog>
   );
 }
