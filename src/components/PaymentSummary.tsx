@@ -42,10 +42,7 @@ export function PaymentSummary({
   const you = audience === "player";
   return (
     <div>
-      <p className="mb-2 text-sm font-medium text-muted-foreground">
-        As of today, {formatDate(totals.asOf)}
-      </p>
-      <NetBalance loanLeft={loanLeft} owes={owes} you={you} />
+      <NetBalance loanLeft={loanLeft} owes={owes} you={you} asOf={totals.asOf} />
 
       {children}
 
@@ -102,7 +99,17 @@ export function PaymentSummary({
  * The single figure to settle: loans the club still has to repay minus what the
  * player still owes. Positive: the club pays the player. Negative: the player pays.
  */
-function NetBalance({ loanLeft, owes, you }: { loanLeft: number; owes: number; you: boolean }) {
+function NetBalance({
+  loanLeft,
+  owes,
+  you,
+  asOf,
+}: {
+  loanLeft: number;
+  owes: number;
+  you: boolean;
+  asOf: string;
+}) {
   const net = loanLeft - owes;
   const settled = Math.abs(net) < 0.005;
   const title = settled
@@ -119,24 +126,31 @@ function NetBalance({ loanLeft, owes, you }: { loanLeft: number; owes: number; y
     : net > 0
       ? `The club pays this to ${you ? "you" : "the player"}.`
       : `${you ? "You pay" : "The player pays"} this to the club.`;
+  const gets = net > 0;
+  const tone = settled ? "text-navy" : gets ? "text-emerald-700" : "text-ball";
   return (
-    <div className={`rounded-md p-6 text-white ${settled ? "bg-emerald-700" : "bg-[#04102e]"}`}>
+    <div
+      className={`rounded-md border p-6 ${settled ? "border-border bg-card" : gets ? "border-emerald-600/30 bg-emerald-50" : "border-ball/40 bg-ball/5"}`}
+    >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold text-white/70">Net balance</p>
-          <p className="mt-1 font-display text-2xl font-semibold">{title}</p>
-          <p
-            className={`mt-1 font-display text-6xl leading-none font-bold tabular-nums ${settled ? "text-white" : net > 0 ? "text-[#4ade80]" : "text-[#ff6b6b]"}`}
-          >
-            {settled ? "" : net > 0 ? "+" : "−"}
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-muted-foreground">
+            Net balance
+            <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-xs font-medium ring-1 ring-border">
+              As of today, {formatDate(asOf)}
+            </span>
+          </p>
+          <p className="mt-2 font-display text-2xl font-semibold text-navy">{title}</p>
+          <p className={`mt-1 font-display text-6xl leading-none font-bold tabular-nums ${tone}`}>
+            {settled ? "" : gets ? "+" : "−"}
             {formatMoney(Math.abs(net))}
           </p>
-          <p className="mt-2 text-sm text-white/75">{explain}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{explain}</p>
         </div>
         <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
-          <dt className="text-white/70">Club still has to repay</dt>
-          <dd className="text-right text-[#4ade80]">+{formatMoney(loanLeft)}</dd>
-          <dt className="text-white/70">
+          <dt className="text-muted-foreground">Club still has to repay</dt>
+          <dd className="text-right font-semibold text-emerald-700">+{formatMoney(loanLeft)}</dd>
+          <dt className="text-muted-foreground">
             {owes < 0
               ? you
                 ? "Your credit"
@@ -145,12 +159,12 @@ function NetBalance({ loanLeft, owes, you }: { loanLeft: number; owes: number; y
                 ? "You still have to pay"
                 : "Player still has to pay"}
           </dt>
-          <dd className={`text-right ${owes < 0 ? "text-[#4ade80]" : "text-[#ff6b6b]"}`}>
+          <dd className={`text-right font-semibold ${owes < 0 ? "text-emerald-700" : "text-ball"}`}>
             {owes < 0 ? "+" : "−"}
             {formatMoney(Math.abs(owes))}
           </dd>
-          <dt className="border-t border-white/20 pt-1 font-semibold">Net</dt>
-          <dd className="border-t border-white/20 pt-1 text-right font-semibold">
+          <dt className="border-t border-border pt-1 font-semibold text-navy">Net</dt>
+          <dd className={`border-t border-border pt-1 text-right font-bold ${tone}`}>
             {net > 0 ? "+" : net < 0 ? "−" : ""}
             {formatMoney(Math.abs(net))}
           </dd>
