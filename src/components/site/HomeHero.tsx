@@ -4,6 +4,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { ClubBadge } from "@/components/site/ClubBadge";
 import { button } from "@/components/site/styles";
 import { club } from "@/lib/club-data";
+import { useSignedIn } from "@/lib/use-signed-in";
 import { siteMediaUrl, type HomePicture } from "@/lib/site-content";
 
 const SLIDE_MS = 7000;
@@ -34,6 +35,7 @@ export function HomeHero({
   clubName: string;
 }) {
   const reduced = usePrefersReducedMotion();
+  const signedIn = useSignedIn();
   const [current, setCurrent] = useState(0);
   const [loaded, setLoaded] = useState<Set<string>>(new Set());
 
@@ -78,9 +80,11 @@ export function HomeHero({
           </h1>
           <p className="mt-7 max-w-lg text-xl leading-relaxed text-white/80">{club.intro}</p>
           <div className="mt-9 flex flex-wrap gap-3">
-            <Link to="/register" className={button.onDark}>
-              Join the club
-            </Link>
+            {!signedIn && (
+              <Link to="/register" className={button.onDark}>
+                Join the club
+              </Link>
+            )}
             <Link to="/fixtures" className={button.outlineOnDark}>
               See matches
             </Link>
