@@ -74,7 +74,8 @@ export function PaymentsPage() {
               date: t.paid_on,
               label: transactionKindLabels[t.kind],
               sub: t.note ?? (t.for_month ? formatMonth(t.for_month) : ""),
-              amount: Number(t.amount),
+              // Loan repayments are money the club paid back, so they take from the account.
+              amount: t.kind === "loan_repayment" ? -Number(t.amount) : Number(t.amount),
             })),
           ]
             .sort((a, b) => b.date.localeCompare(a.date))
@@ -88,7 +89,7 @@ export function PaymentsPage() {
                   </p>
                 </div>
                 <p
-                  className={`font-semibold whitespace-nowrap tabular-nums ${row.amount < 0 ? "" : "text-emerald-700"}`}
+                  className={`font-semibold whitespace-nowrap tabular-nums ${row.amount < 0 ? "text-ball" : "text-emerald-700"}`}
                 >
                   {row.amount < 0 ? `−${formatMoney(-row.amount)}` : `+${formatMoney(row.amount)}`}
                 </p>

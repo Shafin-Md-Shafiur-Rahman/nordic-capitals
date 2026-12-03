@@ -339,8 +339,10 @@ function PaymentsTab({
 
   return (
     <div className="mt-4">
-      {/* What's still open, in focus. */}
-      <div className="grid gap-3 sm:grid-cols-2">
+      {/* Everything in one figure: what the club still owes minus what the player owes. */}
+      <NetBalance loanLeft={loanLeft} owes={owes} />
+
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <OpenAmount
           label="Club still has to repay"
           amount={loanLeft}
@@ -356,6 +358,29 @@ function PaymentsTab({
           label={owes < 0 ? "Player has credit" : "Player still has to pay"}
           amount={owes}
           detail={owes < 0 ? "Paid more than charged" : "Charged minus paid"}
+        />
+      </div>
+
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat
+          label="Total paid to club"
+          value={formatMoney(balance?.total_paid)}
+          hint="Monthly and one-time payments"
+        />
+        <Stat
+          label="Repayment done"
+          value={formatMoney(balance?.total_loan_repaid)}
+          hint="Loans the club has paid back"
+        />
+        <Stat
+          label="Total loaned to club"
+          value={formatMoney(balance?.total_loaned)}
+          hint="Money the player lent the club"
+        />
+        <Stat
+          label="Total charged"
+          value={formatMoney(balance?.total_charged)}
+          hint="Monthly fees and other charges"
         />
       </div>
 
@@ -418,7 +443,9 @@ function PaymentsTab({
                     .filter(Boolean)
                     .join(" · ")}
                 </td>
-                <td className={tdNum}>{formatMoney(t.amount)}</td>
+                <td className={tdNum}>
+                  <SignedAmount amount={t.kind === "loan_repayment" ? -t.amount : t.amount} />
+                </td>
                 <td className={`${td} w-10`}>
                   <Button
                     variant="ghost"
@@ -466,7 +493,9 @@ function PaymentsTab({
                   {formatDate(c.created_at.slice(0, 10))}
                 </td>
                 <td className={td}>{c.description}</td>
-                <td className={tdNum}>{formatMoney(c.amount)}</td>
+                <td className={tdNum}>
+                  <SignedAmount amount={-c.amount} />
+                </td>
                 <td className={`${td} w-10`}>
                   <Button
                     variant="ghost"
@@ -482,29 +511,71 @@ function PaymentsTab({
           </tbody>
         </DataTable>
       )}
+    </div>
+  );
+}
 
-      <SectionTitle>Totals</SectionTitle>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat
-          label="Total paid to club"
-          value={formatMoney(balance?.total_paid)}
-          hint="Monthly and one-time payments"
-        />
-        <Stat
-          label="Repayment done"
-          value={formatMoney(balance?.total_loan_repaid)}
-          hint="Loans the club has paid back"
-        />
-        <Stat
-          label="Total loaned to club"
-          value={formatMoney(balance?.total_loaned)}
-          hint="Money the player lent the club"
-        />
-        <Stat
-          label="Total charged"
-          value={formatMoney(balance?.total_charged)}
-          hint="Monthly fees and other charges"
-        />
+/**
+ * Money on the player's account: green with + when it adds to their side
+ * (payments, loans they gave), red with − when it takes from it (charges,
+ * loan repayments the club made).
+ */
+function SignedAmount({ amount }: { amount: number }) {
+  const value = Number(amount);
+  return (
+    <span className={`font-semibold ${value < 0 ? "text-ball" : "text-emerald-700"}`}>
+      {value < 0 ? "−" : "+"}
+      {formatMoney(Math.abs(value))}
+    </span>
+  );
+}
+
+/**
+ * The single figure to settle: loans the club still has to repay minus what the
+ * player still owes. Positive: the club pays the player. Negative: the player pays.
+ */
+function NetBalance({ loanLeft, owes }: { loanLeft: number; owes: number }) {
+  const net = loanLeft - owes;
+  const settled = Math.abs(net) < 0.005;
+  const title = settled
+    ? "All settled"
+    : net > 0
+      ? "Payable to the player"
+      : "Receivable from the player";
+  const explain = settled
+    ? "Nothing to pay either way."
+    : net > 0
+      ? "The club pays this to the player."
+      : "The player pays this to the club.";
+  return (
+    <div className={`rounded-md p-6 text-white ${settled ? "bg-emerald-700" : "bg-[#04102e]"}`}>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold text-white/70">Net balance</p>
+          <p className="mt-1 font-display text-2xl font-semibold">{title}</p>
+          <p
+            className={`mt-1 font-display text-6xl leading-none font-bold tabular-nums ${settled ? "text-white" : "text-[#ff6b6b]"}`}
+          >
+            {formatMoney(Math.abs(net))}
+          </p>
+          <p className="mt-2 text-sm text-white/75">{explain}</p>
+        </div>
+        <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
+          <dt className="text-white/70">Club still has to repay</dt>
+          <dd className="text-right">{formatMoney(loanLeft)}</dd>
+          <dt className="text-white/70">
+            {owes < 0 ? "Player credit" : "Player still has to pay"}
+          </dt>
+          <dd className="text-right">
+            {owes < 0 ? "+" : "−"}
+            {formatMoney(Math.abs(owes))}
+          </dd>
+          <dt className="border-t border-white/20 pt-1 font-semibold">Net</dt>
+          <dd className="border-t border-white/20 pt-1 text-right font-semibold">
+            {net >= 0 ? "" : "−"}
+            {formatMoney(Math.abs(net))}
+          </dd>
+        </dl>
       </div>
     </div>
   );
