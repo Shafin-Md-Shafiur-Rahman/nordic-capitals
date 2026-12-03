@@ -6,6 +6,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
 import { unwrap } from "@/lib/admin";
+import { withRemaining } from "@/lib/carryovers";
 
 const NONE = "00000000-0000-0000-0000-000000000000";
 
@@ -28,7 +29,7 @@ export function myPaymentsQuery(playerId: string | null) {
     queryKey: ["portal", "payments", playerId],
     queryFn: async () => {
       const id = playerId ?? NONE;
-      const [charges, transactions] = await Promise.all([
+      const [charges, transactions, carryovers] = await Promise.all([
         supabase
           .from("player_charges")
           .select("*")
@@ -40,6 +41,11 @@ export function myPaymentsQuery(playerId: string | null) {
           .eq("player_id", id)
           .order("paid_on", { ascending: false })
           .order("created_at", { ascending: false }),
+        supabase
+          .from("balance_carryovers")
+          .select("id, from_year, amount")
+          .eq("player_id", id)
+          .order("from_year", { ascending: false }),
       ]);
       const c = unwrap(charges);
       const t = unwrap(transactions);
@@ -47,7 +53,14 @@ export function myPaymentsQuery(playerId: string | null) {
       const paid = t
         .filter((row) => row.kind === "monthly_payment" || row.kind === "one_time_payment")
         .reduce((sum, row) => sum + Number(row.amount), 0);
-      return { charges: c, transactions: t, charged, paid, due: charged - paid };
+      return {
+        charges: c,
+        transactions: t,
+        charged,
+        paid,
+        due: charged - paid,
+        carryovers: withRemaining(unwrap(carryovers), t),
+      };
     },
   });
 }

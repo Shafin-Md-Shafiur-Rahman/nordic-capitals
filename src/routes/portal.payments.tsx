@@ -10,6 +10,7 @@ import {
 } from "@/lib/admin";
 import { myPaymentsQuery, myPlayerQuery } from "@/lib/portal";
 import { usePortalSubject } from "@/lib/portal-subject";
+import { PreviousYearCard } from "@/components/PreviousYearCard";
 
 export const Route = createFileRoute("/portal/payments")({
   component: PaymentsPage,
@@ -54,6 +55,15 @@ export function PaymentsPage() {
           </p>
         </div>
       </div>
+      {data.carryovers.length > 0 && (
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          {data.carryovers
+            .filter((c, i) => i === 0 || Math.abs(c.remaining) >= 0.005)
+            .map((c) => (
+              <PreviousYearCard key={c.id} carryover={c} />
+            ))}
+        </div>
+      )}
       {due > 0 && <PayInstructions />}
 
       <h3 className="mt-8 text-xl text-navy">History</h3>
@@ -74,7 +84,8 @@ export function PaymentsPage() {
               date: t.paid_on,
               label: transactionKindLabels[t.kind],
               sub: t.note ?? (t.for_month ? formatMonth(t.for_month) : ""),
-              amount: Number(t.amount),
+              // Loan repayments are money the club paid back, so they take from the account.
+              amount: t.kind === "loan_repayment" ? -Number(t.amount) : Number(t.amount),
             })),
           ]
             .sort((a, b) => b.date.localeCompare(a.date))
@@ -88,7 +99,7 @@ export function PaymentsPage() {
                   </p>
                 </div>
                 <p
-                  className={`font-semibold whitespace-nowrap tabular-nums ${row.amount < 0 ? "" : "text-emerald-700"}`}
+                  className={`font-semibold whitespace-nowrap tabular-nums ${row.amount < 0 ? "text-ball" : "text-emerald-700"}`}
                 >
                   {row.amount < 0 ? `−${formatMoney(-row.amount)}` : `+${formatMoney(row.amount)}`}
                 </p>
