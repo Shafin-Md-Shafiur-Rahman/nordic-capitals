@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Mail, Plus, Search, Trash2 } from "lucide-react";
+import { FileDown, Mail, Plus, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -22,6 +22,7 @@ import {
   ModuleOnly,
   PageHeader,
   SelectField,
+  Stat,
   td,
   tdNum,
   th,
@@ -30,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { callFunction, describeError, formatMoney, formatReference, unwrap } from "@/lib/admin";
+import { downloadPlayersPdf } from "@/lib/players-pdf";
 
 export const Route = createFileRoute("/admin/players/")({
   component: () => (
@@ -47,14 +49,30 @@ function usePlayers() {
       const [players, balances] = await Promise.all([
         supabase
           .from("players")
-          .select("id, reference_number, first_name, last_name, email, phone, is_active, user_id")
+          .select(
+            "id, reference_number, first_name, last_name, email, phone, is_active, user_id, subscription_members(subscriptions(name, amount, status))",
+          )
           .eq("status", "approved")
           .order("last_name")
           .order("first_name"),
         supabase.from("player_balances").select("player_id, owes"),
       ]);
       const owes = new Map(unwrap(balances).map((b) => [b.player_id, Number(b.owes ?? 0)]));
-      return unwrap(players).map((p) => ({ ...p, owes: owes.get(p.id) ?? 0 }));
+      return unwrap(players).map(({ subscription_members, ...p }) => {
+        // A player is on one plan at most; paused or ended plans aren't charged.
+        // One plan per player, so this comes back as a single row (or null).
+        const membership = Array.isArray(subscription_members)
+          ? subscription_members[0]
+          : subscription_members;
+        const plan = membership?.subscriptions ?? null;
+        return {
+          ...p,
+          owes: owes.get(p.id) ?? 0,
+          planName: plan?.name ?? null,
+          planStatus: plan?.status ?? null,
+          monthly: plan && plan.status === "active" ? Number(plan.amount) : 0,
+        };
+      });
     },
   });
 }
@@ -62,29 +80,119 @@ function usePlayers() {
 function PlayersPage() {
   const { data, isPending, error } = usePlayers();
   const [query, setQuery] = useState("");
-  const [showInactive, setShowInactive] = useState(false);
+  const [tab, setTab] = useState<"active" | "inactive">("active");
+  const [downloading, setDownloading] = useState(false);
 
+  const all = data ?? [];
+  const active = all.filter((p) => p.is_active);
+  const inactive = all.filter((p) => !p.is_active);
   const q = query.trim().toLowerCase();
-  const visible = (data ?? []).filter(
+  const visible = (tab === "active" ? active : inactive).filter(
     (p) =>
-      (showInactive || p.is_active) &&
-      (!q ||
-        `${p.first_name} ${p.last_name}`.toLowerCase().includes(q) ||
-        p.reference_number.includes(q.replace(/\s/g, "")) ||
-        (p.email ?? "").toLowerCase().includes(q)),
+      !q ||
+      `${p.first_name} ${p.last_name}`.toLowerCase().includes(q) ||
+      p.reference_number.includes(q.replace(/\s/g, "")) ||
+      (p.phone ?? "").replace(/\s/g, "").includes(q.replace(/\s/g, "")),
   );
   const selection = useSelection(visible.map((p) => p.id));
   const chosen = visible.filter((p) => selection.has(p.id));
 
+  const monthlyTotal = active.reduce((sum, p) => sum + p.monthly, 0);
+  const owedTotal = active.reduce((sum, p) => sum + Math.max(p.owes, 0), 0);
+  const owingCount = active.filter((p) => p.owes > 0).length;
+  const noPlan = active.filter((p) => !p.planName).length;
+
+  async function download() {
+    const list = chosen.length > 0 ? chosen : visible;
+    if (list.length === 0) return toast.error("There are no players to put in the list.");
+    setDownloading(true);
+    try {
+      await downloadPlayersPdf(
+        list,
+        chosen.length > 0
+          ? "Selected players"
+          : tab === "active"
+            ? "Active players"
+            : "Inactive players",
+      );
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "The PDF couldn't be made.");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  const tabClass = (on: boolean) =>
+    `rounded-md px-4 py-2 text-sm font-semibold transition-colors ${on ? "bg-card text-navy shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-navy"}`;
+
   return (
-    <div className="max-w-5xl">
+    <div className="max-w-6xl">
       <PageHeader
         title="Players"
         description="Every player gets a reference number for their bank payments."
-        actions={<AddPlayerButton />}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={download} disabled={downloading || isPending}>
+              <FileDown aria-hidden />
+              {downloading
+                ? "Making PDF…"
+                : chosen.length > 0
+                  ? `Download PDF (${chosen.length} selected)`
+                  : "Download PDF"}
+            </Button>
+            <AddPlayerButton />
+          </div>
+        }
       />
 
-      <div className="mt-8 flex flex-wrap items-center gap-4">
+      {data && (
+        <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat label="Active players" value={active.length} hint={`${inactive.length} inactive`} />
+          <Stat
+            label="Monthly fees"
+            value={formatMoney(monthlyTotal)}
+            hint={noPlan ? `${noPlan} active without a plan` : "Every active player has a plan"}
+          />
+          <Stat
+            label="Owed to the club"
+            value={formatMoney(owedTotal)}
+            tone={owedTotal > 0 ? "bad" : "good"}
+            hint={`${owingCount} ${owingCount === 1 ? "player owes" : "players owe"}`}
+          />
+          <Stat
+            label="Paid up"
+            value={active.length - owingCount}
+            tone="good"
+            hint="Active players who owe nothing"
+          />
+        </div>
+      )}
+
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+        <div
+          role="tablist"
+          aria-label="Players"
+          className="inline-flex gap-1 rounded-lg bg-muted p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "active"}
+            className={tabClass(tab === "active")}
+            onClick={() => setTab("active")}
+          >
+            Active ({active.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "inactive"}
+            className={tabClass(tab === "inactive")}
+            onClick={() => setTab("inactive")}
+          >
+            Inactive ({inactive.length})
+          </button>
+        </div>
         <div className="relative w-full max-w-xs">
           <Search
             className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"
@@ -93,20 +201,12 @@ function PlayersPage() {
           <Input
             type="search"
             aria-label="Search players"
-            placeholder="Search name, email or reference"
+            placeholder="Search name, phone or reference"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="pl-9"
           />
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={showInactive}
-            onChange={(e) => setShowInactive(e.target.checked)}
-          />
-          Show inactive players
-        </label>
       </div>
 
       <BulkBar selection={selection} noun={["player", "players"]}>
@@ -121,12 +221,18 @@ function PlayersPage() {
           <Loading />
         ) : error ? (
           <LoadError error={error} />
-        ) : data.length === 0 ? (
+        ) : all.length === 0 ? (
           <Empty>No players yet. Use “Add player” to add the first one.</Empty>
         ) : visible.length === 0 ? (
-          <Empty>No players match.</Empty>
+          <Empty>
+            {q
+              ? "No players match."
+              : tab === "active"
+                ? "No active players."
+                : "No inactive players."}
+          </Empty>
         ) : (
-          <DataTable caption="Players">
+          <DataTable caption={tab === "active" ? "Active players" : "Inactive players"}>
             <thead>
               <tr>
                 <th scope="col" className={`${th} w-10`}>
@@ -138,11 +244,11 @@ function PlayersPage() {
                 <th scope="col" className={th}>
                   Reference
                 </th>
-                <th scope="col" className={`${th} hidden md:table-cell`}>
-                  Email
-                </th>
                 <th scope="col" className={`${th} hidden lg:table-cell`}>
                   Phone
+                </th>
+                <th scope="col" className={`${th} text-right`}>
+                  Monthly
                 </th>
                 <th scope="col" className={`${th} text-right`}>
                   Owes
@@ -167,17 +273,20 @@ function PlayersPage() {
                     >
                       {p.last_name}, {p.first_name}
                     </Link>
-                    {!p.is_active && (
-                      <span className="ml-2 text-xs font-normal text-muted-foreground">
-                        Inactive
-                      </span>
-                    )}
                   </th>
                   <td className={`${td} tabular-nums whitespace-nowrap`}>
                     {formatReference(p.reference_number)}
                   </td>
-                  <td className={`${td} hidden md:table-cell`}>{p.email}</td>
                   <td className={`${td} hidden lg:table-cell whitespace-nowrap`}>{p.phone}</td>
+                  <td className={tdNum}>
+                    {p.planName ? (
+                      <span title={p.planName}>
+                        {p.monthly ? formatMoney(p.monthly) : `0 € (${p.planStatus})`}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">No plan</span>
+                    )}
+                  </td>
                   <td className={`${tdNum} ${p.owes > 0 ? "font-semibold text-ball" : ""}`}>
                     {p.owes < 0 ? `${formatMoney(-p.owes)} credit` : formatMoney(p.owes)}
                   </td>
