@@ -11,10 +11,10 @@ import {
   Loading,
   ModuleOnly,
   PageHeader,
-  SelectField,
 } from "@/components/admin/ui";
 import { ContactIcons, MemberPhoto } from "@/components/site/ContactIcons";
 import { CroppedPhotoInput } from "@/components/PhotoCropper";
+import { PlayerPicker } from "@/components/admin/PlayerPicker";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
@@ -212,20 +212,15 @@ function MemberDialog({
           defaultValue={member?.phone ?? ""}
         />
         <Field label="WhatsApp" name="whatsapp" type="tel" defaultValue={member?.whatsapp ?? ""} />
-        <SelectField
+        <PlayerPicker
           label="Linked player"
           name="player_id"
+          players={players}
           defaultValue={member?.player_id ?? ""}
-          onChange={(e) => fillFromPlayer(e.currentTarget, players)}
+          noneLabel="Not a player"
+          onChange={(_id, input) => fillFromPlayer(input, players)}
           help="One player can hold several roles: add one entry per role and link each to them. Fills in their name and contact details from the player profile; check them before saving, as they're shown publicly. Their profile photo is used if you don't add one here, and later changes to their photo and contact details follow automatically."
-        >
-          <option value="">Not a player</option>
-          {players.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.first_name} {p.last_name}
-            </option>
-          ))}
-        </SelectField>
+        />
         <Field
           label="Order"
           name="sort_order"
@@ -262,9 +257,9 @@ function MemberDialog({
  * When a player is chosen, copy their name and contact details into the form.
  * Empty player fields leave what's already typed.
  */
-function fillFromPlayer(select: HTMLSelectElement, players: LinkablePlayer[]) {
-  const player = players.find((p) => p.id === select.value);
-  const form = select.form;
+function fillFromPlayer(input: HTMLInputElement, players: LinkablePlayer[]) {
+  const player = players.find((p) => p.id === input.value);
+  const form = input.form;
   if (!player || !form) return;
   const set = (name: string, value: string | null) => {
     const input = form.elements.namedItem(name);

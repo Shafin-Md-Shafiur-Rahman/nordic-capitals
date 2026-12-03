@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 import {
@@ -14,7 +14,7 @@ import {
 } from "@/components/admin/ui";
 import { supabase } from "@/integrations/supabase/client";
 import { describeError, unwrap } from "@/lib/admin";
-import { adminModules, moduleLabels, playerModules, type Module } from "@/lib/account";
+import { moduleLabels, playerModules, type Module } from "@/lib/account";
 
 export const Route = createFileRoute("/admin/permissions")({
   component: () => (
@@ -41,7 +41,7 @@ function PermissionsPage() {
     <div className="max-w-3xl">
       <PageHeader
         title="Permissions"
-        description="Choose what admins and players can use. Super admins can always use everything. Changes apply the next time someone opens a page (within a minute)."
+        description="Choose what players can use on their player page. Super admins can always use everything. Changes apply the next time someone opens a page (within a minute)."
       />
       {isPending ? (
         <Loading />
@@ -49,13 +49,13 @@ function PermissionsPage() {
         <LoadError error={error} />
       ) : (
         <>
-          <ModuleTable
-            title="Admins"
-            role="admin"
-            modules={adminModules}
-            rows={data}
-            note="Admins, Club, Payment account, Media partners and Permissions are always super-admin only."
-          />
+          <p className="mt-6 rounded-md border border-border bg-card p-4 text-sm">
+            Admin permissions are set per admin role on the{" "}
+            <Link to="/admin/admins" className="font-semibold underline underline-offset-4">
+              Admins
+            </Link>{" "}
+            page.
+          </p>
           <ModuleTable
             title="Players"
             role="player"
