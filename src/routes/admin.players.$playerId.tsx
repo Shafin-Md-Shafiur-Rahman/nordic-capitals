@@ -322,6 +322,7 @@ function PaymentsTab({
   const { player, balance, charges, transactions, subscriptions } = data;
   const queryClient = useQueryClient();
   const owes = Number(balance?.owes ?? 0);
+  const loanLeft = Number(balance?.loan_outstanding ?? 0);
 
   async function deleteRow(table: "player_transactions" | "player_charges", id: string) {
     if (!window.confirm("Delete this entry? This can't be undone.")) return;
@@ -333,27 +334,23 @@ function PaymentsTab({
 
   return (
     <div className="mt-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat
-          label="Total paid to club"
-          value={formatMoney(balance?.total_paid)}
-          hint="Monthly and one-time payments"
+      {/* What's still open, in focus. */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <OpenAmount
+          label="Club still has to repay"
+          amount={loanLeft}
+          detail={
+            loanLeft > 0
+              ? `Of ${formatMoney(balance?.total_loaned)} the player lent the club`
+              : Number(balance?.total_loaned ?? 0) > 0
+                ? "Every loan from this player is repaid"
+                : "The player hasn't lent the club money"
+          }
         />
-        <Stat
-          label="Total loaned to club"
-          value={formatMoney(balance?.total_loaned)}
-          hint={`${formatMoney(balance?.loan_outstanding)} not yet repaid`}
-        />
-        <Stat
-          label="Total charged"
-          value={formatMoney(balance?.total_charged)}
-          hint="Monthly fees and other charges"
-        />
-        <Stat
-          label={owes < 0 ? "Player has credit" : "Owes the club"}
-          value={formatMoney(Math.abs(owes))}
-          tone={owes > 0 ? "bad" : owes < 0 ? "good" : "default"}
-          hint="Charged minus paid"
+        <OpenAmount
+          label={owes < 0 ? "Player has credit" : "Player still has to pay"}
+          amount={owes}
+          detail={owes < 0 ? "Paid more than charged" : "Charged minus paid"}
         />
       </div>
 
@@ -480,6 +477,48 @@ function PaymentsTab({
           </tbody>
         </DataTable>
       )}
+
+      <SectionTitle>Totals</SectionTitle>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat
+          label="Total paid to club"
+          value={formatMoney(balance?.total_paid)}
+          hint="Monthly and one-time payments"
+        />
+        <Stat
+          label="Repayment done"
+          value={formatMoney(balance?.total_loan_repaid)}
+          hint="Loans the club has paid back"
+        />
+        <Stat
+          label="Total loaned to club"
+          value={formatMoney(balance?.total_loaned)}
+          hint="Money the player lent the club"
+        />
+        <Stat
+          label="Total charged"
+          value={formatMoney(balance?.total_charged)}
+          hint="Monthly fees and other charges"
+        />
+      </div>
+    </div>
+  );
+}
+
+/** A big amount: bold red while something is still open, green when settled. */
+function OpenAmount({ label, amount, detail }: { label: string; amount: number; detail: string }) {
+  const open = amount > 0;
+  return (
+    <div
+      className={`rounded-md border p-5 ${open ? "border-ball/40 bg-ball/5" : "border-border bg-card"}`}
+    >
+      <p className="text-sm font-semibold text-muted-foreground">{label}</p>
+      <p
+        className={`mt-1 font-display text-5xl leading-none font-bold tabular-nums ${open ? "text-ball" : "text-emerald-700"}`}
+      >
+        {formatMoney(Math.abs(amount))}
+      </p>
+      <p className="mt-2 text-sm text-muted-foreground">{detail}</p>
     </div>
   );
 }
