@@ -585,6 +585,182 @@ export type Database = {
           },
         ];
       };
+      logistics_categories: {
+        Row: {
+          created_at: string;
+          id: string;
+          name: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          name: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          name?: string;
+        };
+        Relationships: [];
+      };
+      logistics_items: {
+        Row: {
+          category_id: string;
+          created_at: string;
+          id: string;
+          lendable: boolean;
+          name: string;
+          notes: string | null;
+          quantity: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          category_id: string;
+          created_at?: string;
+          id?: string;
+          lendable?: boolean;
+          name: string;
+          notes?: string | null;
+          quantity?: number;
+          updated_at?: string;
+        };
+        Update: {
+          category_id?: string;
+          created_at?: string;
+          id?: string;
+          lendable?: boolean;
+          name?: string;
+          notes?: string | null;
+          quantity?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "logistics_items_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "logistics_categories";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      logistics_loans: {
+        Row: {
+          created_at: string;
+          due_on: string | null;
+          given_on: string;
+          id: string;
+          item_id: string;
+          notes: string | null;
+          player_id: string;
+          quantity: number;
+          returned_on: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          due_on?: string | null;
+          given_on: string;
+          id?: string;
+          item_id: string;
+          notes?: string | null;
+          player_id: string;
+          quantity?: number;
+          returned_on?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          due_on?: string | null;
+          given_on?: string;
+          id?: string;
+          item_id?: string;
+          notes?: string | null;
+          player_id?: string;
+          quantity?: number;
+          returned_on?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "logistics_loans_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "logistics_item_summary";
+            referencedColumns: ["item_id"];
+          },
+          {
+            foreignKeyName: "logistics_loans_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "logistics_items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "logistics_loans_player_id_fkey";
+            columns: ["player_id"];
+            isOneToOne: false;
+            referencedRelation: "player_balances";
+            referencedColumns: ["player_id"];
+          },
+          {
+            foreignKeyName: "logistics_loans_player_id_fkey";
+            columns: ["player_id"];
+            isOneToOne: false;
+            referencedRelation: "players";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      logistics_reports: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          happened_on: string;
+          id: string;
+          item_id: string;
+          kind: Database["public"]["Enums"]["logistics_report_kind"];
+          notes: string | null;
+          quantity: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          happened_on: string;
+          id?: string;
+          item_id: string;
+          kind: Database["public"]["Enums"]["logistics_report_kind"];
+          notes?: string | null;
+          quantity?: number;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          happened_on?: string;
+          id?: string;
+          item_id?: string;
+          kind?: Database["public"]["Enums"]["logistics_report_kind"];
+          notes?: string | null;
+          quantity?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "logistics_reports_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "logistics_item_summary";
+            referencedColumns: ["item_id"];
+          },
+          {
+            foreignKeyName: "logistics_reports_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "logistics_items";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       management_members: {
         Row: {
           created_at: string;
@@ -726,6 +902,7 @@ export type Database = {
           image_path: string | null;
           is_published: boolean;
           published_on: string;
+          slug: string;
           summary: string;
           title: string;
           updated_at: string;
@@ -739,6 +916,7 @@ export type Database = {
           image_path?: string | null;
           is_published?: boolean;
           published_on?: string;
+          slug: string;
           summary: string;
           title: string;
           updated_at?: string;
@@ -751,6 +929,7 @@ export type Database = {
           image_path?: string | null;
           is_published?: boolean;
           published_on?: string;
+          slug?: string;
           summary?: string;
           title?: string;
           updated_at?: string;
@@ -1213,6 +1392,27 @@ export type Database = {
         ComputedFields: never;
         Relationships: [];
       };
+      logistics_item_summary: {
+        Row: {
+          available: number | null;
+          category_id: string | null;
+          damaged: number | null;
+          item_id: string | null;
+          lost: number | null;
+          on_loan: number | null;
+          total: number | null;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "logistics_items_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "logistics_categories";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       player_balances: {
         Row: {
           loan_outstanding: number | null;
@@ -1311,12 +1511,17 @@ export type Database = {
         };
         Returns: undefined;
       };
+      user_can_access: {
+        Args: { p_module: string; p_user: string };
+        Returns: boolean;
+      };
     };
     Enums: {
       app_role: "super_admin" | "admin" | "player";
       email_provider: "gmail" | "resend";
       event_kind: "match" | "tournament";
       expense_claim_status: "pending" | "paid" | "rejected";
+      logistics_report_kind: "damaged" | "lost";
       notification_channel: "email" | "whatsapp";
       player_leadership: "captain" | "vice_captain";
       player_status: "pending" | "approved" | "rejected";
@@ -1448,6 +1653,7 @@ export const Constants = {
       email_provider: ["gmail", "resend"],
       event_kind: ["match", "tournament"],
       expense_claim_status: ["pending", "paid", "rejected"],
+      logistics_report_kind: ["damaged", "lost"],
       notification_channel: ["email", "whatsapp"],
       player_leadership: ["captain", "vice_captain"],
       player_status: ["pending", "approved", "rejected"],

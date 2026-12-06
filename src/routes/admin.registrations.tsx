@@ -562,6 +562,7 @@ async function approvePlayer(player: Player, options: ApproveOptions) {
           action: "send_template",
           templateId: options.approvedTemplateId,
           playerIds: [player.id],
+          siteUrl: window.location.origin,
         },
       );
       if (result.failed.length) problems.push(result.failed[0].error);

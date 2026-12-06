@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Receipt, UserRound, Wallet } from "lucide-react";
+import { Package, Receipt, UserRound, Wallet } from "lucide-react";
 
-import { formatMoney, formatReference } from "@/lib/admin";
+import { supabase } from "@/integrations/supabase/client";
+import { formatDate, formatMoney, formatReference, today } from "@/lib/admin";
 import { myPaymentsQuery, myPlayerQuery } from "@/lib/portal";
 import { usePortalSubject } from "@/lib/portal-subject";
 
@@ -110,7 +111,59 @@ export function PortalHome() {
           </CardLink>
         )}
       </div>
+
+      <MyEquipment playerId={subject.playerId} />
     </div>
+  );
+}
+
+/** Club items lent to this player and not returned yet. */
+function MyEquipment({ playerId }: { playerId: string | null }) {
+  const { data } = useQuery({
+    queryKey: ["portal", "equipment", playerId],
+    enabled: !!playerId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("logistics_loans")
+        .select("id, quantity, given_on, due_on, item:logistics_items(name)")
+        .eq("player_id", playerId!)
+        .is("returned_on", null)
+        .order("given_on", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+  if (!data || data.length === 0) return null;
+  const now = today();
+  return (
+    <section className="mt-10">
+      <h3 className="flex items-center gap-2 text-xl text-navy">
+        <Package className="size-5 text-primary" aria-hidden /> Club equipment with you
+      </h3>
+      <ul className="mt-3 divide-y divide-border rounded-md border border-border bg-card">
+        {data.map((l) => {
+          const overdue = l.due_on && l.due_on < now;
+          return (
+            <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+              <span className="font-semibold text-navy">
+                {l.quantity > 1 && `${l.quantity} × `}
+                {l.item?.name ?? "Item"}
+              </span>
+              <span className="text-sm text-muted-foreground">
+                Given {formatDate(l.given_on)}
+                {l.due_on && (
+                  <span className={overdue ? "font-semibold text-ball" : undefined}>
+                    {" "}
+                    · return by {formatDate(l.due_on)}
+                    {overdue && " (overdue)"}
+                  </span>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

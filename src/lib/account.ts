@@ -30,6 +30,7 @@ export const adminModules = [
   "finance",
   "expense_claims",
   "subscriptions",
+  "logistics",
   "management",
   "matches",
   "news",
@@ -55,6 +56,7 @@ export const moduleLabels: Record<Module, string> = {
   finance: "Financial",
   expense_claims: "Expense claims",
   subscriptions: "Subscriptions",
+  logistics: "Logistics",
   management: "Management",
   matches: "Matches",
   news: "Club news",
@@ -77,7 +79,7 @@ export const adminModuleGroups: { label: string; modules: (typeof adminModules)[
   { label: "People", modules: ["players", "registrations", "notifications"] },
   {
     label: "Money",
-    modules: ["reports", "year_end", "finance", "expense_claims", "subscriptions"],
+    modules: ["reports", "year_end", "finance", "expense_claims", "subscriptions", "logistics"],
   },
   {
     label: "Website",

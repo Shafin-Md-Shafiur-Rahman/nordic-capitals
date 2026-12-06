@@ -97,6 +97,24 @@ const newsDateFormat = new Intl.DateTimeFormat("en-GB", {
 });
 
 /** "30 November 2026", or the post's own label when only the month is known. */
+/** One published post by its page address, or null. */
+export function newsPostQuery(slug: string) {
+  return queryOptions({
+    queryKey: ["site", "news", slug],
+    staleTime: 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("news_posts")
+        .select("*")
+        .eq("slug", slug)
+        .eq("is_published", true)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
 export function newsDate(post: Pick<NewsPost, "published_on" | "date_label">) {
   return post.date_label ?? newsDateFormat.format(new Date(`${post.published_on}T00:00:00Z`));
 }

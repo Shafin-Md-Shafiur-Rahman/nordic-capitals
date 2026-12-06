@@ -28,6 +28,7 @@ import { Route as AdminClubRouteImport } from './routes/admin.club'
 import { Route as AdminEventsRouteImport } from './routes/admin.events'
 import { Route as AdminFinanceRouteImport } from './routes/admin.finance'
 import { Route as AdminHomePicturesRouteImport } from './routes/admin.home-pictures'
+import { Route as AdminLogisticsRouteImport } from './routes/admin.logistics'
 import { Route as AdminManagementRouteImport } from './routes/admin.management'
 import { Route as AdminNewsRouteImport } from './routes/admin.news'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
@@ -39,9 +40,11 @@ import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
 import { Route as AdminSubscriptionsRouteImport } from './routes/admin.subscriptions'
 import { Route as AdminYearEndRouteImport } from './routes/admin.year-end'
+import { Route as NewsSlugRouteImport } from './routes/news_.$slug'
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
 import { Route as PortalAccountRouteImport } from './routes/portal.account'
 import { Route as PortalExpensesRouteImport } from './routes/portal.expenses'
+import { Route as PortalMatchesRouteImport } from './routes/portal.matches'
 import { Route as PortalPaymentsRouteImport } from './routes/portal.payments'
 import { Route as PortalProfileRouteImport } from './routes/portal.profile'
 import { Route as AdminPlayersIndexRouteImport } from './routes/admin.players.index'
@@ -143,6 +146,11 @@ const AdminHomePicturesRoute = AdminHomePicturesRouteImport.update({
   path: '/home-pictures',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminLogisticsRoute = AdminLogisticsRouteImport.update({
+  id: '/logistics',
+  path: '/logistics',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminManagementRoute = AdminManagementRouteImport.update({
   id: '/management',
   path: '/management',
@@ -198,6 +206,11 @@ const AdminYearEndRoute = AdminYearEndRouteImport.update({
   path: '/year-end',
   getParentRoute: () => AdminRoute,
 } as any)
+const NewsSlugRoute = NewsSlugRouteImport.update({
+  id: '/news_/$slug',
+  path: '/news/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PortalIndexRoute = PortalIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -211,6 +224,11 @@ const PortalAccountRoute = PortalAccountRouteImport.update({
 const PortalExpensesRoute = PortalExpensesRouteImport.update({
   id: '/expenses',
   path: '/expenses',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalMatchesRoute = PortalMatchesRouteImport.update({
+  id: '/matches',
+  path: '/matches',
   getParentRoute: () => PortalRoute,
 } as any)
 const PortalPaymentsRoute = PortalPaymentsRouteImport.update({
@@ -258,6 +276,7 @@ export interface FileRoutesByFullPath {
   '/admin/events': typeof AdminEventsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/home-pictures': typeof AdminHomePicturesRoute
+  '/admin/logistics': typeof AdminLogisticsRoute
   '/admin/management': typeof AdminManagementRoute
   '/admin/news': typeof AdminNewsRoute
   '/admin/notifications': typeof AdminNotificationsRoute
@@ -269,8 +288,10 @@ export interface FileRoutesByFullPath {
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/admin/year-end': typeof AdminYearEndRoute
+  '/news/$slug': typeof NewsSlugRoute
   '/portal/account': typeof PortalAccountRoute
   '/portal/expenses': typeof PortalExpensesRoute
+  '/portal/matches': typeof PortalMatchesRoute
   '/portal/payments': typeof PortalPaymentsRoute
   '/portal/profile': typeof PortalProfileRoute
   '/admin/': typeof AdminIndexRoute
@@ -296,6 +317,7 @@ export interface FileRoutesByTo {
   '/admin/events': typeof AdminEventsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/home-pictures': typeof AdminHomePicturesRoute
+  '/admin/logistics': typeof AdminLogisticsRoute
   '/admin/management': typeof AdminManagementRoute
   '/admin/news': typeof AdminNewsRoute
   '/admin/notifications': typeof AdminNotificationsRoute
@@ -307,8 +329,10 @@ export interface FileRoutesByTo {
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/admin/year-end': typeof AdminYearEndRoute
+  '/news/$slug': typeof NewsSlugRoute
   '/portal/account': typeof PortalAccountRoute
   '/portal/expenses': typeof PortalExpensesRoute
+  '/portal/matches': typeof PortalMatchesRoute
   '/portal/payments': typeof PortalPaymentsRoute
   '/portal/profile': typeof PortalProfileRoute
   '/admin': typeof AdminIndexRoute
@@ -337,6 +361,7 @@ export interface FileRoutesById {
   '/admin/events': typeof AdminEventsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/home-pictures': typeof AdminHomePicturesRoute
+  '/admin/logistics': typeof AdminLogisticsRoute
   '/admin/management': typeof AdminManagementRoute
   '/admin/news': typeof AdminNewsRoute
   '/admin/notifications': typeof AdminNotificationsRoute
@@ -348,8 +373,10 @@ export interface FileRoutesById {
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/admin/year-end': typeof AdminYearEndRoute
+  '/news_/$slug': typeof NewsSlugRoute
   '/portal/account': typeof PortalAccountRoute
   '/portal/expenses': typeof PortalExpensesRoute
+  '/portal/matches': typeof PortalMatchesRoute
   '/portal/payments': typeof PortalPaymentsRoute
   '/portal/profile': typeof PortalProfileRoute
   '/admin/': typeof AdminIndexRoute
@@ -379,6 +406,7 @@ export interface FileRouteTypes {
     | '/admin/events'
     | '/admin/finance'
     | '/admin/home-pictures'
+    | '/admin/logistics'
     | '/admin/management'
     | '/admin/news'
     | '/admin/notifications'
@@ -390,8 +418,10 @@ export interface FileRouteTypes {
     | '/admin/sponsors'
     | '/admin/subscriptions'
     | '/admin/year-end'
+    | '/news/$slug'
     | '/portal/account'
     | '/portal/expenses'
+    | '/portal/matches'
     | '/portal/payments'
     | '/portal/profile'
     | '/admin/'
@@ -417,6 +447,7 @@ export interface FileRouteTypes {
     | '/admin/events'
     | '/admin/finance'
     | '/admin/home-pictures'
+    | '/admin/logistics'
     | '/admin/management'
     | '/admin/news'
     | '/admin/notifications'
@@ -428,8 +459,10 @@ export interface FileRouteTypes {
     | '/admin/sponsors'
     | '/admin/subscriptions'
     | '/admin/year-end'
+    | '/news/$slug'
     | '/portal/account'
     | '/portal/expenses'
+    | '/portal/matches'
     | '/portal/payments'
     | '/portal/profile'
     | '/admin'
@@ -457,6 +490,7 @@ export interface FileRouteTypes {
     | '/admin/events'
     | '/admin/finance'
     | '/admin/home-pictures'
+    | '/admin/logistics'
     | '/admin/management'
     | '/admin/news'
     | '/admin/notifications'
@@ -468,8 +502,10 @@ export interface FileRouteTypes {
     | '/admin/sponsors'
     | '/admin/subscriptions'
     | '/admin/year-end'
+    | '/news_/$slug'
     | '/portal/account'
     | '/portal/expenses'
+    | '/portal/matches'
     | '/portal/payments'
     | '/portal/profile'
     | '/admin/'
@@ -490,6 +526,7 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   SigninRoute: typeof SigninRoute
   TeamsRoute: typeof TeamsRoute
+  NewsSlugRoute: typeof NewsSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -627,6 +664,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminHomePicturesRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/logistics': {
+      id: '/admin/logistics'
+      path: '/logistics'
+      fullPath: '/admin/logistics'
+      preLoaderRoute: typeof AdminLogisticsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/management': {
       id: '/admin/management'
       path: '/management'
@@ -704,6 +748,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminYearEndRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/news_/$slug': {
+      id: '/news_/$slug'
+      path: '/news/$slug'
+      fullPath: '/news/$slug'
+      preLoaderRoute: typeof NewsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/portal/': {
       id: '/portal/'
       path: '/'
@@ -723,6 +774,13 @@ declare module '@tanstack/react-router' {
       path: '/expenses'
       fullPath: '/portal/expenses'
       preLoaderRoute: typeof PortalExpensesRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/matches': {
+      id: '/portal/matches'
+      path: '/matches'
+      fullPath: '/portal/matches'
+      preLoaderRoute: typeof PortalMatchesRouteImport
       parentRoute: typeof PortalRoute
     }
     '/portal/payments': {
@@ -772,6 +830,7 @@ interface AdminRouteChildren {
   AdminEventsRoute: typeof AdminEventsRoute
   AdminFinanceRoute: typeof AdminFinanceRoute
   AdminHomePicturesRoute: typeof AdminHomePicturesRoute
+  AdminLogisticsRoute: typeof AdminLogisticsRoute
   AdminManagementRoute: typeof AdminManagementRoute
   AdminNewsRoute: typeof AdminNewsRoute
   AdminNotificationsRoute: typeof AdminNotificationsRoute
@@ -798,6 +857,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminEventsRoute: AdminEventsRoute,
   AdminFinanceRoute: AdminFinanceRoute,
   AdminHomePicturesRoute: AdminHomePicturesRoute,
+  AdminLogisticsRoute: AdminLogisticsRoute,
   AdminManagementRoute: AdminManagementRoute,
   AdminNewsRoute: AdminNewsRoute,
   AdminNotificationsRoute: AdminNotificationsRoute,
@@ -820,6 +880,7 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 interface PortalRouteChildren {
   PortalAccountRoute: typeof PortalAccountRoute
   PortalExpensesRoute: typeof PortalExpensesRoute
+  PortalMatchesRoute: typeof PortalMatchesRoute
   PortalPaymentsRoute: typeof PortalPaymentsRoute
   PortalProfileRoute: typeof PortalProfileRoute
   PortalIndexRoute: typeof PortalIndexRoute
@@ -828,6 +889,7 @@ interface PortalRouteChildren {
 const PortalRouteChildren: PortalRouteChildren = {
   PortalAccountRoute: PortalAccountRoute,
   PortalExpensesRoute: PortalExpensesRoute,
+  PortalMatchesRoute: PortalMatchesRoute,
   PortalPaymentsRoute: PortalPaymentsRoute,
   PortalProfileRoute: PortalProfileRoute,
   PortalIndexRoute: PortalIndexRoute,
@@ -847,6 +909,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   SigninRoute: SigninRoute,
   TeamsRoute: TeamsRoute,
+  NewsSlugRoute: NewsSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,6 +1,14 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Home, KeyRound, LayoutDashboard, Receipt, UserRound, Wallet } from "lucide-react";
+import {
+  CalendarDays,
+  Home,
+  KeyRound,
+  LayoutDashboard,
+  Receipt,
+  UserRound,
+  Wallet,
+} from "lucide-react";
 import { useEffect } from "react";
 
 import { ReferenceLine } from "@/components/ReferenceLine";
@@ -127,6 +135,9 @@ function PortalLayout() {
           >
             <Link to="/portal" activeOptions={{ exact: true }} className={tab}>
               <Home className="size-4" aria-hidden /> Home
+            </Link>
+            <Link to="/portal/matches" className={tab}>
+              <CalendarDays className="size-4" aria-hidden /> Matches
             </Link>
             {canUse(account, "my_profile") && (
               <Link to="/portal/profile" className={tab}>

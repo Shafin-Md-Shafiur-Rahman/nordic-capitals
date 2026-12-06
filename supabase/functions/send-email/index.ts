@@ -7,9 +7,11 @@
 // Actions (POST JSON):
 //   { action: "test", to }
 //       Sends a short test email to one address.
-//   { action: "send_template", templateId, playerIds }
+//   { action: "send_template", templateId, playerIds, siteUrl? }
 //       Fills the email template for each player and sends it to their email
-//       address. Returns { sent, skipped, failed }.
+//       address. Returns { sent, skipped, failed }. A template that uses
+//       {{sign_in_link}} gets a fresh one-time sign-in link for each player,
+//       made here (their player account is created if they don't have one).
 //   { action: "sign_in_link", playerId, link, delaySeconds }
 //       Sends the "Sign-in link" template with {{sign_in_link}} after a short
 //       delay (default 30 s, so it arrives after the approval email). Answers
@@ -187,10 +189,113 @@ async function sendTest(to: unknown) {
   return json({ ok: true });
 }
 
+// The club's own domain may be served over plain HTTP until its certificate is issued.
+const HTTP_ALLOWED_HOSTS = new Set([
+  "nordiccapitals.fi",
+  "www.nordiccapitals.fi",
+  "localhost",
+  "127.0.0.1",
+]);
+
+/** Where a sign-in link lands: the player's account page on the site that asked. */
+function portalRedirect(siteUrl: unknown) {
+  try {
+    const url = new URL(typeof siteUrl === "string" ? siteUrl : "https://nordiccapitals.fi");
+    if (url.protocol !== "https:" && !HTTP_ALLOWED_HOSTS.has(url.hostname)) throw new Error();
+    return `${url.origin}/portal/account`;
+  } catch {
+    return "https://nordiccapitals.fi/portal/account";
+  }
+}
+
+async function findUserByEmail(email: string) {
+  for (let page = 1; page <= 20; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+    if (error) throw error;
+    const match = data.users.find((u) => u.email?.toLowerCase() === email);
+    if (match) return match;
+    if (data.users.length < 200) return null;
+  }
+  return null;
+}
+
+/**
+ * A new one-time sign-in link for an approved, active player. Creates their
+ * player account if they have none (same as Players > Create sign-in link).
+ */
+async function freshSignInLink(
+  player: {
+    id: string;
+    email: string | null;
+    status: string;
+    is_active: boolean;
+    user_id: string | null;
+  },
+  redirectTo: string,
+): Promise<string> {
+  if (player.status !== "approved" || !player.is_active)
+    throw new Error("approve the player (and keep them active) first");
+  const email = (player.email ?? "").trim().toLowerCase();
+  const existing = player.user_id
+    ? (await admin.auth.admin.getUserById(player.user_id)).data.user
+    : await findUserByEmail(email);
+
+  let userId: string;
+  let link: string;
+  let keepRole = false;
+  if (existing) {
+    userId = existing.id;
+    const { data: current } = await admin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId)
+      .maybeSingle();
+    keepRole = !!current && current.role !== "player";
+    if (existing.banned_until && !keepRole)
+      await admin.auth.admin.updateUserById(userId, { ban_duration: "none" });
+    const { data, error } = await admin.auth.admin.generateLink({
+      type: "recovery",
+      email: existing.email ?? email,
+      options: { redirectTo },
+    });
+    if (error) throw error;
+    link = data.properties.action_link;
+  } else {
+    const { data, error } = await admin.auth.admin.generateLink({
+      type: "invite",
+      email,
+      options: { redirectTo },
+    });
+    if (error) throw error;
+    userId = data.user.id;
+    link = data.properties.action_link;
+  }
+
+  const { data: other } = await admin
+    .from("players")
+    .select("id")
+    .eq("user_id", userId)
+    .neq("id", player.id)
+    .maybeSingle();
+  if (other) throw new Error("this email is already used by another player");
+  if (!keepRole) {
+    const { error } = await admin
+      .from("user_roles")
+      .upsert({ user_id: userId, role: "player", is_active: true }, { onConflict: "user_id" });
+    if (error) throw error;
+  }
+  if (player.user_id !== userId) {
+    const { error } = await admin.from("players").update({ user_id: userId }).eq("id", player.id);
+    if (error) throw error;
+  }
+  return link;
+}
+
 async function sendTemplate(
   templateId: unknown,
   playerIds: unknown,
   extraValues: Record<string, string> = {},
+  siteUrl?: unknown,
 ) {
   if (typeof templateId !== "string" || !UUID.test(templateId))
     return json({ error: "Choose a template." }, 400);
@@ -208,7 +313,7 @@ async function sendTemplate(
       admin.from("club_settings").select("account_name, iban, bic").eq("id", 1).single(),
       admin
         .from("players")
-        .select("id, first_name, last_name, email, reference_number")
+        .select("id, first_name, last_name, email, reference_number, status, is_active, user_id")
         .in("id", playerIds),
       admin.from("player_balances").select("player_id, owes").in("player_id", playerIds),
     ]);
@@ -218,6 +323,14 @@ async function sendTemplate(
 
   const sender = await loadSender();
   if (typeof sender === "string") return json({ error: sender }, 400);
+
+  // A template with a sign-in link button gets a new link for each player.
+  const needsLink =
+    extraValues.sign_in_link === undefined &&
+    /\{\{\s*sign_in_link\s*\}\}/.test(
+      `${template.subject} ${template.body ?? ""} ${template.body_html ?? ""}`,
+    );
+  const redirectTo = portalRedirect(siteUrl);
 
   const owes = new Map((balances ?? []).map((b) => [b.player_id, Number(b.owes ?? 0)]));
   let sent = 0;
@@ -240,6 +353,15 @@ async function sendTemplate(
       bic: settings?.bic ?? "",
       ...extraValues,
     };
+    if (needsLink) {
+      try {
+        values.sign_in_link = await freshSignInLink(p, redirectTo);
+      } catch (error) {
+        console.error(error);
+        failed.push({ name, error: `no sign-in link: ${errorText(error)}` });
+        continue;
+      }
+    }
     const html = template.body_html
       ? fill(template.body_html, values, true)
       : `<div style="white-space:pre-wrap;font-family:Arial,Helvetica,sans-serif">${fill(escapeHtml(template.body), values, false)}</div>`;
@@ -364,7 +486,7 @@ Deno.serve(async (req) => {
       case "sign_in_link":
         return await sendSignInLink(body.playerId, body.link, body.delaySeconds);
       case "send_template":
-        return await sendTemplate(body.templateId, body.playerIds);
+        return await sendTemplate(body.templateId, body.playerIds, {}, body.siteUrl);
       default:
         return json({ error: "Unknown action." }, 400);
     }

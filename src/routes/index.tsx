@@ -152,7 +152,15 @@ function Index() {
             <ListRow
               key={post.id}
               when={newsDate(post)}
-              title={post.title}
+              title={
+                <Link
+                  to="/news/$slug"
+                  params={{ slug: post.slug }}
+                  className="hover:text-primary hover:underline hover:underline-offset-4"
+                >
+                  {post.title}
+                </Link>
+              }
               detail={<p className="max-w-2xl">{post.summary}</p>}
             />
           ))}

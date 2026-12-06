@@ -10,6 +10,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
+  Package,
   Building2,
   CalendarClock,
   CalendarDays,
@@ -137,6 +138,13 @@ const nav = [
     label: "Subscriptions",
     icon: Repeat,
     access: "subscriptions",
+    group: "Money",
+  },
+  {
+    to: "/admin/logistics",
+    label: "Logistics",
+    icon: Package,
+    access: "logistics",
     group: "Money",
   },
   {

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -92,6 +92,17 @@ function NewsAdminPage() {
                     </p>
                     <p className="mt-1 font-semibold text-navy">{post.title}</p>
                     <p className="line-clamp-2 text-sm text-muted-foreground">{post.summary}</p>
+                    {post.is_published && (
+                      <Link
+                        to="/news/$slug"
+                        params={{ slug: post.slug }}
+                        target="_blank"
+                        className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+                      >
+                        <ExternalLink className="size-3.5" aria-hidden /> View page /news/
+                        {post.slug}
+                      </Link>
+                    )}
                   </div>
                   <div className="flex shrink-0 flex-col gap-1">
                     <PublishToggle post={post} />
@@ -165,8 +176,11 @@ function PostDialog({ post }: { post?: NewsPost }) {
         }
         if (form.get("remove_image") === "on") imagePath = null;
 
+        // Empty: made from the headline. The database keeps it unique.
+        const slug = String(form.get("slug") ?? "").trim();
         const values = {
           title,
+          slug: post && !slug ? post.slug : slug,
           summary,
           body: emptyToNull(form.get("body")),
           published_on: publishedOn,
@@ -200,9 +214,22 @@ function PostDialog({ post }: { post?: NewsPost }) {
       <TextAreaField
         label="Full story (optional)"
         name="body"
-        rows={6}
-        maxLength={10000}
+        rows={10}
+        maxLength={20000}
         defaultValue={post?.body ?? ""}
+      />
+      <p className="-mt-2 text-xs text-muted-foreground">
+        Shown on the post's own page. Leave a blank line between paragraphs. Start a line with{" "}
+        <code>## </code> for a heading or <code>- </code> for a bullet list, wrap words in{" "}
+        <code>**</code> for bold. Web addresses become links.
+      </p>
+      <Field
+        label="Page address (optional)"
+        name="slug"
+        maxLength={80}
+        placeholder="made from the headline"
+        defaultValue={post?.slug ?? ""}
+        help={`The post's page is nordiccapitals.fi/news/${post?.slug ?? "your-headline"}. Changing it breaks links already shared.`}
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
@@ -223,11 +250,11 @@ function PostDialog({ post }: { post?: NewsPost }) {
       </div>
       <div className="space-y-2">
         <Field
-          label="Picture (optional)"
+          label="Banner photo (optional)"
           name="image"
           type="file"
           accept="image/png,image/jpeg,image/webp"
-          help="Landscape works best. Max 5 MB."
+          help="Shown across the top of the post's page and on its card. Wide landscape photos work best. Max 5 MB."
         />
         {post?.image_path && (
           <label className="flex items-center gap-2 text-sm">
