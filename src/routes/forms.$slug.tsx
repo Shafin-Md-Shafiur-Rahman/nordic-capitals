@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { FormView } from "@/components/forms/FormView";
+import { plainText } from "@/components/site/StoryText";
 import { textLink } from "@/components/site/styles";
 import { openFormQuery } from "@/lib/forms";
 import { siteMediaUrl } from "@/lib/site-content";
@@ -22,8 +23,8 @@ export const Route = createFileRoute("/forms/$slug")({
               { property: "og:title", content: loaderData.title },
               ...(loaderData.subtitle
                 ? [
-                    { name: "description", content: loaderData.subtitle },
-                    { property: "og:description", content: loaderData.subtitle },
+                    { name: "description", content: plainText(loaderData.subtitle) },
+                    { property: "og:description", content: plainText(loaderData.subtitle) },
                   ]
                 : []),
               ...(image ? [{ property: "og:image", content: image }] : []),

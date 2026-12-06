@@ -1,5 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { LogOut, Menu, UserRound, X } from "lucide-react";
+import { ArrowUpRight, LogOut, Menu, Sparkles, UserRound, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -7,7 +8,9 @@ import { supabase } from "@/integrations/supabase/client";
 
 import { club } from "@/lib/club-data";
 import { useClubProfile } from "@/lib/club-profile";
+import { menuLinksQuery, type MenuLink } from "@/lib/site-content";
 import { useSignedIn } from "@/lib/use-signed-in";
+import { cn } from "@/lib/utils";
 import { ClubBadge } from "./ClubBadge";
 import { button } from "./styles";
 
@@ -16,6 +19,7 @@ const nav = [
   { to: "/teams", label: "Squad" },
   { to: "/fixtures", label: "Matches" },
   { to: "/news", label: "News" },
+  { to: "/achievements", label: "Achievements" },
   { to: "/about", label: "Club" },
   { to: "/contact", label: "Contact" },
 ] as const;
@@ -26,7 +30,67 @@ const linkClass =
 const activeClass =
   "text-navy after:absolute after:inset-x-0 after:-bottom-[1.15rem] after:h-[3px] after:bg-gold";
 
+const mobileLinkClass =
+  "block border-l-[3px] border-transparent py-3 pl-3 font-display text-2xl font-semibold text-muted-foreground";
+
+/** A link an admin added under Admin > Menu links. */
+function ExtraLink({
+  link,
+  mobile,
+  onClick,
+}: {
+  link: MenuLink;
+  mobile?: boolean;
+  onClick?: () => void;
+}) {
+  const external = /^https?:\/\//.test(link.url);
+  const content = (
+    <>
+      {link.highlight && <Sparkles className="size-3.5 shrink-0" aria-hidden />}
+      {link.label}
+      {external && link.new_tab && <ArrowUpRight className="size-3.5 shrink-0" aria-hidden />}
+    </>
+  );
+  const className = link.highlight
+    ? cn(
+        "menu-highlight inline-flex items-center gap-1.5 rounded-full bg-gold font-semibold whitespace-nowrap text-navy",
+        mobile ? "my-2 ml-3 px-4 py-2 font-display text-xl" : "px-3.5 py-1.5 text-[0.9375rem]",
+      )
+    : cn(
+        mobile ? mobileLinkClass : linkClass,
+        "inline-flex items-center gap-1 whitespace-nowrap",
+        mobile && "flex",
+      );
+  const target = link.new_tab ? { target: "_blank", rel: "noreferrer" } : {};
+
+  if (external)
+    return (
+      <a href={link.url} className={className} onClick={onClick} {...target}>
+        {content}
+      </a>
+    );
+  return (
+    <Link
+      to={link.url as "/"}
+      className={className}
+      onClick={onClick}
+      activeProps={
+        link.highlight
+          ? { "aria-current": "page" }
+          : {
+              className: mobile ? "text-navy border-l-gold" : activeClass,
+              "aria-current": "page",
+            }
+      }
+      {...target}
+    >
+      {content}
+    </Link>
+  );
+}
+
 export function Header() {
+  const { data: extraLinks = [] } = useQuery(menuLinksQuery);
   const profile = useClubProfile();
   const clubName = profile?.clubName ?? club.name;
   const [open, setOpen] = useState(false);
@@ -45,7 +109,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:gap-6">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:gap-6">
         <Link
           to="/"
           className="flex min-w-0 items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
@@ -62,7 +126,7 @@ export function Header() {
           </span>
         </Link>
 
-        <nav aria-label="Main" className="hidden items-center gap-7 lg:flex">
+        <nav aria-label="Main" className="hidden items-center gap-6 xl:flex">
           {nav.map((item) => (
             <Link
               key={item.to}
@@ -73,6 +137,9 @@ export function Header() {
             >
               {item.label}
             </Link>
+          ))}
+          {extraLinks.map((link) => (
+            <ExtraLink key={link.id} link={link} />
           ))}
           <span aria-hidden className="h-5 w-px bg-border" />
           {signedIn ? (
@@ -99,18 +166,18 @@ export function Header() {
               <Link
                 to="/signin"
                 activeProps={{ className: activeClass, "aria-current": "page" }}
-                className={linkClass}
+                className={`${linkClass} whitespace-nowrap`}
               >
                 Sign in
               </Link>
-              <Link to="/register" className={`${button.primary} py-2.5`}>
+              <Link to="/register" className={`${button.primary} py-2.5 whitespace-nowrap`}>
                 Join the club
               </Link>
             </>
           )}
         </nav>
 
-        <div className="flex items-center gap-2 lg:hidden">
+        <div className="flex items-center gap-2 xl:hidden">
           {!signedIn && (
             <Link
               to="/register"
@@ -139,7 +206,7 @@ export function Header() {
         <nav
           id="mobile-nav"
           aria-label="Main"
-          className="border-t border-border px-4 pt-2 pb-5 lg:hidden"
+          className="border-t border-border px-4 pt-2 pb-5 xl:hidden"
         >
           {nav.map((item) => (
             <Link
@@ -148,10 +215,13 @@ export function Header() {
               activeOptions={{ exact: item.to === "/" }}
               activeProps={{ className: "text-navy border-l-gold", "aria-current": "page" }}
               onClick={() => setOpen(false)}
-              className="block border-l-[3px] border-transparent py-3 pl-3 font-display text-2xl font-semibold text-muted-foreground"
+              className={mobileLinkClass}
             >
               {item.label}
             </Link>
+          ))}
+          {extraLinks.map((link) => (
+            <ExtraLink key={link.id} link={link} mobile onClick={() => setOpen(false)} />
           ))}
           {signedIn ? (
             <>

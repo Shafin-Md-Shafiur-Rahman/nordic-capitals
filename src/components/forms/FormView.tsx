@@ -1,7 +1,7 @@
 import { CheckCircle2, FileUp, Paperclip, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
-import { StoryText } from "@/components/site/StoryText";
+import { InlineText, StoryText } from "@/components/site/StoryText";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -98,7 +98,11 @@ export function FormView({
           <h1 className="text-3xl leading-tight text-navy sm:text-4xl">
             {form.title || "Untitled form"}
           </h1>
-          {form.subtitle && <p className="mt-2 text-lg text-muted-foreground">{form.subtitle}</p>}
+          {form.subtitle && (
+            <p className="mt-2 text-lg leading-relaxed text-muted-foreground">
+              <InlineText text={form.subtitle} />
+            </p>
+          )}
         </div>
       </header>
 
@@ -107,7 +111,11 @@ export function FormView({
           <CheckCircle2 className="size-14 text-emerald-600" aria-hidden />
           <h2 className="mt-4 text-2xl text-navy">Thank you!</h2>
           <p className="mt-2 max-w-md text-muted-foreground">
-            {form.success_message || "Your form has been sent to Nordic Capitals."}
+            {form.success_message ? (
+              <InlineText text={form.success_message} />
+            ) : (
+              "Your form has been sent to Nordic Capitals."
+            )}
           </p>
         </div>
       ) : (

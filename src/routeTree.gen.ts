@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as AchievementsRouteImport } from './routes/achievements'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as FixturesRouteImport } from './routes/fixtures'
@@ -26,11 +27,13 @@ import { Route as AdminAchievementsRouteImport } from './routes/admin.achievemen
 import { Route as AdminAdminsRouteImport } from './routes/admin.admins'
 import { Route as AdminClaimsRouteImport } from './routes/admin.claims'
 import { Route as AdminClubRouteImport } from './routes/admin.club'
+import { Route as AdminClubContactsRouteImport } from './routes/admin.club-contacts'
 import { Route as AdminEventsRouteImport } from './routes/admin.events'
 import { Route as AdminFinanceRouteImport } from './routes/admin.finance'
 import { Route as AdminHomePicturesRouteImport } from './routes/admin.home-pictures'
 import { Route as AdminLogisticsRouteImport } from './routes/admin.logistics'
 import { Route as AdminManagementRouteImport } from './routes/admin.management'
+import { Route as AdminMenuLinksRouteImport } from './routes/admin.menu-links'
 import { Route as AdminNewsRouteImport } from './routes/admin.news'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
 import { Route as AdminPartnersRouteImport } from './routes/admin.partners'
@@ -63,6 +66,11 @@ const IndexRoute = IndexRouteImport.update({
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AchievementsRoute = AchievementsRouteImport.update({
+  id: '/achievements',
+  path: '/achievements',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -140,6 +148,11 @@ const AdminClubRoute = AdminClubRouteImport.update({
   path: '/club',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminClubContactsRoute = AdminClubContactsRouteImport.update({
+  id: '/club-contacts',
+  path: '/club-contacts',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminEventsRoute = AdminEventsRouteImport.update({
   id: '/events',
   path: '/events',
@@ -163,6 +176,11 @@ const AdminLogisticsRoute = AdminLogisticsRouteImport.update({
 const AdminManagementRoute = AdminManagementRouteImport.update({
   id: '/management',
   path: '/management',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMenuLinksRoute = AdminMenuLinksRouteImport.update({
+  id: '/menu-links',
+  path: '/menu-links',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminNewsRoute = AdminNewsRouteImport.update({
@@ -284,6 +302,7 @@ const AdminViewAsPlayerIdRoute = AdminViewAsPlayerIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/achievements': typeof AchievementsRoute
   '/admin': typeof AdminRouteWithChildren
   '/contact': typeof ContactRoute
   '/fixtures': typeof FixturesRoute
@@ -298,11 +317,13 @@ export interface FileRoutesByFullPath {
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/claims': typeof AdminClaimsRoute
   '/admin/club': typeof AdminClubRoute
+  '/admin/club-contacts': typeof AdminClubContactsRoute
   '/admin/events': typeof AdminEventsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/home-pictures': typeof AdminHomePicturesRoute
   '/admin/logistics': typeof AdminLogisticsRoute
   '/admin/management': typeof AdminManagementRoute
+  '/admin/menu-links': typeof AdminMenuLinksRoute
   '/admin/news': typeof AdminNewsRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/partners': typeof AdminPartnersRoute
@@ -331,6 +352,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/achievements': typeof AchievementsRoute
   '/contact': typeof ContactRoute
   '/fixtures': typeof FixturesRoute
   '/news': typeof NewsRoute
@@ -343,11 +365,13 @@ export interface FileRoutesByTo {
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/claims': typeof AdminClaimsRoute
   '/admin/club': typeof AdminClubRoute
+  '/admin/club-contacts': typeof AdminClubContactsRoute
   '/admin/events': typeof AdminEventsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/home-pictures': typeof AdminHomePicturesRoute
   '/admin/logistics': typeof AdminLogisticsRoute
   '/admin/management': typeof AdminManagementRoute
+  '/admin/menu-links': typeof AdminMenuLinksRoute
   '/admin/news': typeof AdminNewsRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/partners': typeof AdminPartnersRoute
@@ -377,6 +401,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/achievements': typeof AchievementsRoute
   '/admin': typeof AdminRouteWithChildren
   '/contact': typeof ContactRoute
   '/fixtures': typeof FixturesRoute
@@ -391,11 +416,13 @@ export interface FileRoutesById {
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/claims': typeof AdminClaimsRoute
   '/admin/club': typeof AdminClubRoute
+  '/admin/club-contacts': typeof AdminClubContactsRoute
   '/admin/events': typeof AdminEventsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/home-pictures': typeof AdminHomePicturesRoute
   '/admin/logistics': typeof AdminLogisticsRoute
   '/admin/management': typeof AdminManagementRoute
+  '/admin/menu-links': typeof AdminMenuLinksRoute
   '/admin/news': typeof AdminNewsRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/partners': typeof AdminPartnersRoute
@@ -426,6 +453,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/about'
+    | '/achievements'
     | '/admin'
     | '/contact'
     | '/fixtures'
@@ -440,11 +468,13 @@ export interface FileRouteTypes {
     | '/admin/admins'
     | '/admin/claims'
     | '/admin/club'
+    | '/admin/club-contacts'
     | '/admin/events'
     | '/admin/finance'
     | '/admin/home-pictures'
     | '/admin/logistics'
     | '/admin/management'
+    | '/admin/menu-links'
     | '/admin/news'
     | '/admin/notifications'
     | '/admin/partners'
@@ -473,6 +503,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/about'
+    | '/achievements'
     | '/contact'
     | '/fixtures'
     | '/news'
@@ -485,11 +516,13 @@ export interface FileRouteTypes {
     | '/admin/admins'
     | '/admin/claims'
     | '/admin/club'
+    | '/admin/club-contacts'
     | '/admin/events'
     | '/admin/finance'
     | '/admin/home-pictures'
     | '/admin/logistics'
     | '/admin/management'
+    | '/admin/menu-links'
     | '/admin/news'
     | '/admin/notifications'
     | '/admin/partners'
@@ -518,6 +551,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/about'
+    | '/achievements'
     | '/admin'
     | '/contact'
     | '/fixtures'
@@ -532,11 +566,13 @@ export interface FileRouteTypes {
     | '/admin/admins'
     | '/admin/claims'
     | '/admin/club'
+    | '/admin/club-contacts'
     | '/admin/events'
     | '/admin/finance'
     | '/admin/home-pictures'
     | '/admin/logistics'
     | '/admin/management'
+    | '/admin/menu-links'
     | '/admin/news'
     | '/admin/notifications'
     | '/admin/partners'
@@ -566,6 +602,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
+  AchievementsRoute: typeof AchievementsRoute
   AdminRoute: typeof AdminRouteWithChildren
   ContactRoute: typeof ContactRoute
   FixturesRoute: typeof FixturesRoute
@@ -593,6 +630,13 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/achievements': {
+      id: '/achievements'
+      path: '/achievements'
+      fullPath: '/achievements'
+      preLoaderRoute: typeof AchievementsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -700,6 +744,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminClubRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/club-contacts': {
+      id: '/admin/club-contacts'
+      path: '/club-contacts'
+      fullPath: '/admin/club-contacts'
+      preLoaderRoute: typeof AdminClubContactsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/events': {
       id: '/admin/events'
       path: '/events'
@@ -733,6 +784,13 @@ declare module '@tanstack/react-router' {
       path: '/management'
       fullPath: '/admin/management'
       preLoaderRoute: typeof AdminManagementRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/menu-links': {
+      id: '/admin/menu-links'
+      path: '/menu-links'
+      fullPath: '/admin/menu-links'
+      preLoaderRoute: typeof AdminMenuLinksRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/news': {
@@ -905,11 +963,13 @@ interface AdminRouteChildren {
   AdminAdminsRoute: typeof AdminAdminsRoute
   AdminClaimsRoute: typeof AdminClaimsRoute
   AdminClubRoute: typeof AdminClubRoute
+  AdminClubContactsRoute: typeof AdminClubContactsRoute
   AdminEventsRoute: typeof AdminEventsRoute
   AdminFinanceRoute: typeof AdminFinanceRoute
   AdminHomePicturesRoute: typeof AdminHomePicturesRoute
   AdminLogisticsRoute: typeof AdminLogisticsRoute
   AdminManagementRoute: typeof AdminManagementRoute
+  AdminMenuLinksRoute: typeof AdminMenuLinksRoute
   AdminNewsRoute: typeof AdminNewsRoute
   AdminNotificationsRoute: typeof AdminNotificationsRoute
   AdminPartnersRoute: typeof AdminPartnersRoute
@@ -934,11 +994,13 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAdminsRoute: AdminAdminsRoute,
   AdminClaimsRoute: AdminClaimsRoute,
   AdminClubRoute: AdminClubRoute,
+  AdminClubContactsRoute: AdminClubContactsRoute,
   AdminEventsRoute: AdminEventsRoute,
   AdminFinanceRoute: AdminFinanceRoute,
   AdminHomePicturesRoute: AdminHomePicturesRoute,
   AdminLogisticsRoute: AdminLogisticsRoute,
   AdminManagementRoute: AdminManagementRoute,
+  AdminMenuLinksRoute: AdminMenuLinksRoute,
   AdminNewsRoute: AdminNewsRoute,
   AdminNotificationsRoute: AdminNotificationsRoute,
   AdminPartnersRoute: AdminPartnersRoute,
@@ -983,6 +1045,7 @@ const PortalRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
+  AchievementsRoute: AchievementsRoute,
   AdminRoute: AdminRouteWithChildren,
   ContactRoute: ContactRoute,
   FixturesRoute: FixturesRoute,

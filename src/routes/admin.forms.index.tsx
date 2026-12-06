@@ -13,6 +13,7 @@ import {
   ModuleOnly,
   PageHeader,
 } from "@/components/admin/ui";
+import { plainText } from "@/components/site/StoryText";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { describeError, formatDate, unwrap } from "@/lib/admin";
@@ -108,7 +109,7 @@ function FormCard({ form, counts }: { form: ClubForm; counts: { total: number; f
         </div>
         <h2 className="mt-2 text-xl text-navy">{form.title}</h2>
         {form.subtitle && (
-          <p className="line-clamp-2 text-sm text-muted-foreground">{form.subtitle}</p>
+          <p className="line-clamp-2 text-sm text-muted-foreground">{plainText(form.subtitle)}</p>
         )}
         <p className="mt-2 text-xs text-muted-foreground">
           {questions} {questions === 1 ? "question" : "questions"} · {counts.total}{" "}
