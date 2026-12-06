@@ -43,6 +43,11 @@ export function Footer() {
               </Link>
             </li>
             <li>
+              <Link to="/achievements" className={linkClass}>
+                Achievements
+              </Link>
+            </li>
+            <li>
               <Link to="/about" className={linkClass}>
                 About and management
               </Link>

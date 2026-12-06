@@ -128,6 +128,58 @@ export type Database = {
           },
         ];
       };
+      club_contacts: {
+        Row: {
+          club_facebook: string | null;
+          club_name: string | null;
+          club_website: string | null;
+          created_at: string;
+          email: string | null;
+          facebook_id: string | null;
+          id: string;
+          notes: string | null;
+          person_name: string | null;
+          phone: string | null;
+          role: string | null;
+          updated_at: string;
+          whatsapp: string | null;
+          whatsapp_same_as_phone: boolean;
+        };
+        ComputedFields: never;
+        Insert: {
+          club_facebook?: string | null;
+          club_name?: string | null;
+          club_website?: string | null;
+          created_at?: string;
+          email?: string | null;
+          facebook_id?: string | null;
+          id?: string;
+          notes?: string | null;
+          person_name?: string | null;
+          phone?: string | null;
+          role?: string | null;
+          updated_at?: string;
+          whatsapp?: string | null;
+          whatsapp_same_as_phone?: boolean;
+        };
+        Update: {
+          club_facebook?: string | null;
+          club_name?: string | null;
+          club_website?: string | null;
+          created_at?: string;
+          email?: string | null;
+          facebook_id?: string | null;
+          id?: string;
+          notes?: string | null;
+          person_name?: string | null;
+          phone?: string | null;
+          role?: string | null;
+          updated_at?: string;
+          whatsapp?: string | null;
+          whatsapp_same_as_phone?: boolean;
+        };
+        Relationships: [];
+      };
       club_profile: {
         Row: {
           banner_path: string | null;
@@ -1316,6 +1368,40 @@ export type Database = {
           module?: string;
           role?: Database["public"]["Enums"]["app_role"];
           updated_at?: string;
+        };
+        Relationships: [];
+      };
+      site_menu_links: {
+        Row: {
+          created_at: string;
+          highlight: boolean;
+          id: string;
+          is_visible: boolean;
+          label: string;
+          new_tab: boolean;
+          sort_order: number;
+          url: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          highlight?: boolean;
+          id?: string;
+          is_visible?: boolean;
+          label: string;
+          new_tab?: boolean;
+          sort_order?: number;
+          url: string;
+        };
+        Update: {
+          created_at?: string;
+          highlight?: boolean;
+          id?: string;
+          is_visible?: boolean;
+          label?: string;
+          new_tab?: boolean;
+          sort_order?: number;
+          url?: string;
         };
         Relationships: [];
       };

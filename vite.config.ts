@@ -15,6 +15,7 @@ const staticPages = [
   "/",
   "/teams",
   "/fixtures",
+  "/achievements",
   "/news",
   "/about",
   "/contact",

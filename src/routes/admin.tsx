@@ -11,6 +11,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
   ClipboardList,
+  Contact,
+  Link2,
   Package,
   Building2,
   CalendarClock,
@@ -119,6 +121,13 @@ const nav = [
     group: "People",
   },
   { to: "/admin/forms", label: "Forms", icon: ClipboardList, access: "forms", group: "People" },
+  {
+    to: "/admin/club-contacts",
+    label: "Club communication",
+    icon: Contact,
+    access: "club_contacts",
+    group: "People",
+  },
   { to: "/admin/reports", label: "Due report", icon: FileText, access: "reports", group: "Money" },
   {
     to: "/admin/year-end",
@@ -189,6 +198,13 @@ const nav = [
     label: "Home pictures",
     icon: Images,
     access: "home_pictures",
+    group: "Website",
+  },
+  {
+    to: "/admin/menu-links",
+    label: "Menu links",
+    icon: Link2,
+    access: "menu_links",
     group: "Website",
   },
   {

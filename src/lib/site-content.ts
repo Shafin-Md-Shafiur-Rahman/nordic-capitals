@@ -55,6 +55,7 @@ export type SquadPlayer = Tables<"public_squad">;
 export type Achievement = Tables<"achievements">;
 export type NewsPost = Tables<"news_posts">;
 export type HomePicture = Tables<"home_pictures">;
+export type MenuLink = Tables<"site_menu_links">;
 
 export const achievementsQuery = queryOptions({
   queryKey: ["site", "achievements"],
@@ -219,3 +220,18 @@ export function formatEventWhen(event: Pick<ClubEvent, "starts_on" | "ends_on" |
 export function whatsappUrl(number: string) {
   return `https://wa.me/${number.replace(/[^\d]/g, "")}`;
 }
+
+/** Extra links admins add to the main menu (Admin > Menu links). */
+export const menuLinksQuery = queryOptions({
+  queryKey: ["site", "menu-links"],
+  staleTime: 5 * 60 * 1000,
+  queryFn: () =>
+    list<MenuLink>("menu links", () =>
+      supabase
+        .from("site_menu_links")
+        .select("*")
+        .eq("is_visible", true)
+        .order("sort_order")
+        .order("created_at"),
+    ),
+});

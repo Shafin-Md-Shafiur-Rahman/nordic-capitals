@@ -24,9 +24,10 @@ import {
   Type,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { FormatToolbar } from "@/components/admin/FormatToolbar";
 import { Badge, Empty, LoadError, Loading, ModuleOnly } from "@/components/admin/ui";
 import { FormView } from "@/components/forms/FormView";
 import { Button } from "@/components/ui/button";
@@ -437,18 +438,23 @@ function Builder({ form }: { form: ClubForm }) {
             onChange={(v) => set("title", v)}
             max={150}
           />
-          <TextInput
+          <TextArea
             label="Subtitle (optional)"
             value={draft.subtitle}
             onChange={(v) => set("subtitle", v)}
-            max={300}
+            max={1000}
+            rows={2}
+            format="inline"
+            help="Select text and use the buttons for bold, italic or underline. Press Enter for a new line."
           />
           <TextArea
             label="Introduction (optional)"
             value={draft.intro}
             onChange={(v) => set("intro", v)}
             max={5000}
-            help="Shown above the questions. Blank line for a new paragraph, ## for a heading, - for a list, **bold**."
+            rows={6}
+            format="blocks"
+            help="Shown above the questions. Leave a blank line between paragraphs. Web addresses become links."
           />
         </Section>
 
@@ -506,6 +512,7 @@ function Builder({ form }: { form: ClubForm }) {
             value={draft.success_message}
             onChange={(v) => set("success_message", v)}
             max={1000}
+            format="inline"
             help="Shown after someone sends the form. Default: “Your form has been sent to Nordic Capitals.”"
           />
           <div className="space-y-1.5">
@@ -604,6 +611,7 @@ function TextArea({
   max,
   help,
   rows = 4,
+  format,
 }: {
   label: string;
   value: string;
@@ -611,19 +619,30 @@ function TextArea({
   max: number;
   help?: string;
   rows?: number;
+  /** Formatting buttons: "inline" (bold, italic, underline) or "blocks" (also headings, lists). */
+  format?: "inline" | "blocks";
 }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const id = useId();
   return (
-    <label className="block space-y-1.5">
-      <span className="text-sm font-semibold">{label}</span>
-      <textarea
-        value={value}
-        maxLength={max}
-        rows={rows}
-        onChange={(e) => onChange(e.target.value)}
-        className="field-control py-2.5"
-      />
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-semibold">
+        {label}
+      </label>
+      <div>
+        {format && <FormatToolbar target={ref} onChange={onChange} blocks={format === "blocks"} />}
+        <textarea
+          id={id}
+          ref={ref}
+          value={value}
+          maxLength={max}
+          rows={rows}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn("field-control py-2.5", format && "rounded-t-none")}
+        />
+      </div>
       {help && <span className="block text-xs text-muted-foreground">{help}</span>}
-    </label>
+    </div>
   );
 }
 

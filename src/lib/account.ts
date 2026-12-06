@@ -25,6 +25,7 @@ export const adminModules = [
   "players",
   "registrations",
   "forms",
+  "club_contacts",
   "notifications",
   "reports",
   "year_end",
@@ -37,6 +38,7 @@ export const adminModules = [
   "news",
   "achievements",
   "home_pictures",
+  "menu_links",
   "partners",
   "sponsors",
   "permissions",
@@ -52,6 +54,7 @@ export const moduleLabels: Record<Module, string> = {
   players: "Players",
   registrations: "Registrations",
   forms: "Forms",
+  club_contacts: "Club communication",
   notifications: "Notifications",
   reports: "Due report",
   year_end: "Year-end balances",
@@ -64,6 +67,7 @@ export const moduleLabels: Record<Module, string> = {
   news: "Club news",
   achievements: "Achievements",
   home_pictures: "Home pictures",
+  menu_links: "Menu links",
   partners: "Media partners",
   sponsors: "Sponsorship",
   permissions: "Permissions",
@@ -78,7 +82,10 @@ export const moduleLabels: Record<Module, string> = {
 /** Menu groups, as in the dashboard sidebar. */
 export const adminModuleGroups: { label: string; modules: (typeof adminModules)[number][] }[] = [
   { label: "Overview", modules: ["dashboard"] },
-  { label: "People", modules: ["players", "registrations", "forms", "notifications"] },
+  {
+    label: "People",
+    modules: ["players", "registrations", "forms", "club_contacts", "notifications"],
+  },
   {
     label: "Money",
     modules: ["reports", "year_end", "finance", "expense_claims", "subscriptions", "logistics"],
@@ -91,6 +98,7 @@ export const adminModuleGroups: { label: string; modules: (typeof adminModules)[
       "news",
       "achievements",
       "home_pictures",
+      "menu_links",
       "partners",
       "sponsors",
     ],
