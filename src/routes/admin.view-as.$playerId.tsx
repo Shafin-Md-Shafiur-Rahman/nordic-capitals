@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Eye, Home, Receipt, UserRound, Wallet } from "lucide-react";
+import { ArrowLeft, CalendarDays, Eye, Home, Receipt, UserRound, Wallet } from "lucide-react";
 import { useState } from "react";
 
 import { LoadError, Loading, ModuleOnly } from "@/components/admin/ui";
@@ -11,6 +11,7 @@ import { myPlayerQuery } from "@/lib/portal";
 import { PortalSubjectProvider } from "@/lib/portal-subject";
 import { PortalExpenses } from "@/routes/portal.expenses";
 import { PortalHome } from "@/routes/portal.index";
+import { MatchesPage } from "@/routes/portal.matches";
 import { PaymentsPage } from "@/routes/portal.payments";
 import { ProfilePage } from "@/routes/portal.profile";
 
@@ -26,6 +27,7 @@ export const Route = createFileRoute("/admin/view-as/$playerId")({
 
 const tabs = [
   { key: "home", label: "Home", icon: Home },
+  { key: "matches", label: "Matches", icon: CalendarDays },
   { key: "profile", label: "Profile", icon: UserRound },
   { key: "payments", label: "Payments", icon: Wallet },
   { key: "expenses", label: "Expenses", icon: Receipt },
@@ -112,6 +114,7 @@ function ViewAsPlayer() {
       <div className="mt-8">
         <PortalSubjectProvider value={{ playerId, userId: null, readOnly: true, can: () => true }}>
           {tab === "home" && <PortalHome />}
+          {tab === "matches" && <MatchesPage />}
           {tab === "profile" && <ProfilePage />}
           {tab === "payments" && <PaymentsPage />}
           {tab === "expenses" && <PortalExpenses />}

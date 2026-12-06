@@ -7,9 +7,11 @@
 // Actions (POST JSON):
 //   { action: "test", to }
 //       Sends a short test email to one address.
-//   { action: "send_template", templateId, playerIds }
+//   { action: "send_template", templateId, playerIds, siteUrl? }
 //       Fills the email template for each player and sends it to their email
-//       address. Returns { sent, skipped, failed }.
+//       address. Returns { sent, skipped, failed }. A template that uses
+//       {{sign_in_link}} gets a fresh one-time sign-in link for each player,
+//       made here (their player account is created if they don't have one).
 //   { action: "sign_in_link", playerId, link, delaySeconds }
 //       Sends the "Sign-in link" template with {{sign_in_link}} after a short
 //       delay (default 30 s, so it arrives after the approval email). Answers
@@ -20,6 +22,11 @@
 //       Sends the "Registration received" template to a registration made in
 //       the last 15 minutes with that email address, once. Nothing else can be
 //       sent this way, and only to the address on the registration.
+//   { action: "password_reset", email, siteUrl? }
+//       Emails a one-time link to choose a new password, if that address
+//       belongs to an active account. Always answers { ok: true }, so it can't
+//       be used to find out who has an account. At most one email a minute and
+//       five an hour per address.
 
 import { createClient } from "npm:@supabase/supabase-js@2.49.8";
 import nodemailer from "npm:nodemailer@6.9.16";
@@ -187,10 +194,118 @@ async function sendTest(to: unknown) {
   return json({ ok: true });
 }
 
+// The club's own domain may be served over plain HTTP until its certificate is issued.
+const HTTP_ALLOWED_HOSTS = new Set([
+  "nordiccapitals.fi",
+  "www.nordiccapitals.fi",
+  "localhost",
+  "127.0.0.1",
+]);
+
+/** A page on the site that asked (if it's one of ours), else on nordiccapitals.fi. */
+function siteRedirect(siteUrl: unknown, path: string) {
+  try {
+    const url = new URL(typeof siteUrl === "string" ? siteUrl : "https://nordiccapitals.fi");
+    if (url.protocol !== "https:" && !HTTP_ALLOWED_HOSTS.has(url.hostname)) throw new Error();
+    return `${url.origin}${path}`;
+  } catch {
+    return `https://nordiccapitals.fi${path}`;
+  }
+}
+
+/** Where a sign-in link lands: the player's account page on the site that asked. */
+function portalRedirect(siteUrl: unknown) {
+  return siteRedirect(siteUrl, "/portal/account");
+}
+
+async function findUserByEmail(email: string) {
+  for (let page = 1; page <= 20; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+    if (error) throw error;
+    const match = data.users.find((u) => u.email?.toLowerCase() === email);
+    if (match) return match;
+    if (data.users.length < 200) return null;
+  }
+  return null;
+}
+
+/**
+ * A new one-time sign-in link for an approved, active player. Creates their
+ * player account if they have none (same as Players > Create sign-in link).
+ */
+async function freshSignInLink(
+  player: {
+    id: string;
+    email: string | null;
+    status: string;
+    is_active: boolean;
+    user_id: string | null;
+  },
+  redirectTo: string,
+): Promise<string> {
+  if (player.status !== "approved" || !player.is_active)
+    throw new Error("approve the player (and keep them active) first");
+  const email = (player.email ?? "").trim().toLowerCase();
+  const existing = player.user_id
+    ? (await admin.auth.admin.getUserById(player.user_id)).data.user
+    : await findUserByEmail(email);
+
+  let userId: string;
+  let link: string;
+  let keepRole = false;
+  if (existing) {
+    userId = existing.id;
+    const { data: current } = await admin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId)
+      .maybeSingle();
+    keepRole = !!current && current.role !== "player";
+    if (existing.banned_until && !keepRole)
+      await admin.auth.admin.updateUserById(userId, { ban_duration: "none" });
+    const { data, error } = await admin.auth.admin.generateLink({
+      type: "recovery",
+      email: existing.email ?? email,
+      options: { redirectTo },
+    });
+    if (error) throw error;
+    link = data.properties.action_link;
+  } else {
+    const { data, error } = await admin.auth.admin.generateLink({
+      type: "invite",
+      email,
+      options: { redirectTo },
+    });
+    if (error) throw error;
+    userId = data.user.id;
+    link = data.properties.action_link;
+  }
+
+  const { data: other } = await admin
+    .from("players")
+    .select("id")
+    .eq("user_id", userId)
+    .neq("id", player.id)
+    .maybeSingle();
+  if (other) throw new Error("this email is already used by another player");
+  if (!keepRole) {
+    const { error } = await admin
+      .from("user_roles")
+      .upsert({ user_id: userId, role: "player", is_active: true }, { onConflict: "user_id" });
+    if (error) throw error;
+  }
+  if (player.user_id !== userId) {
+    const { error } = await admin.from("players").update({ user_id: userId }).eq("id", player.id);
+    if (error) throw error;
+  }
+  return link;
+}
+
 async function sendTemplate(
   templateId: unknown,
   playerIds: unknown,
   extraValues: Record<string, string> = {},
+  siteUrl?: unknown,
 ) {
   if (typeof templateId !== "string" || !UUID.test(templateId))
     return json({ error: "Choose a template." }, 400);
@@ -208,7 +323,7 @@ async function sendTemplate(
       admin.from("club_settings").select("account_name, iban, bic").eq("id", 1).single(),
       admin
         .from("players")
-        .select("id, first_name, last_name, email, reference_number")
+        .select("id, first_name, last_name, email, reference_number, status, is_active, user_id")
         .in("id", playerIds),
       admin.from("player_balances").select("player_id, owes").in("player_id", playerIds),
     ]);
@@ -218,6 +333,14 @@ async function sendTemplate(
 
   const sender = await loadSender();
   if (typeof sender === "string") return json({ error: sender }, 400);
+
+  // A template with a sign-in link button gets a new link for each player.
+  const needsLink =
+    extraValues.sign_in_link === undefined &&
+    /\{\{\s*sign_in_link\s*\}\}/.test(
+      `${template.subject} ${template.body ?? ""} ${template.body_html ?? ""}`,
+    );
+  const redirectTo = portalRedirect(siteUrl);
 
   const owes = new Map((balances ?? []).map((b) => [b.player_id, Number(b.owes ?? 0)]));
   let sent = 0;
@@ -240,6 +363,15 @@ async function sendTemplate(
       bic: settings?.bic ?? "",
       ...extraValues,
     };
+    if (needsLink) {
+      try {
+        values.sign_in_link = await freshSignInLink(p, redirectTo);
+      } catch (error) {
+        console.error(error);
+        failed.push({ name, error: `no sign-in link: ${errorText(error)}` });
+        continue;
+      }
+    }
     const html = template.body_html
       ? fill(template.body_html, values, true)
       : `<div style="white-space:pre-wrap;font-family:Arial,Helvetica,sans-serif">${fill(escapeHtml(template.body), values, false)}</div>`;
@@ -344,6 +476,84 @@ async function registrationReceived(email: unknown) {
   return json({ ok: true });
 }
 
+const RESET_PER_HOUR = 5;
+const RESET_GAP_MS = 60 * 1000;
+
+const resetFallbackHtml = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#0d1b33;max-width:560px">
+<p>Hi {{first_name}},</p>
+<p>Use this link to choose a new password for your Nordic Capitals account:</p>
+<p><a href="{{reset_link}}">Choose a new password</a></p>
+<p>The link works once and expires after 24 hours. If you didn't ask for this, ignore this email.</p>
+<p>Nordic Capitals</p></div>`;
+
+async function passwordReset(emailInput: unknown, siteUrl: unknown) {
+  if (typeof emailInput !== "string" || !EMAIL.test(emailInput.trim()))
+    return json({ error: "Enter a valid email address." }, 400);
+  const email = emailInput.trim().toLowerCase();
+  const ok = json({ ok: true });
+
+  // Throttle per address, whether or not it has an account.
+  const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const { data: recent, error: recentError } = await admin
+    .from("password_reset_requests")
+    .select("requested_at")
+    .eq("email", email)
+    .gte("requested_at", hourAgo)
+    .order("requested_at", { ascending: false });
+  if (recentError) throw recentError;
+  if (
+    (recent?.length ?? 0) >= RESET_PER_HOUR ||
+    (recent?.[0] && Date.now() - new Date(recent[0].requested_at).getTime() < RESET_GAP_MS)
+  )
+    return json({ ok: true, throttled: true });
+  await admin.from("password_reset_requests").insert({ email });
+
+  const user = await findUserByEmail(email);
+  if (!user || (user.banned_until && new Date(user.banned_until) > new Date())) return ok;
+  const { data: role } = await admin
+    .from("user_roles")
+    .select("is_active")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!role?.is_active) return ok;
+
+  const { data: link, error: linkError } = await admin.auth.admin.generateLink({
+    type: "recovery",
+    email: user.email ?? email,
+    options: { redirectTo: siteRedirect(siteUrl, "/reset-password") },
+  });
+  if (linkError) throw linkError;
+
+  const [{ data: player }, { data: template }] = await Promise.all([
+    admin.from("players").select("first_name").eq("user_id", user.id).maybeSingle(),
+    admin
+      .from("message_templates")
+      .select("subject, body, body_html")
+      .eq("channel", "email")
+      .eq("purpose", "password_reset")
+      .maybeSingle(),
+  ]);
+  const values = {
+    first_name: player?.first_name ?? "there",
+    reset_link: link.properties.action_link,
+  };
+  const subject = fill(template?.subject ?? "Reset your Nordic Capitals password", values, false);
+  const html = fill(template?.body_html || resetFallbackHtml, values, true);
+  const text = template?.body ? fill(template.body, values, false) : htmlToText(html);
+
+  const sender = await loadSender();
+  if (typeof sender === "string") {
+    console.error("password_reset not sent:", sender);
+    return ok;
+  }
+  try {
+    await sender({ to: user.email ?? email, subject, html, text });
+  } catch (error) {
+    console.error("password_reset not sent", error);
+  }
+  return ok;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -351,6 +561,7 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json().catch(() => ({}));
     if (body.action === "registration_received") return await registrationReceived(body.email);
+    if (body.action === "password_reset") return await passwordReset(body.email, body.siteUrl);
 
     const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
     const { data: caller, error: callerError } = await admin.auth.getUser(token);
@@ -364,7 +575,7 @@ Deno.serve(async (req) => {
       case "sign_in_link":
         return await sendSignInLink(body.playerId, body.link, body.delaySeconds);
       case "send_template":
-        return await sendTemplate(body.templateId, body.playerIds);
+        return await sendTemplate(body.templateId, body.playerIds, {}, body.siteUrl);
       default:
         return json({ error: "Unknown action." }, 400);
     }

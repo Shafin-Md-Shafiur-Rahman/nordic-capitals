@@ -459,6 +459,7 @@ function SendEmailButton({ players, onDone }: { players: ListedPlayer[]; onDone:
             action: "send_template",
             templateId,
             playerIds: players.map((p) => p.id),
+            siteUrl: window.location.origin,
           });
           onDone();
           report(result.sent === 1 ? "email sent" : "emails sent", result.sent, [

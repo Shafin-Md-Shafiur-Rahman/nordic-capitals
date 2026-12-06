@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ListRow, PageHeader } from "@/components/site/ui";
+import { NewsCard } from "@/components/site/NewsCard";
+import { PageHeader } from "@/components/site/ui";
 import { textLink } from "@/components/site/styles";
 import { clubContact, useClubProfile } from "@/lib/club-profile";
 import { club } from "@/lib/club-data";
-import { newsDate, newsQuery, siteMediaUrl } from "@/lib/site-content";
+import { newsQuery } from "@/lib/site-content";
 
 const title = "News — Nordic Capitals Cricket Club";
 const description =
@@ -29,7 +30,7 @@ function NewsPage() {
   return (
     <div>
       <PageHeader title="Club news">
-        Highlights from the club's Facebook page.{" "}
+        Stories from the club: matches, players and community.{" "}
         <a
           href={facebook}
           target="_blank"
@@ -43,32 +44,13 @@ function NewsPage() {
         {news.length === 0 ? (
           <p className="py-8 text-lg text-muted-foreground">No news yet.</p>
         ) : (
-          <ol>
-            {news.map((post) => {
-              const image = siteMediaUrl(post.image_path);
-              return (
-                <ListRow
-                  key={post.id}
-                  when={newsDate(post)}
-                  title={post.title}
-                  detail={
-                    <div className="max-w-2xl space-y-3">
-                      <p>{post.summary}</p>
-                      {image && (
-                        <img
-                          src={image}
-                          alt=""
-                          loading="lazy"
-                          className="aspect-[16/9] w-full rounded-md object-cover"
-                        />
-                      )}
-                      {post.body && <p className="whitespace-pre-line">{post.body}</p>}
-                    </div>
-                  }
-                />
-              );
-            })}
-          </ol>
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {news.map((post, i) => (
+              <div key={post.id} className={i === 0 ? "md:col-span-2 lg:col-span-3" : undefined}>
+                <NewsCard post={post} large={i === 0} />
+              </div>
+            ))}
+          </div>
         )}
         <p className="mt-10 text-lg text-muted-foreground">
           Looking for older posts?{" "}

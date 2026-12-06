@@ -18,7 +18,7 @@ export function siteMediaUrl(path: string | null | undefined) {
 
 /** Uploads a management photo or partner logo and returns its path. */
 export async function uploadSiteMedia(
-  folder: "management" | "partners" | "sponsors" | "home" | "news",
+  folder: "management" | "partners" | "sponsors" | "home" | "news" | "forms",
   file: File,
 ) {
   const problem = checkImage(file);
@@ -97,6 +97,24 @@ const newsDateFormat = new Intl.DateTimeFormat("en-GB", {
 });
 
 /** "30 November 2026", or the post's own label when only the month is known. */
+/** One published post by its page address, or null. */
+export function newsPostQuery(slug: string) {
+  return queryOptions({
+    queryKey: ["site", "news", slug],
+    staleTime: 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("news_posts")
+        .select("*")
+        .eq("slug", slug)
+        .eq("is_published", true)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
 export function newsDate(post: Pick<NewsPost, "published_on" | "date_label">) {
   return post.date_label ?? newsDateFormat.format(new Date(`${post.published_on}T00:00:00Z`));
 }
@@ -128,13 +146,34 @@ export const sponsorsQuery = queryOptions({
     ),
 });
 
+/** Matches shown on the public website. */
 export const eventsQuery = queryOptions({
   queryKey: ["site", "events"],
   staleTime: 60 * 1000,
   queryFn: () =>
     list<ClubEvent>("events", () =>
-      supabase.from("events").select("*").order("starts_on").order("start_time"),
+      supabase
+        .from("events")
+        .select("*")
+        .eq("is_public", true)
+        .order("starts_on")
+        .order("start_time"),
     ),
+});
+
+/** Every match, including players-only ones (player panel and admin). */
+export const allEventsQuery = queryOptions({
+  queryKey: ["site", "events", "all"],
+  staleTime: 60 * 1000,
+  queryFn: async () => {
+    const { data, error } = await supabase
+      .from("events")
+      .select("*")
+      .order("starts_on")
+      .order("start_time");
+    if (error) throw error;
+    return data;
+  },
 });
 
 export const squadQuery = queryOptions({
