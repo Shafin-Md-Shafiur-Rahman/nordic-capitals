@@ -18,7 +18,7 @@ export function siteMediaUrl(path: string | null | undefined) {
 
 /** Uploads a management photo or partner logo and returns its path. */
 export async function uploadSiteMedia(
-  folder: "management" | "partners" | "sponsors" | "home" | "news",
+  folder: "management" | "partners" | "sponsors" | "home" | "news" | "forms",
   file: File,
 ) {
   const problem = checkImage(file);
@@ -146,13 +146,34 @@ export const sponsorsQuery = queryOptions({
     ),
 });
 
+/** Matches shown on the public website. */
 export const eventsQuery = queryOptions({
   queryKey: ["site", "events"],
   staleTime: 60 * 1000,
   queryFn: () =>
     list<ClubEvent>("events", () =>
-      supabase.from("events").select("*").order("starts_on").order("start_time"),
+      supabase
+        .from("events")
+        .select("*")
+        .eq("is_public", true)
+        .order("starts_on")
+        .order("start_time"),
     ),
+});
+
+/** Every match, including players-only ones (player panel and admin). */
+export const allEventsQuery = queryOptions({
+  queryKey: ["site", "events", "all"],
+  staleTime: 60 * 1000,
+  queryFn: async () => {
+    const { data, error } = await supabase
+      .from("events")
+      .select("*")
+      .order("starts_on")
+      .order("start_time");
+    if (error) throw error;
+    return data;
+  },
 });
 
 export const squadQuery = queryOptions({

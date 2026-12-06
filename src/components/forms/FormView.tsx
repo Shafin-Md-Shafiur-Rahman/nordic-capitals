@@ -1,0 +1,320 @@
+import { CheckCircle2, FileUp, Paperclip, X } from "lucide-react";
+import { useState, type FormEvent } from "react";
+
+import { StoryText } from "@/components/site/StoryText";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  acceptAttribute,
+  acceptLabels,
+  checkUpload,
+  formatFileSize,
+  formFields,
+  uploadFormFile,
+  type ClubForm,
+  type FileValue,
+  type FormField,
+} from "@/lib/forms";
+import { siteMediaUrl } from "@/lib/site-content";
+import { cn } from "@/lib/utils";
+
+type FormContent = Pick<
+  ClubForm,
+  "id" | "title" | "subtitle" | "intro" | "banner_path" | "fields" | "success_message"
+>;
+
+/**
+ * A registration form as people see it. In preview mode (the form builder)
+ * nothing is sent; `bannerUrl` shows a picture that isn't saved yet.
+ */
+export function FormView({
+  form,
+  preview = false,
+  bannerUrl,
+}: {
+  form: FormContent;
+  preview?: boolean;
+  bannerUrl?: string | null;
+}) {
+  const fields = formFields(form);
+  const banner = bannerUrl !== undefined ? bannerUrl : siteMediaUrl(form.banner_path);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (preview) return;
+    const data = new FormData(event.currentTarget);
+    setError(null);
+
+    // Check every file first, so nothing is uploaded for a form that can't be sent.
+    for (const field of fields) {
+      if (field.type !== "file") continue;
+      const file = data.get(field.id);
+      if (file instanceof File && file.size > 0) {
+        const problem = checkUpload(file, field.accept);
+        if (problem) return setError(`${field.label}: ${problem}`);
+      } else if (field.required) {
+        return setError(`Add a file for “${field.label}”.`);
+      }
+    }
+
+    setStatus("sending");
+    try {
+      const answers: Record<string, string | boolean | FileValue | null> = {};
+      for (const field of fields) {
+        if (field.type === "heading") continue;
+        if (field.type === "checkbox") answers[field.id] = data.get(field.id) === "on";
+        else if (field.type === "file") {
+          const file = data.get(field.id);
+          answers[field.id] =
+            file instanceof File && file.size > 0 ? await uploadFormFile(form.id, file) : null;
+        } else answers[field.id] = String(data.get(field.id) ?? "").trim() || null;
+      }
+      const { error: submitError } = await supabase.rpc("submit_form", {
+        p_form_id: form.id,
+        p_answers: answers,
+      });
+      if (submitError) throw new Error(submitError.message);
+      setStatus("sent");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (e) {
+      setStatus("idle");
+      setError(e instanceof Error ? e.message : "The form couldn't be sent. Try again.");
+    }
+  }
+
+  return (
+    <article className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+      <header className="relative">
+        {banner ? (
+          <img src={banner} alt="" className="aspect-[3/1] w-full object-cover" />
+        ) : (
+          <div className="h-3 bg-gradient-to-r from-navy via-primary to-gold" />
+        )}
+        <div className="border-b border-border px-6 py-7 sm:px-10">
+          <h1 className="text-3xl leading-tight text-navy sm:text-4xl">
+            {form.title || "Untitled form"}
+          </h1>
+          {form.subtitle && <p className="mt-2 text-lg text-muted-foreground">{form.subtitle}</p>}
+        </div>
+      </header>
+
+      {status === "sent" ? (
+        <div className="flex flex-col items-center px-6 py-14 text-center sm:px-10">
+          <CheckCircle2 className="size-14 text-emerald-600" aria-hidden />
+          <h2 className="mt-4 text-2xl text-navy">Thank you!</h2>
+          <p className="mt-2 max-w-md text-muted-foreground">
+            {form.success_message || "Your form has been sent to Nordic Capitals."}
+          </p>
+        </div>
+      ) : (
+        <form className="space-y-6 px-6 py-8 sm:px-10" onSubmit={handleSubmit}>
+          {form.intro && (
+            <div className="text-[15px] leading-7 text-foreground/90">
+              <StoryText text={form.intro} />
+            </div>
+          )}
+          {fields.length === 0 && (
+            <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+              No questions yet.
+            </p>
+          )}
+          {fields.map((field) => (
+            <FieldInput key={field.id} field={field} preview={preview} />
+          ))}
+
+          {error && (
+            <p
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800"
+            >
+              {error}
+            </p>
+          )}
+          {fields.some((f) => f.required) && (
+            <p className="text-xs text-muted-foreground">
+              <span className="text-red-600">*</span> Required
+            </p>
+          )}
+          <Button
+            type="submit"
+            disabled={preview || status === "sending"}
+            className="h-11 w-full font-semibold sm:w-auto sm:px-10"
+          >
+            {status === "sending" ? "Sending…" : "Send"}
+          </Button>
+          {preview && (
+            <p className="text-xs text-muted-foreground">Preview: the Send button is off here.</p>
+          )}
+        </form>
+      )}
+    </article>
+  );
+}
+
+function FieldLabel({ field, htmlFor }: { field: FormField; htmlFor: string }) {
+  return (
+    <Label htmlFor={htmlFor} className="text-sm font-semibold">
+      {field.label || "Untitled question"}
+      {field.required && (
+        <span className="ml-0.5 text-red-600" aria-hidden>
+          *
+        </span>
+      )}
+    </Label>
+  );
+}
+
+function Help({ id, text }: { id: string; text?: string }) {
+  if (!text) return null;
+  return (
+    <p id={id} className="text-xs text-muted-foreground">
+      {text}
+    </p>
+  );
+}
+
+function FieldInput({ field, preview }: { field: FormField; preview: boolean }) {
+  const id = `q-${field.id}`;
+  const helpId = field.help ? `${id}-help` : undefined;
+
+  if (field.type === "heading")
+    return (
+      <div className="border-b border-border pb-2 pt-4">
+        <h2 className="text-xl text-navy">{field.label || "Section"}</h2>
+        {field.help && <p className="mt-1 text-sm text-muted-foreground">{field.help}</p>}
+      </div>
+    );
+
+  if (field.type === "checkbox")
+    return (
+      <div className="space-y-1">
+        <label htmlFor={id} className="flex items-start gap-3 text-sm font-medium">
+          <input
+            id={id}
+            name={field.id}
+            type="checkbox"
+            required={field.required}
+            aria-describedby={helpId}
+            className="mt-0.5 size-4 shrink-0 accent-primary"
+          />
+          <span>
+            {field.label || "Untitled question"}
+            {field.required && <span className="ml-0.5 text-red-600">*</span>}
+          </span>
+        </label>
+        <div className="pl-7">
+          <Help id={`${id}-help`} text={field.help} />
+        </div>
+      </div>
+    );
+
+  if (field.type === "file") return <FileInput field={field} preview={preview} />;
+
+  const common = {
+    id,
+    name: field.id,
+    required: field.required,
+    "aria-describedby": helpId,
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <FieldLabel field={field} htmlFor={id} />
+      {field.type === "textarea" ? (
+        <textarea {...common} rows={4} maxLength={5000} className="field-control min-h-28 py-2.5" />
+      ) : field.type === "select" ? (
+        <select {...common} defaultValue="" className="field-control h-11">
+          <option value="" disabled>
+            Choose…
+          </option>
+          {(field.options ?? []).map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <Input
+          {...common}
+          className="h-11"
+          maxLength={500}
+          {...(field.type === "date"
+            ? { type: "date" }
+            : field.type === "email"
+              ? { type: "email", autoComplete: "email" }
+              : field.type === "phone"
+                ? { type: "tel", autoComplete: "tel" }
+                : field.type === "number"
+                  ? { inputMode: "decimal", pattern: "-?[0-9]+([.,][0-9]+)?" }
+                  : { type: "text" })}
+        />
+      )}
+      <Help id={`${id}-help`} text={field.help} />
+    </div>
+  );
+}
+
+function FileInput({ field, preview }: { field: FormField; preview: boolean }) {
+  const id = `q-${field.id}`;
+  const [file, setFile] = useState<File | null>(null);
+  const accept = field.accept ?? "both";
+
+  return (
+    <div className="space-y-1.5">
+      <FieldLabel field={field} htmlFor={id} />
+      <label
+        htmlFor={id}
+        className={cn(
+          "flex cursor-pointer items-center gap-4 rounded-xl border-2 border-dashed border-border bg-secondary/40 p-4 transition hover:border-primary/60 hover:bg-secondary",
+          file && "border-solid border-primary/40 bg-primary/5",
+        )}
+      >
+        <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-card text-primary shadow-sm">
+          {file ? (
+            <Paperclip className="size-5" aria-hidden />
+          ) : (
+            <FileUp className="size-5" aria-hidden />
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-navy">
+            {file ? file.name : "Choose a file"}
+          </span>
+          <span className="block text-xs text-muted-foreground">
+            {file ? formatFileSize(file.size) : `${acceptLabels[accept]} · max 10 MB`}
+          </span>
+        </span>
+        {file && (
+          <button
+            type="button"
+            aria-label="Remove file"
+            className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+            onClick={(e) => {
+              e.preventDefault();
+              const input = document.getElementById(id) as HTMLInputElement | null;
+              if (input) input.value = "";
+              setFile(null);
+            }}
+          >
+            <X className="size-4" />
+          </button>
+        )}
+      </label>
+      <input
+        id={id}
+        name={field.id}
+        type="file"
+        accept={acceptAttribute(accept)}
+        disabled={preview}
+        className="sr-only"
+        aria-describedby={field.help ? `${id}-help` : undefined}
+        onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+      />
+      <Help id={`${id}-help`} text={field.help} />
+    </div>
+  );
+}

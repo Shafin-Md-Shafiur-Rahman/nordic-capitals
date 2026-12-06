@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CalendarDays, Clock, MapPin, Navigation, Trophy } from "lucide-react";
 import { useState } from "react";
 
-import { eventsQuery, type ClubEvent } from "@/lib/site-content";
+import { allEventsQuery, type ClubEvent } from "@/lib/site-content";
 
 export const Route = createFileRoute("/portal/matches")({
   component: MatchesPage,
@@ -45,7 +45,7 @@ function daysUntil(date: string, today: string) {
 }
 
 export function MatchesPage() {
-  const { data, isPending, error } = useQuery(eventsQuery);
+  const { data, isPending, error } = useQuery(allEventsQuery);
   const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
 
   if (isPending) return <p className="text-muted-foreground">Loading matches…</p>;

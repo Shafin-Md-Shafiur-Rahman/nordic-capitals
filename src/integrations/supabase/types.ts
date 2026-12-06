@@ -253,6 +253,7 @@ export type Database = {
           created_at: string;
           ends_on: string | null;
           id: string;
+          is_public: boolean;
           kind: Database["public"]["Enums"]["event_kind"];
           location: string | null;
           map_url: string | null;
@@ -267,6 +268,7 @@ export type Database = {
           created_at?: string;
           ends_on?: string | null;
           id?: string;
+          is_public?: boolean;
           kind?: Database["public"]["Enums"]["event_kind"];
           location?: string | null;
           map_url?: string | null;
@@ -280,6 +282,7 @@ export type Database = {
           created_at?: string;
           ends_on?: string | null;
           id?: string;
+          is_public?: boolean;
           kind?: Database["public"]["Enums"]["event_kind"];
           location?: string | null;
           map_url?: string | null;
@@ -426,6 +429,82 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      form_submissions: {
+        Row: {
+          answers: NonNullable<Json>;
+          created_at: string;
+          form_id: string;
+          id: string;
+          reviewed: boolean;
+        };
+        ComputedFields: never;
+        Insert: {
+          answers: NonNullable<Json>;
+          created_at?: string;
+          form_id: string;
+          id?: string;
+          reviewed?: boolean;
+        };
+        Update: {
+          answers?: NonNullable<Json>;
+          created_at?: string;
+          form_id?: string;
+          id?: string;
+          reviewed?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "form_submissions_form_id_fkey";
+            columns: ["form_id"];
+            isOneToOne: false;
+            referencedRelation: "forms";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      forms: {
+        Row: {
+          banner_path: string | null;
+          created_at: string;
+          fields: NonNullable<Json>;
+          id: string;
+          intro: string | null;
+          is_open: boolean;
+          slug: string;
+          subtitle: string | null;
+          success_message: string | null;
+          title: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          banner_path?: string | null;
+          created_at?: string;
+          fields?: NonNullable<Json>;
+          id?: string;
+          intro?: string | null;
+          is_open?: boolean;
+          slug: string;
+          subtitle?: string | null;
+          success_message?: string | null;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          banner_path?: string | null;
+          created_at?: string;
+          fields?: NonNullable<Json>;
+          id?: string;
+          intro?: string | null;
+          is_open?: boolean;
+          slug?: string;
+          subtitle?: string | null;
+          success_message?: string | null;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
       };
       home_pictures: {
         Row: {
@@ -933,6 +1012,25 @@ export type Database = {
           summary?: string;
           title?: string;
           updated_at?: string;
+        };
+        Relationships: [];
+      };
+      password_reset_requests: {
+        Row: {
+          email: string;
+          id: number;
+          requested_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          email: string;
+          id?: never;
+          requested_at?: string;
+        };
+        Update: {
+          email?: string;
+          id?: never;
+          requested_at?: string;
         };
         Relationships: [];
       };
@@ -1496,6 +1594,10 @@ export type Database = {
           p_subscription_id: string;
         };
         Returns: number;
+      };
+      submit_form: {
+        Args: { p_answers: Json; p_form_id: string };
+        Returns: string;
       };
       update_my_profile: {
         Args: {

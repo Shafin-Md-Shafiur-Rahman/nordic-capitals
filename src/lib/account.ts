@@ -24,6 +24,7 @@ export const adminModules = [
   "dashboard",
   "players",
   "registrations",
+  "forms",
   "notifications",
   "reports",
   "year_end",
@@ -50,6 +51,7 @@ export const moduleLabels: Record<Module, string> = {
   dashboard: "Dashboard",
   players: "Players",
   registrations: "Registrations",
+  forms: "Forms",
   notifications: "Notifications",
   reports: "Due report",
   year_end: "Year-end balances",
@@ -76,7 +78,7 @@ export const moduleLabels: Record<Module, string> = {
 /** Menu groups, as in the dashboard sidebar. */
 export const adminModuleGroups: { label: string; modules: (typeof adminModules)[number][] }[] = [
   { label: "Overview", modules: ["dashboard"] },
-  { label: "People", modules: ["players", "registrations", "notifications"] },
+  { label: "People", modules: ["players", "registrations", "forms", "notifications"] },
   {
     label: "Money",
     modules: ["reports", "year_end", "finance", "expense_claims", "subscriptions", "logistics"],

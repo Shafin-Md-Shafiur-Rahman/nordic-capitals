@@ -17,6 +17,7 @@ import { Route as FixturesRouteImport } from './routes/fixtures'
 import { Route as NewsRouteImport } from './routes/news'
 import { Route as PortalRouteImport } from './routes/portal'
 import { Route as RegisterRouteImport } from './routes/register'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SigninRouteImport } from './routes/signin'
 import { Route as TeamsRouteImport } from './routes/teams'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
@@ -40,6 +41,7 @@ import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
 import { Route as AdminSubscriptionsRouteImport } from './routes/admin.subscriptions'
 import { Route as AdminYearEndRouteImport } from './routes/admin.year-end'
+import { Route as FormsSlugRouteImport } from './routes/forms.$slug'
 import { Route as NewsSlugRouteImport } from './routes/news_.$slug'
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
 import { Route as PortalAccountRouteImport } from './routes/portal.account'
@@ -47,6 +49,8 @@ import { Route as PortalExpensesRouteImport } from './routes/portal.expenses'
 import { Route as PortalMatchesRouteImport } from './routes/portal.matches'
 import { Route as PortalPaymentsRouteImport } from './routes/portal.payments'
 import { Route as PortalProfileRouteImport } from './routes/portal.profile'
+import { Route as AdminFormsIndexRouteImport } from './routes/admin.forms.index'
+import { Route as AdminFormsFormIdRouteImport } from './routes/admin.forms.$formId'
 import { Route as AdminPlayersIndexRouteImport } from './routes/admin.players.index'
 import { Route as AdminPlayersPlayerIdRouteImport } from './routes/admin.players.$playerId'
 import { Route as AdminViewAsPlayerIdRouteImport } from './routes/admin.view-as.$playerId'
@@ -89,6 +93,11 @@ const PortalRoute = PortalRouteImport.update({
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
   path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SigninRoute = SigninRouteImport.update({
@@ -206,6 +215,11 @@ const AdminYearEndRoute = AdminYearEndRouteImport.update({
   path: '/year-end',
   getParentRoute: () => AdminRoute,
 } as any)
+const FormsSlugRoute = FormsSlugRouteImport.update({
+  id: '/forms/$slug',
+  path: '/forms/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NewsSlugRoute = NewsSlugRouteImport.update({
   id: '/news_/$slug',
   path: '/news/$slug',
@@ -241,6 +255,16 @@ const PortalProfileRoute = PortalProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => PortalRoute,
 } as any)
+const AdminFormsIndexRoute = AdminFormsIndexRouteImport.update({
+  id: '/forms/',
+  path: '/forms/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminFormsFormIdRoute = AdminFormsFormIdRouteImport.update({
+  id: '/forms/$formId',
+  path: '/forms/$formId',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminPlayersIndexRoute = AdminPlayersIndexRouteImport.update({
   id: '/players/',
   path: '/players/',
@@ -266,6 +290,7 @@ export interface FileRoutesByFullPath {
   '/news': typeof NewsRoute
   '/portal': typeof PortalRouteWithChildren
   '/register': typeof RegisterRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/signin': typeof SigninRoute
   '/teams': typeof TeamsRoute
   '/admin/account': typeof AdminAccountRoute
@@ -288,6 +313,7 @@ export interface FileRoutesByFullPath {
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/admin/year-end': typeof AdminYearEndRoute
+  '/forms/$slug': typeof FormsSlugRoute
   '/news/$slug': typeof NewsSlugRoute
   '/portal/account': typeof PortalAccountRoute
   '/portal/expenses': typeof PortalExpensesRoute
@@ -296,8 +322,10 @@ export interface FileRoutesByFullPath {
   '/portal/profile': typeof PortalProfileRoute
   '/admin/': typeof AdminIndexRoute
   '/portal/': typeof PortalIndexRoute
+  '/admin/forms/$formId': typeof AdminFormsFormIdRoute
   '/admin/players/$playerId': typeof AdminPlayersPlayerIdRoute
   '/admin/view-as/$playerId': typeof AdminViewAsPlayerIdRoute
+  '/admin/forms/': typeof AdminFormsIndexRoute
   '/admin/players/': typeof AdminPlayersIndexRoute
 }
 export interface FileRoutesByTo {
@@ -307,6 +335,7 @@ export interface FileRoutesByTo {
   '/fixtures': typeof FixturesRoute
   '/news': typeof NewsRoute
   '/register': typeof RegisterRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/signin': typeof SigninRoute
   '/teams': typeof TeamsRoute
   '/admin/account': typeof AdminAccountRoute
@@ -329,6 +358,7 @@ export interface FileRoutesByTo {
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/admin/year-end': typeof AdminYearEndRoute
+  '/forms/$slug': typeof FormsSlugRoute
   '/news/$slug': typeof NewsSlugRoute
   '/portal/account': typeof PortalAccountRoute
   '/portal/expenses': typeof PortalExpensesRoute
@@ -337,8 +367,10 @@ export interface FileRoutesByTo {
   '/portal/profile': typeof PortalProfileRoute
   '/admin': typeof AdminIndexRoute
   '/portal': typeof PortalIndexRoute
+  '/admin/forms/$formId': typeof AdminFormsFormIdRoute
   '/admin/players/$playerId': typeof AdminPlayersPlayerIdRoute
   '/admin/view-as/$playerId': typeof AdminViewAsPlayerIdRoute
+  '/admin/forms': typeof AdminFormsIndexRoute
   '/admin/players': typeof AdminPlayersIndexRoute
 }
 export interface FileRoutesById {
@@ -351,6 +383,7 @@ export interface FileRoutesById {
   '/news': typeof NewsRoute
   '/portal': typeof PortalRouteWithChildren
   '/register': typeof RegisterRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/signin': typeof SigninRoute
   '/teams': typeof TeamsRoute
   '/admin/account': typeof AdminAccountRoute
@@ -373,6 +406,7 @@ export interface FileRoutesById {
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/admin/year-end': typeof AdminYearEndRoute
+  '/forms/$slug': typeof FormsSlugRoute
   '/news_/$slug': typeof NewsSlugRoute
   '/portal/account': typeof PortalAccountRoute
   '/portal/expenses': typeof PortalExpensesRoute
@@ -381,8 +415,10 @@ export interface FileRoutesById {
   '/portal/profile': typeof PortalProfileRoute
   '/admin/': typeof AdminIndexRoute
   '/portal/': typeof PortalIndexRoute
+  '/admin/forms/$formId': typeof AdminFormsFormIdRoute
   '/admin/players/$playerId': typeof AdminPlayersPlayerIdRoute
   '/admin/view-as/$playerId': typeof AdminViewAsPlayerIdRoute
+  '/admin/forms/': typeof AdminFormsIndexRoute
   '/admin/players/': typeof AdminPlayersIndexRoute
 }
 export interface FileRouteTypes {
@@ -396,6 +432,7 @@ export interface FileRouteTypes {
     | '/news'
     | '/portal'
     | '/register'
+    | '/reset-password'
     | '/signin'
     | '/teams'
     | '/admin/account'
@@ -418,6 +455,7 @@ export interface FileRouteTypes {
     | '/admin/sponsors'
     | '/admin/subscriptions'
     | '/admin/year-end'
+    | '/forms/$slug'
     | '/news/$slug'
     | '/portal/account'
     | '/portal/expenses'
@@ -426,8 +464,10 @@ export interface FileRouteTypes {
     | '/portal/profile'
     | '/admin/'
     | '/portal/'
+    | '/admin/forms/$formId'
     | '/admin/players/$playerId'
     | '/admin/view-as/$playerId'
+    | '/admin/forms/'
     | '/admin/players/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -437,6 +477,7 @@ export interface FileRouteTypes {
     | '/fixtures'
     | '/news'
     | '/register'
+    | '/reset-password'
     | '/signin'
     | '/teams'
     | '/admin/account'
@@ -459,6 +500,7 @@ export interface FileRouteTypes {
     | '/admin/sponsors'
     | '/admin/subscriptions'
     | '/admin/year-end'
+    | '/forms/$slug'
     | '/news/$slug'
     | '/portal/account'
     | '/portal/expenses'
@@ -467,8 +509,10 @@ export interface FileRouteTypes {
     | '/portal/profile'
     | '/admin'
     | '/portal'
+    | '/admin/forms/$formId'
     | '/admin/players/$playerId'
     | '/admin/view-as/$playerId'
+    | '/admin/forms'
     | '/admin/players'
   id:
     | '__root__'
@@ -480,6 +524,7 @@ export interface FileRouteTypes {
     | '/news'
     | '/portal'
     | '/register'
+    | '/reset-password'
     | '/signin'
     | '/teams'
     | '/admin/account'
@@ -502,6 +547,7 @@ export interface FileRouteTypes {
     | '/admin/sponsors'
     | '/admin/subscriptions'
     | '/admin/year-end'
+    | '/forms/$slug'
     | '/news_/$slug'
     | '/portal/account'
     | '/portal/expenses'
@@ -510,8 +556,10 @@ export interface FileRouteTypes {
     | '/portal/profile'
     | '/admin/'
     | '/portal/'
+    | '/admin/forms/$formId'
     | '/admin/players/$playerId'
     | '/admin/view-as/$playerId'
+    | '/admin/forms/'
     | '/admin/players/'
   fileRoutesById: FileRoutesById
 }
@@ -524,8 +572,10 @@ export interface RootRouteChildren {
   NewsRoute: typeof NewsRoute
   PortalRoute: typeof PortalRouteWithChildren
   RegisterRoute: typeof RegisterRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   SigninRoute: typeof SigninRoute
   TeamsRoute: typeof TeamsRoute
+  FormsSlugRoute: typeof FormsSlugRoute
   NewsSlugRoute: typeof NewsSlugRoute
 }
 
@@ -585,6 +635,13 @@ declare module '@tanstack/react-router' {
       path: '/register'
       fullPath: '/register'
       preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/signin': {
@@ -748,6 +805,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminYearEndRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/forms/$slug': {
+      id: '/forms/$slug'
+      path: '/forms/$slug'
+      fullPath: '/forms/$slug'
+      preLoaderRoute: typeof FormsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/news_/$slug': {
       id: '/news_/$slug'
       path: '/news/$slug'
@@ -797,6 +861,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalProfileRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/admin/forms/': {
+      id: '/admin/forms/'
+      path: '/forms'
+      fullPath: '/admin/forms/'
+      preLoaderRoute: typeof AdminFormsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/forms/$formId': {
+      id: '/admin/forms/$formId'
+      path: '/forms/$formId'
+      fullPath: '/admin/forms/$formId'
+      preLoaderRoute: typeof AdminFormsFormIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/players/': {
       id: '/admin/players/'
       path: '/players'
@@ -843,8 +921,10 @@ interface AdminRouteChildren {
   AdminSubscriptionsRoute: typeof AdminSubscriptionsRoute
   AdminYearEndRoute: typeof AdminYearEndRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminFormsFormIdRoute: typeof AdminFormsFormIdRoute
   AdminPlayersPlayerIdRoute: typeof AdminPlayersPlayerIdRoute
   AdminViewAsPlayerIdRoute: typeof AdminViewAsPlayerIdRoute
+  AdminFormsIndexRoute: typeof AdminFormsIndexRoute
   AdminPlayersIndexRoute: typeof AdminPlayersIndexRoute
 }
 
@@ -870,8 +950,10 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSubscriptionsRoute: AdminSubscriptionsRoute,
   AdminYearEndRoute: AdminYearEndRoute,
   AdminIndexRoute: AdminIndexRoute,
+  AdminFormsFormIdRoute: AdminFormsFormIdRoute,
   AdminPlayersPlayerIdRoute: AdminPlayersPlayerIdRoute,
   AdminViewAsPlayerIdRoute: AdminViewAsPlayerIdRoute,
+  AdminFormsIndexRoute: AdminFormsIndexRoute,
   AdminPlayersIndexRoute: AdminPlayersIndexRoute,
 }
 
@@ -907,8 +989,10 @@ const rootRouteChildren: RootRouteChildren = {
   NewsRoute: NewsRoute,
   PortalRoute: PortalRouteWithChildren,
   RegisterRoute: RegisterRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   SigninRoute: SigninRoute,
   TeamsRoute: TeamsRoute,
+  FormsSlugRoute: FormsSlugRoute,
   NewsSlugRoute: NewsSlugRoute,
 }
 export const routeTree = rootRouteImport

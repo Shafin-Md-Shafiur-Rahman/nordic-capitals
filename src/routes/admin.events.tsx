@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import type { Enums } from "@/integrations/supabase/types";
 import { describeError, emptyToNull } from "@/lib/admin";
-import { eventsQuery, formatEventWhen, helsinkiToday, type ClubEvent } from "@/lib/site-content";
+import { allEventsQuery, formatEventWhen, helsinkiToday, type ClubEvent } from "@/lib/site-content";
 
 export const Route = createFileRoute("/admin/events")({
   component: () => (
@@ -36,7 +36,7 @@ const kindLabels: Record<Enums<"event_kind">, string> = {
 };
 
 function EventsPage() {
-  const { data, isPending, error } = useQuery(eventsQuery);
+  const { data, isPending, error } = useQuery(allEventsQuery);
   const today = helsinkiToday();
   const upcoming = data?.filter((e) => (e.ends_on ?? e.starts_on) >= today) ?? [];
   const past = (data?.filter((e) => (e.ends_on ?? e.starts_on) < today) ?? []).reverse();
@@ -45,7 +45,7 @@ function EventsPage() {
     <div className="max-w-4xl">
       <PageHeader
         title="Matches"
-        description="Upcoming matches and tournaments, shown on the Fixtures page and the home page."
+        description="Matches and tournaments. Every match is in the players' Matches tab; ones marked “Show on the public website” are also on the Fixtures and home pages."
         actions={<EventDialog />}
       />
       {isPending ? (
@@ -85,6 +85,11 @@ function EventList({ events }: { events: ClubEvent[] }) {
               <Badge tone={event.kind === "tournament" ? "warn" : "neutral"}>
                 {kindLabels[event.kind]}
               </Badge>
+              {event.is_public ? (
+                <Badge tone="good">On website</Badge>
+              ) : (
+                <Badge>Players only</Badge>
+              )}
               <span className="text-sm text-muted-foreground">{formatEventWhen(event)}</span>
             </div>
             <p className="mt-1 text-lg font-semibold text-navy">{event.name}</p>
@@ -154,6 +159,7 @@ function EventDialog({ event }: { event?: ClubEvent }) {
           location: emptyToNull(form.get("location")),
           map_url: mapUrl,
           notes: emptyToNull(form.get("notes")),
+          is_public: form.get("is_public") === "on",
         };
         const { error } = event
           ? await supabase.from("events").update(values).eq("id", event.id)
@@ -213,6 +219,21 @@ function EventDialog({ event }: { event?: ClubEvent }) {
           className="sm:col-span-2"
           defaultValue={event?.notes ?? ""}
         />
+        <label className="flex items-start gap-3 rounded-lg border border-border bg-secondary/50 p-3 sm:col-span-2">
+          <input
+            type="checkbox"
+            name="is_public"
+            defaultChecked={event?.is_public ?? true}
+            className="mt-0.5 size-4 accent-primary"
+          />
+          <span>
+            <span className="block text-sm font-semibold">Show on the public website</span>
+            <span className="block text-xs text-muted-foreground">
+              Ticked: on the Fixtures and home pages and in the players&apos; Matches tab. Not
+              ticked: only players see it, in their Matches tab.
+            </span>
+          </span>
+        </label>
       </div>
     </FormDialog>
   );
