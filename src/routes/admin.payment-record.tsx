@@ -109,7 +109,7 @@ function PaymentRecordPage() {
         <LoadError error={error} />
       ) : (
         <>
-          <div className="mt-8 rounded-xl border bg-card p-5 shadow-sm">
+          <div className="mt-8 rounded-xl border border-border bg-card p-5 shadow-sm">
             <label htmlFor="payment-search" className="text-sm font-semibold text-navy">
               Find a player
             </label>
@@ -140,7 +140,7 @@ function PaymentRecordPage() {
               (matches.length === 0 ? (
                 <p className="mt-3 text-sm text-muted-foreground">No players match.</p>
               ) : (
-                <ul className="mt-3 divide-y overflow-hidden rounded-lg border">
+                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border">
                   {matches.map((p) => (
                     <li key={p.id}>
                       <button
@@ -207,7 +207,7 @@ function ChosenPlayer({ player, onClose }: { player: ListedPlayer; onClose: () =
   });
 
   return (
-    <section className="mt-6 overflow-hidden rounded-xl border bg-card shadow-sm">
+    <section className="mt-6 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-4 bg-navy px-5 py-4 text-white">
         <div className="min-w-0">
           <p className="text-xs font-semibold tracking-wider text-white/60 uppercase">

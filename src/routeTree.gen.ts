@@ -30,6 +30,7 @@ import { Route as AdminBudgetRouteImport } from './routes/admin.budget'
 import { Route as AdminClaimsRouteImport } from './routes/admin.claims'
 import { Route as AdminClubRouteImport } from './routes/admin.club'
 import { Route as AdminClubContactsRouteImport } from './routes/admin.club-contacts'
+import { Route as AdminCommunicationRouteImport } from './routes/admin.communication'
 import { Route as AdminEventsRouteImport } from './routes/admin.events'
 import { Route as AdminFinanceRouteImport } from './routes/admin.finance'
 import { Route as AdminHomePicturesRouteImport } from './routes/admin.home-pictures'
@@ -164,6 +165,11 @@ const AdminClubRoute = AdminClubRouteImport.update({
 const AdminClubContactsRoute = AdminClubContactsRouteImport.update({
   id: '/club-contacts',
   path: '/club-contacts',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCommunicationRoute = AdminCommunicationRouteImport.update({
+  id: '/communication',
+  path: '/communication',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminEventsRoute = AdminEventsRouteImport.update({
@@ -338,6 +344,7 @@ export interface FileRoutesByFullPath {
   '/admin/claims': typeof AdminClaimsRoute
   '/admin/club': typeof AdminClubRoute
   '/admin/club-contacts': typeof AdminClubContactsRoute
+  '/admin/communication': typeof AdminCommunicationRoute
   '/admin/events': typeof AdminEventsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/home-pictures': typeof AdminHomePicturesRoute
@@ -389,6 +396,7 @@ export interface FileRoutesByTo {
   '/admin/claims': typeof AdminClaimsRoute
   '/admin/club': typeof AdminClubRoute
   '/admin/club-contacts': typeof AdminClubContactsRoute
+  '/admin/communication': typeof AdminCommunicationRoute
   '/admin/events': typeof AdminEventsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/home-pictures': typeof AdminHomePicturesRoute
@@ -443,6 +451,7 @@ export interface FileRoutesById {
   '/admin/claims': typeof AdminClaimsRoute
   '/admin/club': typeof AdminClubRoute
   '/admin/club-contacts': typeof AdminClubContactsRoute
+  '/admin/communication': typeof AdminCommunicationRoute
   '/admin/events': typeof AdminEventsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/home-pictures': typeof AdminHomePicturesRoute
@@ -498,6 +507,7 @@ export interface FileRouteTypes {
     | '/admin/claims'
     | '/admin/club'
     | '/admin/club-contacts'
+    | '/admin/communication'
     | '/admin/events'
     | '/admin/finance'
     | '/admin/home-pictures'
@@ -549,6 +559,7 @@ export interface FileRouteTypes {
     | '/admin/claims'
     | '/admin/club'
     | '/admin/club-contacts'
+    | '/admin/communication'
     | '/admin/events'
     | '/admin/finance'
     | '/admin/home-pictures'
@@ -602,6 +613,7 @@ export interface FileRouteTypes {
     | '/admin/claims'
     | '/admin/club'
     | '/admin/club-contacts'
+    | '/admin/communication'
     | '/admin/events'
     | '/admin/finance'
     | '/admin/home-pictures'
@@ -799,6 +811,13 @@ declare module '@tanstack/react-router' {
       path: '/club-contacts'
       fullPath: '/admin/club-contacts'
       preLoaderRoute: typeof AdminClubContactsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/communication': {
+      id: '/admin/communication'
+      path: '/communication'
+      fullPath: '/admin/communication'
+      preLoaderRoute: typeof AdminCommunicationRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/events': {
@@ -1023,6 +1042,7 @@ interface AdminRouteChildren {
   AdminClaimsRoute: typeof AdminClaimsRoute
   AdminClubRoute: typeof AdminClubRoute
   AdminClubContactsRoute: typeof AdminClubContactsRoute
+  AdminCommunicationRoute: typeof AdminCommunicationRoute
   AdminEventsRoute: typeof AdminEventsRoute
   AdminFinanceRoute: typeof AdminFinanceRoute
   AdminHomePicturesRoute: typeof AdminHomePicturesRoute
@@ -1057,6 +1077,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminClaimsRoute: AdminClaimsRoute,
   AdminClubRoute: AdminClubRoute,
   AdminClubContactsRoute: AdminClubContactsRoute,
+  AdminCommunicationRoute: AdminCommunicationRoute,
   AdminEventsRoute: AdminEventsRoute,
   AdminFinanceRoute: AdminFinanceRoute,
   AdminHomePicturesRoute: AdminHomePicturesRoute,

@@ -75,23 +75,23 @@ export function BirthdayCard({ linkToPage }: { linkToPage: boolean }) {
   return (
     <section
       aria-labelledby="birthday-card-title"
-      className="relative overflow-hidden rounded-xl bg-gradient-to-br from-navy via-[#0b2364] to-[#122e7a] p-5 text-white shadow-md"
+      className="relative overflow-hidden rounded-xl border border-t-4 border-border border-t-gold bg-card p-5 shadow-sm"
     >
       <Cake
         aria-hidden
-        className="pointer-events-none absolute -top-3 -right-3 size-28 rotate-12 text-white/5"
+        className="pointer-events-none absolute -top-3 -right-3 size-28 rotate-12 text-gold/10"
       />
       <div className="relative flex items-center justify-between gap-3">
         <h2
           id="birthday-card-title"
-          className="flex items-center gap-2 font-display text-lg font-bold"
+          className="flex items-center gap-2 font-display text-lg font-bold text-navy"
         >
-          <Cake className="size-5 text-gold" aria-hidden /> Upcoming birthdays
+          <Cake className="size-5 text-amber-600" aria-hidden /> Upcoming birthdays
         </h2>
         {linkToPage && (
           <Link
             to="/admin/birthdays"
-            className="text-sm text-white/70 underline-offset-4 hover:text-white hover:underline"
+            className="text-sm text-muted-foreground underline-offset-4 hover:text-navy hover:underline"
           >
             All birthdays
           </Link>
@@ -99,11 +99,11 @@ export function BirthdayCard({ linkToPage }: { linkToPage: boolean }) {
       </div>
 
       {isPending ? (
-        <p className="relative mt-4 text-sm text-white/60">Loading…</p>
+        <p className="relative mt-4 text-sm text-muted-foreground">Loading…</p>
       ) : error ? (
-        <p className="relative mt-4 text-sm text-white/70">Birthdays couldn't be loaded.</p>
+        <p className="relative mt-4 text-sm text-muted-foreground">Birthdays couldn't be loaded.</p>
       ) : data.length === 0 ? (
-        <p className="relative mt-4 text-sm text-white/70">
+        <p className="relative mt-4 text-sm text-muted-foreground">
           No birthdays yet. They come from the players' personal identity codes.
         </p>
       ) : (
@@ -112,8 +112,10 @@ export function BirthdayCard({ linkToPage }: { linkToPage: boolean }) {
             <li
               key={b.player_id}
               className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-3",
-                b.days_until === 0 ? "bg-gold text-navy" : "bg-white/10",
+                "flex items-center gap-3 rounded-lg border border-border px-3 py-3",
+                b.days_until === 0
+                  ? "border-gold bg-gold/15 text-navy"
+                  : "border-border bg-secondary/50 text-navy",
               )}
             >
               <BirthdayAvatar birthday={b} />
@@ -121,13 +123,13 @@ export function BirthdayCard({ linkToPage }: { linkToPage: boolean }) {
                 <p className="truncate font-semibold">
                   {b.first_name} {b.last_name}
                 </p>
-                <p className={cn("text-sm", b.days_until === 0 ? "text-navy/80" : "text-white/70")}>
+                <p className={cn("text-sm", "text-muted-foreground")}>
                   {birthdayDate(b.next_birthday)} · turns {b.turning}
                 </p>
                 <p
                   className={cn(
                     "mt-0.5 flex items-center gap-1 text-xs font-semibold tracking-wide uppercase",
-                    b.days_until === 0 ? "text-navy" : "text-gold",
+                    b.days_until === 0 ? "text-amber-700" : "text-sky-700",
                   )}
                 >
                   {b.days_until === 0 && <PartyPopper className="size-3.5" aria-hidden />}
