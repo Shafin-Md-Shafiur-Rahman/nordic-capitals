@@ -10,6 +10,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
+  MailPlus,
   TrendingUp,
   Cake,
   HandCoins,
@@ -136,6 +137,13 @@ const nav = [
     label: "Birthdays",
     icon: Cake,
     access: "birthdays",
+    group: "People",
+  },
+  {
+    to: "/admin/communication",
+    label: "Communication",
+    icon: MailPlus,
+    access: "communication",
     group: "People",
   },
   {

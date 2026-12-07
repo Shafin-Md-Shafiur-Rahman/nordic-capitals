@@ -334,6 +334,49 @@ export type Database = {
         };
         Relationships: [];
       };
+      communication_messages: {
+        Row: {
+          audience: string;
+          body: string;
+          created_at: string;
+          failed: NonNullable<Json>;
+          format: string;
+          id: string;
+          recipient_count: number;
+          sent: number;
+          sent_by: string | null;
+          sent_by_email: string | null;
+          subject: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          audience: string;
+          body: string;
+          created_at?: string;
+          failed?: NonNullable<Json>;
+          format: string;
+          id?: string;
+          recipient_count?: number;
+          sent?: number;
+          sent_by?: string | null;
+          sent_by_email?: string | null;
+          subject: string;
+        };
+        Update: {
+          audience?: string;
+          body?: string;
+          created_at?: string;
+          failed?: NonNullable<Json>;
+          format?: string;
+          id?: string;
+          recipient_count?: number;
+          sent?: number;
+          sent_by?: string | null;
+          sent_by_email?: string | null;
+          subject?: string;
+        };
+        Relationships: [];
+      };
       email_settings: {
         Row: {
           from_email: string | null;

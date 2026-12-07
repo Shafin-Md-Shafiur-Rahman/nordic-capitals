@@ -618,7 +618,7 @@ async function birthdayTemplate() {
     .select("*")
     .eq("channel", "email")
     .eq("purpose", "birthday")
-    .order("created_at")
+    .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
   return data;
@@ -760,6 +760,185 @@ async function birthdaySend(playerIds: unknown) {
   return json(result, "error" in result ? 400 : 200);
 }
 
+// ---------------------------------------------------------------------------
+// Communication: an email written on the spot (plain text or HTML) to players,
+// admins and management, chosen one by one or by group.
+// ---------------------------------------------------------------------------
+
+type Recipient = { key: string; name: string; email: string };
+
+/** Everyone who can be chosen, with their email address (if any). */
+async function communicationPeople() {
+  const [
+    { data: players, error: playersError },
+    { data: roles },
+    { data: board },
+    { data: roleNames },
+  ] = await Promise.all([
+    admin
+      .from("players")
+      .select("id, first_name, last_name, email, is_active, user_id")
+      .eq("status", "approved")
+      .order("first_name"),
+    admin
+      .from("user_roles")
+      .select("user_id, role, is_active, admin_role_id")
+      .in("role", ["admin", "super_admin"])
+      .eq("is_active", true),
+    admin.from("management_members").select("id, name, role, email, player_id").order("sort_order"),
+    admin.from("admin_roles").select("id, name"),
+  ]);
+  if (playersError) throw playersError;
+
+  const playerList = players ?? [];
+  const playerByUser = new Map(playerList.filter((p) => p.user_id).map((p) => [p.user_id, p]));
+  const playerById = new Map(playerList.map((p) => [p.id, p]));
+  const roleName = new Map((roleNames ?? []).map((r) => [r.id, r.name]));
+
+  const admins = await Promise.all(
+    (roles ?? []).map(async (r) => {
+      const { data } = await admin.auth.admin.getUserById(r.user_id);
+      const player = playerByUser.get(r.user_id);
+      const email = data.user?.email ?? null;
+      return {
+        id: r.user_id,
+        name: player
+          ? `${player.first_name} ${player.last_name}`
+          : (email?.split("@")[0] ?? "Admin"),
+        email,
+        role: r.role === "super_admin" ? "Super admin" : (roleName.get(r.admin_role_id) ?? "Admin"),
+      };
+    }),
+  );
+
+  return {
+    players: playerList.map((p) => ({
+      id: p.id,
+      name: `${p.first_name} ${p.last_name}`,
+      email: p.email,
+      is_active: p.is_active,
+    })),
+    admins: admins.sort((a, b) => a.name.localeCompare(b.name)),
+    management: (board ?? []).map((m) => ({
+      id: m.id,
+      name: m.name,
+      role: m.role,
+      // A board member linked to a player uses the player's address when they have none.
+      email: m.email || (m.player_id ? (playerById.get(m.player_id)?.email ?? null) : null),
+    })),
+  };
+}
+
+type Audience = {
+  groups?: unknown;
+  playerIds?: unknown;
+  adminIds?: unknown;
+  managementIds?: unknown;
+  emails?: unknown;
+};
+
+const ids = (value: unknown) =>
+  Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+
+async function sendCommunication(
+  caller: { id: string; email?: string },
+  body: { subject?: unknown; format?: unknown; content?: unknown; audience?: Audience },
+) {
+  const subject = typeof body.subject === "string" ? body.subject.trim() : "";
+  const format = body.format === "html" ? "html" : "plain";
+  const content = typeof body.content === "string" ? body.content : "";
+  if (!subject) return json({ error: "Write a subject." }, 400);
+  if (subject.length > 300) return json({ error: "The subject is too long." }, 400);
+  if (!content.trim()) return json({ error: "Write the message." }, 400);
+  if (content.length > 200_000) return json({ error: "The message is too long." }, 400);
+
+  const audience = body.audience ?? {};
+  const groups = new Set(ids(audience.groups));
+  const people = await communicationPeople();
+  const picked = new Map<string, Recipient>();
+  const noEmail: string[] = [];
+  const add = (key: string, name: string, email: string | null) => {
+    if (!email || !EMAIL.test(email)) return void noEmail.push(name);
+    const address = email.trim().toLowerCase();
+    if (!picked.has(address)) picked.set(address, { key, name, email: email.trim() });
+  };
+
+  const playerIds = new Set(ids(audience.playerIds));
+  for (const p of people.players) {
+    if (
+      playerIds.has(p.id) ||
+      (groups.has("active_players") && p.is_active) ||
+      (groups.has("inactive_players") && !p.is_active)
+    )
+      add(`player:${p.id}`, p.name, p.email);
+  }
+  const adminIds = new Set(ids(audience.adminIds));
+  for (const a of people.admins) {
+    if (groups.has("admins") || adminIds.has(a.id)) add(`admin:${a.id}`, a.name, a.email);
+  }
+  const managementIds = new Set(ids(audience.managementIds));
+  for (const m of people.management) {
+    if (groups.has("management") || managementIds.has(m.id))
+      add(`management:${m.id}`, m.name, m.email);
+  }
+  for (const email of ids(audience.emails)) add(`email:${email}`, email, email);
+
+  const recipients = [...picked.values()];
+  if (recipients.length === 0)
+    return json({ error: "Nobody to send to. Choose people who have an email address." }, 400);
+  if (recipients.length > MAX_RECIPIENTS)
+    return json(
+      { error: `That's ${recipients.length} people; send to at most ${MAX_RECIPIENTS} at once.` },
+      400,
+    );
+
+  const sender = await loadSender();
+  if (typeof sender === "string") return json({ error: sender }, 400);
+
+  let sent = 0;
+  const failed: { name: string; error: string }[] = [];
+  for (const r of recipients) {
+    const first = r.name.includes("@") ? "" : r.name.split(/\s+/)[0];
+    const values = { first_name: first || "there", name: r.name };
+    const html =
+      format === "html"
+        ? fill(content, values, true)
+        : `<div style="white-space:pre-wrap;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#1e293b">${fill(escapeHtml(content), values, false)}</div>`;
+    const text = format === "html" ? htmlToText(html) : fill(content, values, false);
+    try {
+      await sender({ to: r.email, subject: fill(subject, values, false), html, text });
+      sent++;
+    } catch (error) {
+      console.error(error);
+      failed.push({ name: r.name, error: errorText(error) });
+    }
+  }
+
+  const described = [
+    groups.has("active_players") && "all active players",
+    groups.has("inactive_players") && "inactive players",
+    groups.has("admins") && "all admins",
+    groups.has("management") && "management",
+    playerIds.size && `${playerIds.size} chosen player${playerIds.size === 1 ? "" : "s"}`,
+    adminIds.size && `${adminIds.size} chosen admin${adminIds.size === 1 ? "" : "s"}`,
+    managementIds.size && `${managementIds.size} from management`,
+    ids(audience.emails).length && `${ids(audience.emails).length} other address(es)`,
+  ].filter(Boolean);
+  await admin.from("communication_messages").insert({
+    subject,
+    format,
+    body: content,
+    audience: described.join(", ") || "chosen people",
+    recipient_count: recipients.length,
+    sent,
+    failed,
+    sent_by: caller.id,
+    sent_by_email: caller.email ?? null,
+  });
+
+  return json({ sent, total: recipients.length, failed, noEmail: [...new Set(noEmail)] });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -779,10 +958,16 @@ Deno.serve(async (req) => {
         ? await callerMaySendTemplate(userId, body.templateId)
         : body.action === "birthday_send"
           ? await callerCan(userId, "birthdays")
-          : await callerCan(userId, "notifications");
+          : body.action === "communication_people" || body.action === "communication_send"
+            ? await callerCan(userId, "communication")
+            : await callerCan(userId, "notifications");
     if (!allowed) return json({ error: "You don't have permission to send email." }, 403);
 
     switch (body.action) {
+      case "communication_people":
+        return json(await communicationPeople());
+      case "communication_send":
+        return await sendCommunication(caller.user, body);
       case "birthday_send":
         return await birthdaySend(body.playerIds);
       case "test":

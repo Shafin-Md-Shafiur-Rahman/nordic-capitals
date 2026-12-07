@@ -27,6 +27,7 @@ export const adminModules = [
   "forms",
   "club_contacts",
   "birthdays",
+  "communication",
   "notifications",
   "payment_record",
   "reports",
@@ -59,6 +60,7 @@ export const moduleLabels: Record<Module, string> = {
   forms: "Forms",
   club_contacts: "Club communication",
   birthdays: "Birthdays",
+  communication: "Communication",
   notifications: "Notifications",
   payment_record: "Payment record",
   reports: "Due report",
@@ -90,7 +92,15 @@ export const adminModuleGroups: { label: string; modules: (typeof adminModules)[
   { label: "Overview", modules: ["dashboard"] },
   {
     label: "People",
-    modules: ["players", "registrations", "forms", "club_contacts", "birthdays", "notifications"],
+    modules: [
+      "players",
+      "registrations",
+      "forms",
+      "club_contacts",
+      "birthdays",
+      "communication",
+      "notifications",
+    ],
   },
   {
     label: "Money",
