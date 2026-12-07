@@ -1286,6 +1286,7 @@ export type Database = {
       players: {
         Row: {
           address: string | null;
+          birth_date_manual: boolean;
           city: string | null;
           created_at: string;
           date_of_birth: string | null;
@@ -1317,6 +1318,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           address?: string | null;
+          birth_date_manual?: boolean;
           city?: string | null;
           created_at?: string;
           date_of_birth?: string | null;
@@ -1347,6 +1349,7 @@ export type Database = {
         };
         Update: {
           address?: string | null;
+          birth_date_manual?: boolean;
           city?: string | null;
           created_at?: string;
           date_of_birth?: string | null;
@@ -1516,6 +1519,7 @@ export type Database = {
       subscription_members: {
         Row: {
           added_at: string;
+          end_month: string | null;
           player_id: string;
           start_month: string;
           subscription_id: string;
@@ -1523,12 +1527,14 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           added_at?: string;
+          end_month?: string | null;
           player_id: string;
           start_month?: string;
           subscription_id: string;
         };
         Update: {
           added_at?: string;
+          end_month?: string | null;
           player_id?: string;
           start_month?: string;
           subscription_id?: string;
@@ -1561,6 +1567,7 @@ export type Database = {
         Row: {
           amount: number;
           created_at: string;
+          end_month: string | null;
           id: string;
           name: string;
           start_month: string;
@@ -1571,6 +1578,7 @@ export type Database = {
         Insert: {
           amount: number;
           created_at?: string;
+          end_month?: string | null;
           id?: string;
           name: string;
           start_month?: string;
@@ -1580,6 +1588,7 @@ export type Database = {
         Update: {
           amount?: number;
           created_at?: string;
+          end_month?: string | null;
           id?: string;
           name?: string;
           start_month?: string;
@@ -1712,6 +1721,19 @@ export type Database = {
         };
         Returns: undefined;
       };
+      budget_months: {
+        Args: { p_year: number };
+        Returns: {
+          actual_expense: number;
+          actual_income: number;
+          expected_subscriptions: number;
+          is_closed: boolean;
+          month: string;
+          other_income: number;
+          paying_players: number;
+          unpaid_instalments: number;
+        }[];
+      };
       carry_forward_balances: {
         Args: { p_player_ids: string[]; p_year: number };
         Returns: number;
@@ -1750,6 +1772,7 @@ export type Database = {
       set_my_photo: { Args: { p_path: string }; Returns: string };
       set_player_subscription: {
         Args: {
+          p_end_month?: string;
           p_player_id: string;
           p_start_month?: string;
           p_subscription_id: string;

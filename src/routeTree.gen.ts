@@ -26,6 +26,7 @@ import { Route as AdminAccountRouteImport } from './routes/admin.account'
 import { Route as AdminAchievementsRouteImport } from './routes/admin.achievements'
 import { Route as AdminAdminsRouteImport } from './routes/admin.admins'
 import { Route as AdminBirthdaysRouteImport } from './routes/admin.birthdays'
+import { Route as AdminBudgetRouteImport } from './routes/admin.budget'
 import { Route as AdminClaimsRouteImport } from './routes/admin.claims'
 import { Route as AdminClubRouteImport } from './routes/admin.club'
 import { Route as AdminClubContactsRouteImport } from './routes/admin.club-contacts'
@@ -143,6 +144,11 @@ const AdminAdminsRoute = AdminAdminsRouteImport.update({
 const AdminBirthdaysRoute = AdminBirthdaysRouteImport.update({
   id: '/birthdays',
   path: '/birthdays',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminBudgetRoute = AdminBudgetRouteImport.update({
+  id: '/budget',
+  path: '/budget',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminClaimsRoute = AdminClaimsRouteImport.update({
@@ -328,6 +334,7 @@ export interface FileRoutesByFullPath {
   '/admin/achievements': typeof AdminAchievementsRoute
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/birthdays': typeof AdminBirthdaysRoute
+  '/admin/budget': typeof AdminBudgetRoute
   '/admin/claims': typeof AdminClaimsRoute
   '/admin/club': typeof AdminClubRoute
   '/admin/club-contacts': typeof AdminClubContactsRoute
@@ -378,6 +385,7 @@ export interface FileRoutesByTo {
   '/admin/achievements': typeof AdminAchievementsRoute
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/birthdays': typeof AdminBirthdaysRoute
+  '/admin/budget': typeof AdminBudgetRoute
   '/admin/claims': typeof AdminClaimsRoute
   '/admin/club': typeof AdminClubRoute
   '/admin/club-contacts': typeof AdminClubContactsRoute
@@ -431,6 +439,7 @@ export interface FileRoutesById {
   '/admin/achievements': typeof AdminAchievementsRoute
   '/admin/admins': typeof AdminAdminsRoute
   '/admin/birthdays': typeof AdminBirthdaysRoute
+  '/admin/budget': typeof AdminBudgetRoute
   '/admin/claims': typeof AdminClaimsRoute
   '/admin/club': typeof AdminClubRoute
   '/admin/club-contacts': typeof AdminClubContactsRoute
@@ -485,6 +494,7 @@ export interface FileRouteTypes {
     | '/admin/achievements'
     | '/admin/admins'
     | '/admin/birthdays'
+    | '/admin/budget'
     | '/admin/claims'
     | '/admin/club'
     | '/admin/club-contacts'
@@ -535,6 +545,7 @@ export interface FileRouteTypes {
     | '/admin/achievements'
     | '/admin/admins'
     | '/admin/birthdays'
+    | '/admin/budget'
     | '/admin/claims'
     | '/admin/club'
     | '/admin/club-contacts'
@@ -587,6 +598,7 @@ export interface FileRouteTypes {
     | '/admin/achievements'
     | '/admin/admins'
     | '/admin/birthdays'
+    | '/admin/budget'
     | '/admin/claims'
     | '/admin/club'
     | '/admin/club-contacts'
@@ -759,6 +771,13 @@ declare module '@tanstack/react-router' {
       path: '/birthdays'
       fullPath: '/admin/birthdays'
       preLoaderRoute: typeof AdminBirthdaysRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/budget': {
+      id: '/admin/budget'
+      path: '/budget'
+      fullPath: '/admin/budget'
+      preLoaderRoute: typeof AdminBudgetRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/claims': {
@@ -1000,6 +1019,7 @@ interface AdminRouteChildren {
   AdminAchievementsRoute: typeof AdminAchievementsRoute
   AdminAdminsRoute: typeof AdminAdminsRoute
   AdminBirthdaysRoute: typeof AdminBirthdaysRoute
+  AdminBudgetRoute: typeof AdminBudgetRoute
   AdminClaimsRoute: typeof AdminClaimsRoute
   AdminClubRoute: typeof AdminClubRoute
   AdminClubContactsRoute: typeof AdminClubContactsRoute
@@ -1033,6 +1053,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAchievementsRoute: AdminAchievementsRoute,
   AdminAdminsRoute: AdminAdminsRoute,
   AdminBirthdaysRoute: AdminBirthdaysRoute,
+  AdminBudgetRoute: AdminBudgetRoute,
   AdminClaimsRoute: AdminClaimsRoute,
   AdminClubRoute: AdminClubRoute,
   AdminClubContactsRoute: AdminClubContactsRoute,

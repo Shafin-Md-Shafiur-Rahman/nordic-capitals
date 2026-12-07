@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
-import { isValidHetu } from "@/components/admin/player-form";
+import { hetuBirthDate, isValidHetu } from "@/components/admin/player-form";
 import { PlayingStyleFields, readPlayingStyle } from "@/components/PlayingStyleFields";
 import { CroppedPhotoInput } from "@/components/PhotoCropper";
 import { Button } from "@/components/ui/button";
@@ -60,6 +60,7 @@ function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [birthday, setBirthday] = useState<string | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -218,7 +219,12 @@ function RegisterPage() {
               autoComplete="off"
               spellCheck={false}
               maxLength={11}
-              help="e.g. 131052-308T. Only club admins can see it."
+              onChange={(e) => setBirthday(hetuBirthDate(e.target.value))}
+              help={
+                birthday
+                  ? `Birthday: ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${birthday}T00:00:00Z`))}. Only club admins can see the code.`
+                  : "e.g. 131052-308T. Your birthday is taken from it. Only club admins can see the code."
+              }
             />
             <TextField
               label="Suomi Sports ID"

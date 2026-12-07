@@ -79,6 +79,17 @@ function Details({ player }: { player: Player }) {
     ["WhatsApp", player.whatsapp],
     ["Suomi Sports ID", player.suomi_sports_id],
     [
+      "Birthday",
+      player.date_of_birth
+        ? new Intl.DateTimeFormat("en-GB", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC",
+          }).format(new Date(`${player.date_of_birth}T00:00:00Z`))
+        : null,
+    ],
+    [
       "Address",
       [player.address, [player.postal_code, player.city].filter(Boolean).join(" ")]
         .filter(Boolean)

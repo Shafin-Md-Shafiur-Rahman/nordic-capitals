@@ -45,7 +45,7 @@ function useSubscriptions() {
       const [subs, players] = await Promise.all([
         supabase
           .from("subscriptions")
-          .select("*, subscription_members(player_id, start_month)")
+          .select("*, subscription_members(player_id, start_month, end_month)")
           .order("created_at"),
         supabase
           .from("players")
@@ -120,6 +120,7 @@ function SubscriptionCard({
 }) {
   const queryClient = useQueryClient();
   const startMonths = new Map(s.subscription_members.map((m) => [m.player_id, m.start_month]));
+  const endMonths = new Map(s.subscription_members.map((m) => [m.player_id, m.end_month]));
   const memberIds = new Set(startMonths.keys());
   const members = players.filter((p) => memberIds.has(p.id));
 
@@ -148,8 +149,9 @@ function SubscriptionCard({
             </span>
           </h2>
           <p className="text-sm text-muted-foreground">
-            {formatMoney(s.amount)} a month · charged from {formatMonth(s.start_month)} ·{" "}
-            {members.length} {members.length === 1 ? "player" : "players"}
+            {formatMoney(s.amount)} a month · charged from {formatMonth(s.start_month)}
+            {s.end_month ? ` to ${formatMonth(s.end_month)}` : ""} · {members.length}{" "}
+            {members.length === 1 ? "player" : "players"}
           </p>
         </div>
         <div className="flex flex-wrap gap-1">
@@ -173,6 +175,7 @@ function SubscriptionCard({
                 <span className="text-muted-foreground">
                   {" "}
                   from {formatMonth(startMonths.get(p.id) ?? s.start_month)}
+                  {endMonths.get(p.id) ? ` to ${formatMonth(endMonths.get(p.id))}` : ""}
                   {!p.is_active && ", inactive"}
                 </span>
               </Link>
@@ -211,10 +214,28 @@ function SubscriptionDialog({ subscription }: { subscription?: Tables<"subscript
         const amount = parseAmount(String(form.get("amount") ?? ""));
         const status = String(form.get("status")) as Enums<"subscription_status">;
         const startMonth = String(form.get("start_month") ?? "");
+        const endMonth = String(form.get("end_month") ?? "");
         if (!name) return "Enter a name.";
         if (!amount) return "Enter a monthly amount above zero.";
         if (!/^\d{4}-\d{2}$/.test(startMonth)) return "Pick the first month to charge.";
-        const values = { name, amount, status, start_month: monthToDate(startMonth) };
+        if (endMonth && endMonth < startMonth)
+          return "The last month can't be before the first month.";
+        if (
+          editing &&
+          endMonth &&
+          (!subscription.end_month || endMonth < subscription.end_month.slice(0, 7)) &&
+          !window.confirm(
+            `Charges for months after ${formatMonth(monthToDate(endMonth))} will be removed from the players' accounts. Continue?`,
+          )
+        )
+          return "Not saved.";
+        const values = {
+          name,
+          amount,
+          status,
+          start_month: monthToDate(startMonth),
+          end_month: endMonth ? monthToDate(endMonth) : null,
+        };
         const { error } = editing
           ? await supabase.from("subscriptions").update(values).eq("id", subscription.id)
           : await supabase.from("subscriptions").insert(values);
@@ -251,14 +272,23 @@ function SubscriptionDialog({ subscription }: { subscription?: Tables<"subscript
           ))}
         </SelectField>
       </div>
-      <Field
-        label="First month to charge"
-        name="start_month"
-        type="month"
-        required
-        defaultValue={subscription?.start_month.slice(0, 7) ?? thisMonth()}
-        help="Only active subscriptions are charged."
-      />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field
+          label="First month to charge"
+          name="start_month"
+          type="month"
+          required
+          defaultValue={subscription?.start_month.slice(0, 7) ?? thisMonth()}
+          help="Only active subscriptions are charged."
+        />
+        <Field
+          label="Last month to charge"
+          name="end_month"
+          type="month"
+          defaultValue={subscription?.end_month?.slice(0, 7) ?? ""}
+          help="Optional. Leave empty to keep charging."
+        />
+      </div>
     </FormDialog>
   );
 }
@@ -296,13 +326,17 @@ function MembersDialog({
         const toAdd = [...selected].filter((id) => !memberIds.has(id));
         const toRemove = [...memberIds].filter((id) => !selected.has(id));
         const startMonth = String(form.get("start_month") ?? "");
+        const endMonth = String(form.get("end_month") ?? "");
         if (toAdd.length && !/^\d{4}-\d{2}$/.test(startMonth))
           return "Pick the first month to charge the new players.";
+        if (endMonth && endMonth < startMonth)
+          return "The last month can't be before the first month.";
         for (const id of toAdd) {
           const { error } = await supabase.rpc("set_player_subscription", {
             p_player_id: id,
             p_subscription_id: subscription.id,
             p_start_month: monthToDate(startMonth),
+            ...(endMonth ? { p_end_month: monthToDate(endMonth) } : {}),
           });
           if (error) return describeError(error);
         }
@@ -328,13 +362,21 @@ function MembersDialog({
         </p>
       ) : (
         <>
-          <Field
-            label="First month to charge new players"
-            name="start_month"
-            type="month"
-            defaultValue={thisMonth()}
-            help="Only used for players you tick now. Pick a later month for someone joining late in the year; an earlier month charges the months since then."
-          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="First month to charge new players"
+              name="start_month"
+              type="month"
+              defaultValue={thisMonth()}
+              help="Only for players you tick now. An earlier month charges the months since then."
+            />
+            <Field
+              label="Last month for new players"
+              name="end_month"
+              type="month"
+              help="Optional. A player's own last month can be changed on their page."
+            />
+          </div>
           <Input
             type="search"
             aria-label="Filter players"
