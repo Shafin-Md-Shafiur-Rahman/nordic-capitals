@@ -55,14 +55,31 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_RECIPIENTS = 200;
 
-/** Same rule as private.can_access('notifications') in the database. */
-async function callerMaySendEmail(userId: string) {
+/** Same rule as private.can_access(module) in the database. */
+async function callerCan(userId: string, module: string) {
   const { data, error } = await admin.rpc("user_can_access", {
     p_user: userId,
-    p_module: "notifications",
+    p_module: module,
   });
   if (error) throw error;
   return data === true;
+}
+
+/**
+ * Notifications may send any email. Due report users may send the payment
+ * reminder, and Birthdays users the birthday wish.
+ */
+async function callerMaySendTemplate(userId: string, templateId: unknown) {
+  if (await callerCan(userId, "notifications")) return true;
+  if (typeof templateId !== "string" || !UUID.test(templateId)) return false;
+  const { data } = await admin
+    .from("message_templates")
+    .select("purpose")
+    .eq("id", templateId)
+    .maybeSingle();
+  if (data?.purpose === "payment_reminder") return await callerCan(userId, "reports");
+  if (data?.purpose === "birthday") return await callerCan(userId, "birthdays");
+  return false;
 }
 
 type Message = { to: string; subject: string; html: string; text: string };
@@ -554,6 +571,195 @@ async function passwordReset(emailInput: unknown, siteUrl: unknown) {
   return ok;
 }
 
+// ---------------------------------------------------------------------------
+// Birthday wishes. The database calls birthday_run every hour on the hour
+// (see the payment_record_and_birthdays migration); the first run of a
+// Helsinki day is at exactly 00:00 Helsinki time. Each player gets one
+// birthday email a year; a failed one is tried again in later runs that day.
+// ---------------------------------------------------------------------------
+
+const MAX_BIRTHDAY_ATTEMPTS = 5;
+const STUCK_MS = 60 * 60 * 1000;
+
+/** Today in Helsinki as { year, month, day }. */
+function helsinkiToday() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Helsinki",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return { year: get("year"), month: get("month"), day: get("day") };
+}
+
+function isLeapYear(year: number) {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+/** Born on 29 February: celebrated on the 28th in other years. */
+function hasBirthdayOn(dateOfBirth: string, today: { year: number; month: number; day: number }) {
+  const [, m, d] = dateOfBirth.split("-").map(Number);
+  if (m === 2 && d === 29 && !isLeapYear(today.year)) return today.month === 2 && today.day === 28;
+  return m === today.month && d === today.day;
+}
+
+type BirthdayPlayer = {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  date_of_birth: string | null;
+};
+
+async function birthdayTemplate() {
+  const { data } = await admin
+    .from("message_templates")
+    .select("*")
+    .eq("channel", "email")
+    .eq("purpose", "birthday")
+    .order("created_at")
+    .limit(1)
+    .maybeSingle();
+  return data;
+}
+
+/**
+ * Claims this year's wish for a player so two runs can't both send it.
+ * Returns false if it was sent already (or is being sent, or gave up).
+ */
+async function claimWish(playerId: string, year: number, automatic: boolean, force: boolean) {
+  const { error } = await admin
+    .from("birthday_wishes")
+    .insert({ player_id: playerId, year, status: "sending", automatic });
+  if (!error) return true;
+  if (error.code !== "23505") throw error;
+
+  const { data: wish } = await admin
+    .from("birthday_wishes")
+    .select("id, status, attempts, created_at, sent_at")
+    .eq("player_id", playerId)
+    .eq("year", year)
+    .single();
+  if (!wish) return false;
+  const stuck =
+    wish.status === "sending" && Date.now() - new Date(wish.created_at).getTime() > STUCK_MS;
+  const retry = wish.status === "failed" && wish.attempts < MAX_BIRTHDAY_ATTEMPTS;
+  if (!force && !stuck && !retry) return false;
+  if (force && wish.status === "sending" && !stuck) return false;
+
+  const { data: claimed } = await admin
+    .from("birthday_wishes")
+    .update({
+      status: "sending",
+      attempts: wish.attempts + 1,
+      error: null,
+      automatic,
+      created_at: new Date().toISOString(),
+    })
+    .eq("id", wish.id)
+    .eq("status", wish.status)
+    .select("id");
+  return (claimed ?? []).length > 0;
+}
+
+async function sendBirthdayWishes(players: BirthdayPlayer[], automatic: boolean) {
+  const today = helsinkiToday();
+  const template = await birthdayTemplate();
+  if (!template?.subject) return { error: "Add an email template for the Birthday wish purpose." };
+  const sender = await loadSender();
+  if (typeof sender === "string") return { error: sender };
+
+  let sent = 0;
+  const skipped: string[] = [];
+  const failed: { name: string; error: string }[] = [];
+  for (const p of players) {
+    const name = `${p.first_name} ${p.last_name}`;
+    if (!p.email || !EMAIL.test(p.email)) {
+      skipped.push(name);
+      continue;
+    }
+    if (!(await claimWish(p.id, today.year, automatic, !automatic))) {
+      skipped.push(name);
+      continue;
+    }
+    const born = p.date_of_birth ? Number(p.date_of_birth.slice(0, 4)) : null;
+    const values: Record<string, string> = {
+      first_name: p.first_name,
+      last_name: p.last_name,
+      age: born ? String(today.year - born) : "",
+    };
+    const html = template.body_html
+      ? fill(template.body_html, values, true)
+      : `<div style="white-space:pre-wrap;font-family:Arial,Helvetica,sans-serif">${fill(escapeHtml(template.body), values, false)}</div>`;
+    const text = template.body ? fill(template.body, values, false) : htmlToText(html);
+    try {
+      await sender({ to: p.email, subject: fill(template.subject, values, false), html, text });
+      await admin
+        .from("birthday_wishes")
+        .update({ status: "sent", sent_at: new Date().toISOString(), error: null })
+        .eq("player_id", p.id)
+        .eq("year", today.year);
+      sent++;
+    } catch (error) {
+      console.error(error);
+      const message = errorText(error);
+      await admin
+        .from("birthday_wishes")
+        .update({ status: "failed", error: message.slice(0, 500) })
+        .eq("player_id", p.id)
+        .eq("year", today.year);
+      failed.push({ name, error: message });
+    }
+  }
+  return { sent, skipped, failed };
+}
+
+/** The hourly run: everyone whose birthday it is today in Helsinki. */
+async function birthdayRun(secret: string | null) {
+  if (!secret) return json({ error: "Not allowed." }, 401);
+  const { data: ok } = await admin.rpc("check_cron_secret", { p_secret: secret });
+  if (ok !== true) return json({ error: "Not allowed." }, 401);
+
+  const { data: settings } = await admin
+    .from("birthday_settings")
+    .select("auto_send")
+    .eq("id", 1)
+    .single();
+  if (!settings?.auto_send) return json({ sent: 0, off: true });
+
+  const today = helsinkiToday();
+  const { data: players, error } = await admin
+    .from("players")
+    .select("id, first_name, last_name, email, date_of_birth")
+    .eq("status", "approved")
+    .eq("is_active", true)
+    .not("date_of_birth", "is", null);
+  if (error) throw error;
+  const due = (players ?? []).filter((p) => hasBirthdayOn(p.date_of_birth!, today));
+  if (due.length === 0) return json({ sent: 0 });
+  const result = await sendBirthdayWishes(due, true);
+  return json(result, "error" in result ? 400 : 200);
+}
+
+/** An admin sends the wish now, from the Birthdays page. */
+async function birthdaySend(playerIds: unknown) {
+  if (
+    !Array.isArray(playerIds) ||
+    playerIds.length === 0 ||
+    playerIds.length > MAX_RECIPIENTS ||
+    !playerIds.every((id) => typeof id === "string" && UUID.test(id))
+  )
+    return json({ error: "Choose a player." }, 400);
+  const { data: players, error } = await admin
+    .from("players")
+    .select("id, first_name, last_name, email, date_of_birth")
+    .in("id", playerIds);
+  if (error) throw error;
+  const result = await sendBirthdayWishes(players ?? [], false);
+  return json(result, "error" in result ? 400 : 200);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -562,14 +768,23 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     if (body.action === "registration_received") return await registrationReceived(body.email);
     if (body.action === "password_reset") return await passwordReset(body.email, body.siteUrl);
+    if (body.action === "birthday_run") return await birthdayRun(req.headers.get("x-cron-secret"));
 
     const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
     const { data: caller, error: callerError } = await admin.auth.getUser(token);
     if (callerError || !caller.user) return json({ error: "Sign in again." }, 401);
-    if (!(await callerMaySendEmail(caller.user.id)))
-      return json({ error: "You don't have permission to send email." }, 403);
+    const userId = caller.user.id;
+    const allowed =
+      body.action === "send_template"
+        ? await callerMaySendTemplate(userId, body.templateId)
+        : body.action === "birthday_send"
+          ? await callerCan(userId, "birthdays")
+          : await callerCan(userId, "notifications");
+    if (!allowed) return json({ error: "You don't have permission to send email." }, 403);
 
     switch (body.action) {
+      case "birthday_send":
+        return await birthdaySend(body.playerIds);
       case "test":
         return await sendTest(body.to);
       case "sign_in_link":

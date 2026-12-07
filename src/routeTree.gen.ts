@@ -25,6 +25,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAccountRouteImport } from './routes/admin.account'
 import { Route as AdminAchievementsRouteImport } from './routes/admin.achievements'
 import { Route as AdminAdminsRouteImport } from './routes/admin.admins'
+import { Route as AdminBirthdaysRouteImport } from './routes/admin.birthdays'
 import { Route as AdminClaimsRouteImport } from './routes/admin.claims'
 import { Route as AdminClubRouteImport } from './routes/admin.club'
 import { Route as AdminClubContactsRouteImport } from './routes/admin.club-contacts'
@@ -38,6 +39,7 @@ import { Route as AdminNewsRouteImport } from './routes/admin.news'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
 import { Route as AdminPartnersRouteImport } from './routes/admin.partners'
 import { Route as AdminPaymentAccountRouteImport } from './routes/admin.payment-account'
+import { Route as AdminPaymentRecordRouteImport } from './routes/admin.payment-record'
 import { Route as AdminPermissionsRouteImport } from './routes/admin.permissions'
 import { Route as AdminRegistrationsRouteImport } from './routes/admin.registrations'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
@@ -138,6 +140,11 @@ const AdminAdminsRoute = AdminAdminsRouteImport.update({
   path: '/admins',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminBirthdaysRoute = AdminBirthdaysRouteImport.update({
+  id: '/birthdays',
+  path: '/birthdays',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminClaimsRoute = AdminClaimsRouteImport.update({
   id: '/claims',
   path: '/claims',
@@ -201,6 +208,11 @@ const AdminPartnersRoute = AdminPartnersRouteImport.update({
 const AdminPaymentAccountRoute = AdminPaymentAccountRouteImport.update({
   id: '/payment-account',
   path: '/payment-account',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPaymentRecordRoute = AdminPaymentRecordRouteImport.update({
+  id: '/payment-record',
+  path: '/payment-record',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminPermissionsRoute = AdminPermissionsRouteImport.update({
@@ -315,6 +327,7 @@ export interface FileRoutesByFullPath {
   '/admin/account': typeof AdminAccountRoute
   '/admin/achievements': typeof AdminAchievementsRoute
   '/admin/admins': typeof AdminAdminsRoute
+  '/admin/birthdays': typeof AdminBirthdaysRoute
   '/admin/claims': typeof AdminClaimsRoute
   '/admin/club': typeof AdminClubRoute
   '/admin/club-contacts': typeof AdminClubContactsRoute
@@ -328,6 +341,7 @@ export interface FileRoutesByFullPath {
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/partners': typeof AdminPartnersRoute
   '/admin/payment-account': typeof AdminPaymentAccountRoute
+  '/admin/payment-record': typeof AdminPaymentRecordRoute
   '/admin/permissions': typeof AdminPermissionsRoute
   '/admin/registrations': typeof AdminRegistrationsRoute
   '/admin/reports': typeof AdminReportsRoute
@@ -363,6 +377,7 @@ export interface FileRoutesByTo {
   '/admin/account': typeof AdminAccountRoute
   '/admin/achievements': typeof AdminAchievementsRoute
   '/admin/admins': typeof AdminAdminsRoute
+  '/admin/birthdays': typeof AdminBirthdaysRoute
   '/admin/claims': typeof AdminClaimsRoute
   '/admin/club': typeof AdminClubRoute
   '/admin/club-contacts': typeof AdminClubContactsRoute
@@ -376,6 +391,7 @@ export interface FileRoutesByTo {
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/partners': typeof AdminPartnersRoute
   '/admin/payment-account': typeof AdminPaymentAccountRoute
+  '/admin/payment-record': typeof AdminPaymentRecordRoute
   '/admin/permissions': typeof AdminPermissionsRoute
   '/admin/registrations': typeof AdminRegistrationsRoute
   '/admin/reports': typeof AdminReportsRoute
@@ -414,6 +430,7 @@ export interface FileRoutesById {
   '/admin/account': typeof AdminAccountRoute
   '/admin/achievements': typeof AdminAchievementsRoute
   '/admin/admins': typeof AdminAdminsRoute
+  '/admin/birthdays': typeof AdminBirthdaysRoute
   '/admin/claims': typeof AdminClaimsRoute
   '/admin/club': typeof AdminClubRoute
   '/admin/club-contacts': typeof AdminClubContactsRoute
@@ -427,6 +444,7 @@ export interface FileRoutesById {
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/partners': typeof AdminPartnersRoute
   '/admin/payment-account': typeof AdminPaymentAccountRoute
+  '/admin/payment-record': typeof AdminPaymentRecordRoute
   '/admin/permissions': typeof AdminPermissionsRoute
   '/admin/registrations': typeof AdminRegistrationsRoute
   '/admin/reports': typeof AdminReportsRoute
@@ -466,6 +484,7 @@ export interface FileRouteTypes {
     | '/admin/account'
     | '/admin/achievements'
     | '/admin/admins'
+    | '/admin/birthdays'
     | '/admin/claims'
     | '/admin/club'
     | '/admin/club-contacts'
@@ -479,6 +498,7 @@ export interface FileRouteTypes {
     | '/admin/notifications'
     | '/admin/partners'
     | '/admin/payment-account'
+    | '/admin/payment-record'
     | '/admin/permissions'
     | '/admin/registrations'
     | '/admin/reports'
@@ -514,6 +534,7 @@ export interface FileRouteTypes {
     | '/admin/account'
     | '/admin/achievements'
     | '/admin/admins'
+    | '/admin/birthdays'
     | '/admin/claims'
     | '/admin/club'
     | '/admin/club-contacts'
@@ -527,6 +548,7 @@ export interface FileRouteTypes {
     | '/admin/notifications'
     | '/admin/partners'
     | '/admin/payment-account'
+    | '/admin/payment-record'
     | '/admin/permissions'
     | '/admin/registrations'
     | '/admin/reports'
@@ -564,6 +586,7 @@ export interface FileRouteTypes {
     | '/admin/account'
     | '/admin/achievements'
     | '/admin/admins'
+    | '/admin/birthdays'
     | '/admin/claims'
     | '/admin/club'
     | '/admin/club-contacts'
@@ -577,6 +600,7 @@ export interface FileRouteTypes {
     | '/admin/notifications'
     | '/admin/partners'
     | '/admin/payment-account'
+    | '/admin/payment-record'
     | '/admin/permissions'
     | '/admin/registrations'
     | '/admin/reports'
@@ -730,6 +754,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/birthdays': {
+      id: '/admin/birthdays'
+      path: '/birthdays'
+      fullPath: '/admin/birthdays'
+      preLoaderRoute: typeof AdminBirthdaysRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/claims': {
       id: '/admin/claims'
       path: '/claims'
@@ -819,6 +850,13 @@ declare module '@tanstack/react-router' {
       path: '/payment-account'
       fullPath: '/admin/payment-account'
       preLoaderRoute: typeof AdminPaymentAccountRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/payment-record': {
+      id: '/admin/payment-record'
+      path: '/payment-record'
+      fullPath: '/admin/payment-record'
+      preLoaderRoute: typeof AdminPaymentRecordRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/permissions': {
@@ -961,6 +999,7 @@ interface AdminRouteChildren {
   AdminAccountRoute: typeof AdminAccountRoute
   AdminAchievementsRoute: typeof AdminAchievementsRoute
   AdminAdminsRoute: typeof AdminAdminsRoute
+  AdminBirthdaysRoute: typeof AdminBirthdaysRoute
   AdminClaimsRoute: typeof AdminClaimsRoute
   AdminClubRoute: typeof AdminClubRoute
   AdminClubContactsRoute: typeof AdminClubContactsRoute
@@ -974,6 +1013,7 @@ interface AdminRouteChildren {
   AdminNotificationsRoute: typeof AdminNotificationsRoute
   AdminPartnersRoute: typeof AdminPartnersRoute
   AdminPaymentAccountRoute: typeof AdminPaymentAccountRoute
+  AdminPaymentRecordRoute: typeof AdminPaymentRecordRoute
   AdminPermissionsRoute: typeof AdminPermissionsRoute
   AdminRegistrationsRoute: typeof AdminRegistrationsRoute
   AdminReportsRoute: typeof AdminReportsRoute
@@ -992,6 +1032,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAccountRoute: AdminAccountRoute,
   AdminAchievementsRoute: AdminAchievementsRoute,
   AdminAdminsRoute: AdminAdminsRoute,
+  AdminBirthdaysRoute: AdminBirthdaysRoute,
   AdminClaimsRoute: AdminClaimsRoute,
   AdminClubRoute: AdminClubRoute,
   AdminClubContactsRoute: AdminClubContactsRoute,
@@ -1005,6 +1046,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminNotificationsRoute: AdminNotificationsRoute,
   AdminPartnersRoute: AdminPartnersRoute,
   AdminPaymentAccountRoute: AdminPaymentAccountRoute,
+  AdminPaymentRecordRoute: AdminPaymentRecordRoute,
   AdminPermissionsRoute: AdminPermissionsRoute,
   AdminRegistrationsRoute: AdminRegistrationsRoute,
   AdminReportsRoute: AdminReportsRoute,

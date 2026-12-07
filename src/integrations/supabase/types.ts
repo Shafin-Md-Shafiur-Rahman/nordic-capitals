@@ -128,6 +128,77 @@ export type Database = {
           },
         ];
       };
+      birthday_settings: {
+        Row: {
+          auto_send: boolean;
+          id: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          auto_send?: boolean;
+          id?: number;
+          updated_at?: string;
+        };
+        Update: {
+          auto_send?: boolean;
+          id?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      birthday_wishes: {
+        Row: {
+          attempts: number;
+          automatic: boolean;
+          created_at: string;
+          error: string | null;
+          id: string;
+          player_id: string;
+          sent_at: string | null;
+          status: string;
+          year: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          automatic?: boolean;
+          created_at?: string;
+          error?: string | null;
+          id?: string;
+          player_id: string;
+          sent_at?: string | null;
+          status: string;
+          year: number;
+        };
+        Update: {
+          attempts?: number;
+          automatic?: boolean;
+          created_at?: string;
+          error?: string | null;
+          id?: string;
+          player_id?: string;
+          sent_at?: string | null;
+          status?: string;
+          year?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "birthday_wishes_player_id_fkey";
+            columns: ["player_id"];
+            isOneToOne: false;
+            referencedRelation: "player_balances";
+            referencedColumns: ["player_id"];
+          },
+          {
+            foreignKeyName: "birthday_wishes_player_id_fkey";
+            columns: ["player_id"];
+            isOneToOne: false;
+            referencedRelation: "players";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       club_contacts: {
         Row: {
           club_facebook: string | null;
@@ -1217,6 +1288,7 @@ export type Database = {
           address: string | null;
           city: string | null;
           created_at: string;
+          date_of_birth: string | null;
           email: string | null;
           first_name: string;
           id: string;
@@ -1247,6 +1319,7 @@ export type Database = {
           address?: string | null;
           city?: string | null;
           created_at?: string;
+          date_of_birth?: string | null;
           email?: string | null;
           first_name: string;
           id?: string;
@@ -1276,6 +1349,7 @@ export type Database = {
           address?: string | null;
           city?: string | null;
           created_at?: string;
+          date_of_birth?: string | null;
           email?: string | null;
           first_name?: string;
           id?: string;
@@ -1642,6 +1716,7 @@ export type Database = {
         Args: { p_player_ids: string[]; p_year: number };
         Returns: number;
       };
+      check_cron_secret: { Args: { p_secret: string }; Returns: boolean };
       email_secret_for_sending: {
         Args: { p_provider: Database["public"]["Enums"]["email_provider"] };
         Returns: string;
@@ -1684,6 +1759,19 @@ export type Database = {
       submit_form: {
         Args: { p_answers: Json; p_form_id: string };
         Returns: string;
+      };
+      upcoming_birthdays: {
+        Args: { p_limit?: number };
+        Returns: {
+          date_of_birth: string;
+          days_until: number;
+          first_name: string;
+          last_name: string;
+          next_birthday: string;
+          photo_path: string;
+          player_id: string;
+          turning: number;
+        }[];
       };
       update_my_profile: {
         Args: {
