@@ -5,6 +5,7 @@ import { Package, Receipt, UserRound, Wallet } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, formatMoney, formatReference, today } from "@/lib/admin";
+import { PushPrompt } from "@/components/PushNotifications";
 import { MyWorkToDo } from "@/components/work-tasks";
 import { myPaymentsQuery, myPlayerQuery } from "@/lib/portal";
 import { usePortalSubject } from "@/lib/portal-subject";
@@ -64,6 +65,16 @@ export function PortalHome() {
         Welcome to your player page. Here you can keep your details up to date, see what you've paid
         and claim back money you spent for the club.
       </p>
+
+      {!subject.readOnly && (
+        <PushPrompt
+          accountLink={
+            <Link to="/portal/account" className="font-semibold underline underline-offset-4">
+              Show me how
+            </Link>
+          }
+        />
+      )}
 
       {showProfile && missing.length > 0 && (
         <p className="mt-6 rounded-md border border-gold/60 bg-gold/10 p-4 text-sm">

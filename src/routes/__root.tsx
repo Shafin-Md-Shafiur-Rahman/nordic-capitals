@@ -16,6 +16,7 @@ import { Header } from "../components/site/Header";
 import { Footer } from "../components/site/Footer";
 import { Toaster } from "../components/ui/sonner";
 import { clubProfileQuery } from "../lib/club-profile";
+import { registerServiceWorker } from "../lib/push";
 
 function NotFoundComponent() {
   return (
@@ -102,6 +103,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:site_name", content: "Nordic Capitals" },
       { property: "og:image", content: "https://nordiccapitals.fi/icon-512.png" },
       { name: "theme-color", content: "#011555" },
+      // Installed as an app (Add to Home Screen): full screen, club name and icon.
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "Nordic Capitals" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
     ],
     links: [
       {
@@ -120,6 +126,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", type: "image/png", sizes: "96x96", href: `${base}favicon-96x96.png` },
       { rel: "icon", type: "image/png", sizes: "192x192", href: `${base}icon-192.png` },
       { rel: "apple-touch-icon", sizes: "180x180", href: `${base}apple-touch-icon.png` },
+      { rel: "manifest", href: `${base}manifest.webmanifest` },
     ],
   }),
   shellComponent: RootShell,
@@ -154,6 +161,10 @@ function RootComponent() {
       void queryClient.invalidateQueries().then(() => router.invalidate());
     }
   }, [queryClient, router]);
+  // Makes the site installable as an app and able to show notifications.
+  useEffect(() => {
+    registerServiceWorker();
+  }, []);
   // The dashboard has its own navigation.
   const isAdmin = useRouterState({
     select: (state) => /^\/admin(\/|$)/.test(state.location.pathname),

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
-import { Cake, Clock, PartyPopper, Pencil, Send, Trash2 } from "lucide-react";
+import { BellRing, Cake, Clock, PartyPopper, Pencil, Send, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -53,7 +53,11 @@ function useBirthdayPage() {
     queryKey: ["birthdays-page"],
     queryFn: async () => {
       const [settings, wishes, missing] = await Promise.all([
-        supabase.from("birthday_settings").select("auto_send").eq("id", 1).maybeSingle(),
+        supabase
+          .from("birthday_settings")
+          .select("auto_send, remind_management")
+          .eq("id", 1)
+          .maybeSingle(),
         supabase
           .from("birthday_wishes")
           .select(
@@ -71,6 +75,7 @@ function useBirthdayPage() {
       ]);
       return {
         autoSend: unwrap(settings)?.auto_send ?? false,
+        remindManagement: unwrap(settings)?.remind_management ?? false,
         wishes: unwrap(wishes),
         missing: unwrap(missing),
       };
@@ -99,7 +104,8 @@ function BirthdaysPage() {
         <LoadError error={page.error} />
       ) : (
         <>
-          <AutoSendSwitch on={page.data.autoSend} />
+          <SettingSwitch setting="auto_send" on={page.data.autoSend} />
+          <SettingSwitch setting="remind_management" on={page.data.remindManagement} />
           {page.data.missing.length > 0 && (
             <p className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
               <strong>
@@ -146,24 +152,52 @@ function BirthdaysPage() {
   );
 }
 
-function AutoSendSwitch({ on }: { on: boolean }) {
+type SettingKey = "auto_send" | "remind_management";
+
+const settingTexts: Record<
+  SettingKey,
+  { title: string; on: string; off: string; turnedOn: string; turnedOff: string }
+> = {
+  auto_send: {
+    title: "Automatic birthday email",
+    on: "Sent at exactly 00:00 (Helsinki time) on each player's birthday, once a year. The text is the Birthday wish template under Notifications.",
+    off: "Nobody gets a birthday email automatically. You can still send one by hand below.",
+    turnedOn: "Automatic birthday emails are on",
+    turnedOff: "Automatic birthday emails are off",
+  },
+  remind_management: {
+    title: "Reminder to management the day before",
+    on: "At 00:00 the day before a birthday, every management member gets an email (and a notification in the app) — except the birthday person. The text is the Birthday reminder template under Notifications.",
+    off: "Management members don't get a reminder before birthdays.",
+    turnedOn: "Management reminders are on",
+    turnedOff: "Management reminders are off",
+  },
+};
+
+function SettingSwitch({ setting, on }: { setting: SettingKey; on: boolean }) {
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
+  const text = settingTexts[setting];
 
   async function toggle() {
     setSaving(true);
     const { error } = await supabase
       .from("birthday_settings")
-      .update({ auto_send: !on, updated_at: new Date().toISOString() })
+      .update(
+        setting === "auto_send"
+          ? { auto_send: !on, updated_at: new Date().toISOString() }
+          : { remind_management: !on, updated_at: new Date().toISOString() },
+      )
       .eq("id", 1);
     setSaving(false);
     if (error) return toast.error(describeError(error));
     await queryClient.invalidateQueries({ queryKey: ["birthdays-page"] });
-    toast.success(on ? "Automatic birthday emails are off" : "Automatic birthday emails are on");
+    toast.success(on ? text.turnedOff : text.turnedOn);
   }
 
+  const Icon = setting === "auto_send" ? Clock : BellRing;
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-5 shadow-sm">
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-5 shadow-sm">
       <div className="flex items-start gap-3">
         <span
           className={cn(
@@ -171,24 +205,20 @@ function AutoSendSwitch({ on }: { on: boolean }) {
             on ? "bg-emerald-100 text-emerald-700" : "bg-muted text-muted-foreground",
           )}
         >
-          <Clock className="size-5" aria-hidden />
+          <Icon className="size-5" aria-hidden />
         </span>
         <div>
           <p className="font-semibold text-navy">
-            Automatic birthday email {on ? "is on" : "is off"}
+            {text.title} {on ? "is on" : "is off"}
           </p>
-          <p className="text-sm text-muted-foreground">
-            {on
-              ? "Sent at exactly 00:00 (Helsinki time) on each player's birthday, once a year. The text is the Birthday wish template under Notifications."
-              : "Nobody gets a birthday email automatically. You can still send one by hand below."}
-          </p>
+          <p className="text-sm text-muted-foreground">{on ? text.on : text.off}</p>
         </div>
       </div>
       <button
         type="button"
         role="switch"
         aria-checked={on}
-        aria-label="Send birthday emails automatically"
+        aria-label={text.title}
         disabled={saving}
         onClick={toggle}
         className={cn(

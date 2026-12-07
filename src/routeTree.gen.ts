@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AchievementsRouteImport } from './routes/achievements'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AppRouteImport } from './routes/app'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as FixturesRouteImport } from './routes/fixtures'
 import { Route as NewsRouteImport } from './routes/news'
@@ -82,6 +83,11 @@ const AchievementsRoute = AchievementsRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppRoute = AppRouteImport.update({
+  id: '/app',
+  path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -340,6 +346,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/achievements': typeof AchievementsRoute
   '/admin': typeof AdminRouteWithChildren
+  '/app': typeof AppRoute
   '/contact': typeof ContactRoute
   '/fixtures': typeof FixturesRoute
   '/news': typeof NewsRoute
@@ -395,6 +402,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/achievements': typeof AchievementsRoute
+  '/app': typeof AppRoute
   '/contact': typeof ContactRoute
   '/fixtures': typeof FixturesRoute
   '/news': typeof NewsRoute
@@ -451,6 +459,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/achievements': typeof AchievementsRoute
   '/admin': typeof AdminRouteWithChildren
+  '/app': typeof AppRoute
   '/contact': typeof ContactRoute
   '/fixtures': typeof FixturesRoute
   '/news': typeof NewsRoute
@@ -509,6 +518,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/achievements'
     | '/admin'
+    | '/app'
     | '/contact'
     | '/fixtures'
     | '/news'
@@ -564,6 +574,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/achievements'
+    | '/app'
     | '/contact'
     | '/fixtures'
     | '/news'
@@ -619,6 +630,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/achievements'
     | '/admin'
+    | '/app'
     | '/contact'
     | '/fixtures'
     | '/news'
@@ -676,6 +688,7 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AchievementsRoute: typeof AchievementsRoute
   AdminRoute: typeof AdminRouteWithChildren
+  AppRoute: typeof AppRoute
   ContactRoute: typeof ContactRoute
   FixturesRoute: typeof FixturesRoute
   NewsRoute: typeof NewsRoute
@@ -716,6 +729,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app': {
+      id: '/app'
+      path: '/app'
+      fullPath: '/app'
+      preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -1173,6 +1193,7 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AchievementsRoute: AchievementsRoute,
   AdminRoute: AdminRouteWithChildren,
+  AppRoute: AppRoute,
   ContactRoute: ContactRoute,
   FixturesRoute: FixturesRoute,
   NewsRoute: NewsRoute,
