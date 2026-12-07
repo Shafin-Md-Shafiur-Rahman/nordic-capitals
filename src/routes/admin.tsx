@@ -10,6 +10,8 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
+  Cake,
+  HandCoins,
   ClipboardList,
   Contact,
   Link2,
@@ -127,6 +129,20 @@ const nav = [
     icon: Contact,
     access: "club_contacts",
     group: "People",
+  },
+  {
+    to: "/admin/birthdays",
+    label: "Birthdays",
+    icon: Cake,
+    access: "birthdays",
+    group: "People",
+  },
+  {
+    to: "/admin/payment-record",
+    label: "Payment record",
+    icon: HandCoins,
+    access: "payment_record",
+    group: "Money",
   },
   { to: "/admin/reports", label: "Due report", icon: FileText, access: "reports", group: "Money" },
   {

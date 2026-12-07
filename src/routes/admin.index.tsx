@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
 
+import { BirthdayCard } from "@/components/admin/birthdays";
 import { categoryColors, DonutChart } from "@/components/admin/DonutChart";
 import {
   DataTable,
@@ -15,6 +16,7 @@ import {
   th,
 } from "@/components/admin/ui";
 import { supabase } from "@/integrations/supabase/client";
+import { canUse } from "@/lib/account";
 import { formatDate, formatMoney, monthRange, today, unwrap, yearRange } from "@/lib/admin";
 
 export const Route = createFileRoute("/admin/")({
@@ -82,6 +84,7 @@ function useDashboardData() {
 
 function DashboardPage() {
   const { data, isPending, error } = useDashboardData();
+  const { account } = useRouteContext({ from: "/admin" });
   const month = monthRange();
   const year = new Date().getFullYear();
   const monthName = new Date().toLocaleString("en-GB", { month: "long" });
@@ -89,6 +92,10 @@ function DashboardPage() {
   return (
     <div className="max-w-5xl">
       <PageHeader title="Dashboard" description={`Club finances for ${year}.`} />
+
+      <div className="mt-8">
+        <BirthdayCard linkToPage={canUse(account, "birthdays")} />
+      </div>
 
       {isPending ? (
         <Loading />

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { FileDown, Mail, Plus, Search, Trash2 } from "lucide-react";
+import { FileDown, FileSpreadsheet, Mail, Plus, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -31,7 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { callFunction, describeError, formatMoney, formatReference, unwrap } from "@/lib/admin";
-import { downloadPlayersPdf } from "@/lib/players-pdf";
+import { downloadTableExcel, downloadTablePdf, type ExportTable } from "@/lib/table-export";
 
 export const Route = createFileRoute("/admin/players/")({
   component: () => (
@@ -50,7 +50,7 @@ function usePlayers() {
         supabase
           .from("players")
           .select(
-            "id, reference_number, first_name, last_name, email, phone, is_active, user_id, subscription_members(subscriptions(name, amount, status))",
+            "id, reference_number, first_name, last_name, email, phone, suomi_sports_id, is_active, user_id, subscription_members(subscriptions(name, amount, status))",
           )
           .eq("status", "approved")
           .order("last_name")
@@ -81,7 +81,7 @@ function PlayersPage() {
   const { data, isPending, error } = usePlayers();
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<"active" | "inactive">("active");
-  const [downloading, setDownloading] = useState(false);
+  const [downloading, setDownloading] = useState<"pdf" | "excel" | null>(null);
 
   const all = data ?? [];
   const active = all.filter((p) => p.is_active);
@@ -102,23 +102,34 @@ function PlayersPage() {
   const owingCount = active.filter((p) => p.owes > 0).length;
   const noPlan = active.filter((p) => !p.planName).length;
 
-  async function download() {
+  async function download(format: "pdf" | "excel") {
     const list = chosen.length > 0 ? chosen : visible;
     if (list.length === 0) return toast.error("There are no players to put in the list.");
-    setDownloading(true);
+    const title =
+      chosen.length > 0
+        ? "Selected players"
+        : tab === "active"
+          ? "Active players"
+          : "Inactive players";
+    const table: ExportTable = {
+      title,
+      summary: `${list.length} ${list.length === 1 ? "player" : "players"}`,
+      head: ["Player ID", "Player name", "Suomi ID", "Phone number"],
+      rows: list.map((p) => [
+        formatReference(p.reference_number),
+        `${p.first_name} ${p.last_name}`,
+        p.suomi_sports_id ?? "",
+        p.phone ?? "",
+      ]),
+      widths: [16, 30, 16, 20],
+    };
+    setDownloading(format);
     try {
-      await downloadPlayersPdf(
-        list,
-        chosen.length > 0
-          ? "Selected players"
-          : tab === "active"
-            ? "Active players"
-            : "Inactive players",
-      );
+      await (format === "pdf" ? downloadTablePdf(table) : downloadTableExcel(table));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "The PDF couldn't be made.");
+      toast.error(e instanceof Error ? e.message : "The file couldn't be made.");
     } finally {
-      setDownloading(false);
+      setDownloading(null);
     }
   }
 
@@ -132,13 +143,23 @@ function PlayersPage() {
         description="Every player gets a reference number for their bank payments."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={download} disabled={downloading || isPending}>
+            <Button
+              variant="secondary"
+              onClick={() => download("pdf")}
+              disabled={downloading !== null || isPending}
+            >
               <FileDown aria-hidden />
-              {downloading
-                ? "Making PDF…"
-                : chosen.length > 0
-                  ? `Download PDF (${chosen.length} selected)`
-                  : "Download PDF"}
+              {downloading === "pdf" ? "Making PDF…" : "PDF"}
+              {chosen.length > 0 && downloading !== "pdf" && ` (${chosen.length} selected)`}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => download("excel")}
+              disabled={downloading !== null || isPending}
+            >
+              <FileSpreadsheet aria-hidden />
+              {downloading === "excel" ? "Making Excel…" : "Excel"}
+              {chosen.length > 0 && downloading !== "excel" && ` (${chosen.length} selected)`}
             </Button>
             <AddPlayerButton />
           </div>
