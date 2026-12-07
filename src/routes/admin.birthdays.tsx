@@ -157,7 +157,7 @@ function AutoSendSwitch({ on }: { on: boolean }) {
   }
 
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-5 shadow-sm">
+    <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-5 shadow-sm">
       <div className="flex items-start gap-3">
         <span
           className={cn(

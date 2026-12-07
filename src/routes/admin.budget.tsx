@@ -64,7 +64,7 @@ function BudgetPage() {
         title="Budget projection"
         description="Month by month: what comes in from subscriptions and other income, what goes out, and the club's balance. Finished months show what was actually recorded."
         actions={
-          <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
+          <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-1">
             <Button
               variant="ghost"
               size="icon"
@@ -109,21 +109,21 @@ function BudgetView({ budget, year }: { budget: BudgetYear; year: number }) {
     <>
       <section
         aria-labelledby="year-total"
-        className="mt-8 overflow-hidden rounded-xl bg-gradient-to-br from-navy via-[#0b2364] to-[#122e7a] p-6 text-white shadow-md"
+        className="mt-8 overflow-hidden rounded-xl border border-t-4 border-border border-t-gold bg-card p-6 shadow-sm"
       >
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2
               id="year-total"
-              className="text-xs font-semibold tracking-wider text-white/60 uppercase"
+              className="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
             >
               {hasAhead ? `Full year ${year}, projected` : `Full year ${year}`}
             </h2>
-            <p className="mt-1 text-sm text-white/70">Balance on 31 December</p>
+            <p className="mt-1 text-sm text-muted-foreground">Balance on 31 December</p>
             <p
               className={cn(
                 "font-display text-5xl font-bold tabular-nums",
-                budget.closing < 0 ? "text-red-300" : "text-white",
+                budget.closing < 0 ? "text-ball" : "text-navy",
               )}
             >
               {budget.closing < 0 ? "−" : ""}
@@ -134,8 +134,8 @@ function BudgetView({ budget, year }: { budget: BudgetYear; year: number }) {
             className={cn(
               "flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold",
               budget.result >= 0
-                ? "bg-emerald-400/20 text-emerald-200"
-                : "bg-red-400/20 text-red-200",
+                ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                : "bg-red-50 text-ball ring-1 ring-red-200",
             )}
           >
             {budget.result >= 0 ? (
@@ -156,9 +156,20 @@ function BudgetView({ budget, year }: { budget: BudgetYear; year: number }) {
             ["Expenses", -budget.expense],
             ["Result", budget.result],
           ].map(([label, value]) => (
-            <div key={label} className="rounded-lg bg-white/10 px-4 py-3">
-              <dt className="text-xs text-white/60">{label}</dt>
-              <dd className="mt-0.5 text-xl font-semibold tabular-nums">
+            <div key={label} className="rounded-lg border border-border bg-secondary/50 px-4 py-3">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd
+                className={cn(
+                  "mt-0.5 text-xl font-semibold tabular-nums",
+                  label === "Balance on 1 January"
+                    ? Number(value) < 0
+                      ? "text-ball"
+                      : "text-navy"
+                    : Number(value) < 0
+                      ? "text-ball"
+                      : "text-emerald-700",
+                )}
+              >
                 {Number(value) < 0 ? "−" : label === "Income" || label === "Result" ? "+" : ""}
                 {formatMoney(Math.abs(Number(value)))}
               </dd>
@@ -167,14 +178,14 @@ function BudgetView({ budget, year }: { budget: BudgetYear; year: number }) {
         </dl>
 
         {hasActual && hasAhead && (
-          <p className="mt-4 text-sm text-white/70">
+          <p className="mt-4 text-sm text-muted-foreground">
             Recorded so far: {formatMoney(budget.actualIncome)} in,{" "}
             {formatMoney(budget.actualExpense)} out. Projected for the rest of the year:{" "}
             {formatMoney(budget.projectedIncome)} in, {formatMoney(budget.projectedExpense)} out.
           </p>
         )}
         {budget.lowest && budget.lowest.closing < 0 && (
-          <p className="mt-3 rounded-md bg-red-500/20 px-3 py-2 text-sm text-red-100">
+          <p className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-ball">
             The balance goes below zero: lowest in {monthName(budget.lowest.month)} at −
             {formatMoney(Math.abs(budget.lowest.closing))}.
           </p>
@@ -229,12 +240,12 @@ function MonthCard({ month: m }: { month: BudgetMonth }) {
   return (
     <li
       className={cn(
-        "flex flex-col rounded-xl border bg-card shadow-sm",
+        "flex flex-col rounded-xl border border-border bg-card shadow-sm",
         m.kind === "current" && "ring-2 ring-gold",
         m.kind === "actual" && "bg-secondary/40",
       )}
     >
-      <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
+      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
         <h3 className="font-display text-lg font-bold text-navy">{monthName(m.month)}</h3>
         <span
           className={cn(
@@ -269,7 +280,7 @@ function MonthCard({ month: m }: { month: BudgetMonth }) {
               </dd>
             </div>
           ))}
-        <div className="flex justify-between gap-2 border-t pt-1.5 font-semibold">
+        <div className="flex justify-between gap-2 border-t border-border pt-1.5 font-semibold">
           <dt>Result for the month</dt>
           <dd>
             <Signed value={m.result} />

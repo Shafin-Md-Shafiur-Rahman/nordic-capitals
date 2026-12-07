@@ -170,7 +170,7 @@ function SendReminderButton({
       }}
     >
       {!single && rows.length > 0 && (
-        <ul className="max-h-56 divide-y overflow-y-auto rounded-md border text-sm">
+        <ul className="max-h-56 divide-y divide-border overflow-y-auto rounded-md border border-border text-sm">
           {rows.map((r) => (
             <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2">
               <span className={r.email ? "" : "text-muted-foreground line-through"}>
