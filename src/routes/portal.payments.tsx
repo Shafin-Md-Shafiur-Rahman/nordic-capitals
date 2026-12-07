@@ -26,7 +26,7 @@ export function PaymentsPage() {
   if (isPending) return <p className="text-muted-foreground">Loading your payments…</p>;
   if (error) return <p role="alert">Couldn't load your payments: {error.message}</p>;
 
-  const totals = paymentTotals(data.charges, data.transactions);
+  const totals = paymentTotals(data.charges, data.transactions, { active: data.active });
 
   return (
     <section aria-labelledby="payments-title">

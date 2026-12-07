@@ -939,6 +939,70 @@ async function sendCommunication(
   return json({ sent, total: recipients.length, failed, noEmail: [...new Set(noEmail)] });
 }
 
+// ---------------------------------------------------------------------------
+// Contact form: an admin replies to a message by email.
+// ---------------------------------------------------------------------------
+
+async function contactReply(
+  caller: { id: string; email?: string },
+  messageId: unknown,
+  replyBody: unknown,
+) {
+  if (typeof messageId !== "string" || !UUID.test(messageId))
+    return json({ error: "That message was not found." }, 400);
+  const text = typeof replyBody === "string" ? replyBody.trim() : "";
+  if (!text) return json({ error: "Write the reply." }, 400);
+  if (text.length > 20_000) return json({ error: "The reply is too long." }, 400);
+
+  const { data: message } = await admin
+    .from("contact_messages")
+    .select("*")
+    .eq("id", messageId)
+    .maybeSingle();
+  if (!message) return json({ error: "That message was not found." }, 404);
+
+  const sender = await loadSender();
+  if (typeof sender === "string") return json({ error: sender }, 400);
+
+  const when = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Europe/Helsinki",
+  }).format(new Date(message.created_at));
+  const quoted = message.message
+    .split("\n")
+    .map((line: string) => `> ${line}`)
+    .join("\n");
+  const plain = `${text}\n\n---\nOn ${when}, ${message.name} wrote:\n${quoted}`;
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#1e293b">
+<div style="white-space:pre-wrap">${escapeHtml(text)}</div>
+<div style="margin-top:24px;padding-left:12px;border-left:3px solid #e2e8f0;color:#64748b;font-size:14px">
+<p style="margin:0 0 6px">On ${escapeHtml(when)}, ${escapeHtml(message.name)} wrote:</p>
+<div style="white-space:pre-wrap">${escapeHtml(message.message)}</div>
+</div></div>`;
+  const subject = `Re: ${message.subject || "Your message to Nordic Capitals"}`;
+
+  try {
+    await sender({ to: message.email, subject, html, text: plain });
+  } catch (error) {
+    console.error(error);
+    return json({ error: `The reply wasn't sent: ${errorText(error)}` }, 502);
+  }
+  await admin.from("contact_replies").insert({
+    message_id: message.id,
+    body: text,
+    sent_by: caller.id,
+    sent_by_email: caller.email ?? null,
+  });
+  if (!message.read_at)
+    await admin
+      .from("contact_messages")
+      .update({ read_at: new Date().toISOString() })
+      .eq("id", message.id);
+  return json({ sent: 1 });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -960,10 +1024,14 @@ Deno.serve(async (req) => {
           ? await callerCan(userId, "birthdays")
           : body.action === "communication_people" || body.action === "communication_send"
             ? await callerCan(userId, "communication")
-            : await callerCan(userId, "notifications");
+            : body.action === "contact_reply"
+              ? await callerCan(userId, "inbox")
+              : await callerCan(userId, "notifications");
     if (!allowed) return json({ error: "You don't have permission to send email." }, 403);
 
     switch (body.action) {
+      case "contact_reply":
+        return await contactReply(caller.user, body.messageId, body.body);
       case "communication_people":
         return json(await communicationPeople());
       case "communication_send":

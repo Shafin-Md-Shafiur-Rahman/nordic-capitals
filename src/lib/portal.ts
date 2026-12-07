@@ -30,7 +30,7 @@ export function myPaymentsQuery(playerId: string | null) {
     queryKey: ["portal", "payments", playerId],
     queryFn: async () => {
       const id = playerId ?? NONE;
-      const [charges, transactions, carryovers] = await Promise.all([
+      const [charges, transactions, carryovers, player] = await Promise.all([
         supabase
           .from("player_charges")
           .select("*")
@@ -47,16 +47,19 @@ export function myPaymentsQuery(playerId: string | null) {
           .select("id, from_year, amount")
           .eq("player_id", id)
           .order("from_year", { ascending: false }),
+        supabase.from("players").select("is_active").eq("id", id).maybeSingle(),
       ]);
       const c = unwrap(charges);
       const t = unwrap(transactions);
-      const totals = paymentTotals(c, t);
+      const active = unwrap(player)?.is_active ?? true;
+      const totals = paymentTotals(c, t, { active });
       return {
         charges: c,
         transactions: t,
         charged: totals.charged,
         paid: totals.paid,
         due: totals.owes,
+        active,
         carryovers: withRemaining(unwrap(carryovers), t),
       };
     },

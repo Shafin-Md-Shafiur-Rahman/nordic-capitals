@@ -11,6 +11,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
   MailPlus,
+  Inbox,
+  ListTodo,
   TrendingUp,
   Cake,
   HandCoins,
@@ -144,6 +146,20 @@ const nav = [
     label: "Communication",
     icon: MailPlus,
     access: "communication",
+    group: "People",
+  },
+  {
+    to: "/admin/inbox",
+    label: "Contact messages",
+    icon: Inbox,
+    access: "inbox",
+    group: "People",
+  },
+  {
+    to: "/admin/tasks",
+    label: "Work to do",
+    icon: ListTodo,
+    access: "tasks",
     group: "People",
   },
   {
@@ -535,17 +551,20 @@ function AdminError({ error, reset }: ErrorComponentProps) {
 }
 
 /**
- * Items waiting for an admin: new registrations and expense claims. Shown as a
- * count next to the menu entry. Refreshes every minute and after any change.
+ * Items waiting for an admin: new registrations, expense claims, unread contact
+ * messages and finished work waiting for review. Shown as a count next to the
+ * menu entry. Refreshes every minute and after any change.
  */
 function usePendingCounts(account: Account) {
   const registrations = canUse(account, "registrations");
   const claims = canUse(account, "expense_claims");
+  const inbox = canUse(account, "inbox");
+  const tasks = canUse(account, "tasks");
   return useQuery({
-    queryKey: ["pending-counts", registrations, claims],
+    queryKey: ["pending-counts", registrations, claims, inbox, tasks],
     refetchInterval: 60 * 1000,
     queryFn: async () => {
-      const [r, c] = await Promise.all([
+      const [r, c, m, t] = await Promise.all([
         registrations
           ? supabase
               .from("players")
@@ -558,10 +577,24 @@ function usePendingCounts(account: Account) {
               .select("id", { count: "exact", head: true })
               .eq("status", "pending")
           : null,
+        inbox
+          ? supabase
+              .from("contact_messages")
+              .select("id", { count: "exact", head: true })
+              .is("read_at", null)
+          : null,
+        tasks
+          ? supabase
+              .from("work_tasks")
+              .select("id", { count: "exact", head: true })
+              .eq("status", "done")
+          : null,
       ]);
       const counts: Record<string, number> = {};
       if (r?.count) counts["/admin/registrations"] = r.count;
       if (c?.count) counts["/admin/claims"] = c.count;
+      if (m?.count) counts["/admin/inbox"] = m.count;
+      if (t?.count) counts["/admin/tasks"] = t.count;
       return counts;
     },
   });

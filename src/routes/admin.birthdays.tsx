@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Cake, Clock, PartyPopper, Send } from "lucide-react";
-import { useState } from "react";
+import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
+import { Cake, Clock, PartyPopper, Pencil, Send, Trash2 } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import {
@@ -16,6 +16,7 @@ import {
   Badge,
   DataTable,
   Empty,
+  Field,
   FormDialog,
   LoadError,
   Loading,
@@ -27,6 +28,7 @@ import {
 } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { isSuperAdmin } from "@/lib/account";
 import { callFunction, describeError, unwrap } from "@/lib/admin";
 import { cn } from "@/lib/utils";
 
@@ -104,17 +106,21 @@ function BirthdaysPage() {
                 {page.data.missing.length} active{" "}
                 {page.data.missing.length === 1 ? "player has" : "players have"} no birthday
               </strong>{" "}
-              because their personal identity code is missing or not valid:{" "}
+              because their personal identity code is missing or not valid. Click a name to set it
+              by hand:{" "}
               {page.data.missing.map((p, i) => (
                 <span key={p.id}>
                   {i > 0 && ", "}
-                  <Link
-                    to="/admin/players/$playerId"
-                    params={{ playerId: p.id }}
-                    className="underline underline-offset-2"
-                  >
-                    {p.first_name} {p.last_name}
-                  </Link>
+                  <EditBirthdayButton
+                    playerId={p.id}
+                    name={`${p.first_name} ${p.last_name}`}
+                    date={null}
+                    trigger={
+                      <button type="button" className="underline underline-offset-2">
+                        {p.first_name} {p.last_name}
+                      </button>
+                    }
+                  />
                 </span>
               ))}
               .
@@ -262,7 +268,14 @@ function BirthdayTable({ rows, wishes }: { rows: UpcomingBirthday[]; wishes: Wis
                 <WishStatus wish={wish} />
               </td>
               <td className={`${td} text-right`}>
-                <SendWishButton birthday={b} alreadySent={wish?.status === "sent"} />
+                <div className="flex justify-end gap-1">
+                  <EditBirthdayButton
+                    playerId={b.player_id}
+                    name={`${b.first_name} ${b.last_name}`}
+                    date={b.date_of_birth}
+                  />
+                  <SendWishButton birthday={b} alreadySent={wish?.status === "sent"} />
+                </div>
               </td>
             </tr>
           );
@@ -334,6 +347,24 @@ function SendWishButton({
 }
 
 function WishLog({ wishes }: { wishes: Wish[] }) {
+  const { account } = useRouteContext({ from: "/admin" });
+  const superAdmin = isSuperAdmin(account);
+  const queryClient = useQueryClient();
+
+  async function remove(w: Wish) {
+    const name = w.players ? `${w.players.first_name} ${w.players.last_name}` : "this player";
+    if (
+      !window.confirm(
+        `Delete the ${w.year} wish record for ${name}? If it's still their birthday today, the automatic email could be sent again.`,
+      )
+    )
+      return;
+    const { error } = await supabase.from("birthday_wishes").delete().eq("id", w.id);
+    if (error) return toast.error(describeError(error));
+    await queryClient.invalidateQueries({ queryKey: ["birthdays-page"] });
+    toast.success("Record deleted");
+  }
+
   if (wishes.length === 0)
     return <Empty>No birthday emails sent yet. The first goes out at the next birthday.</Empty>;
   return (
@@ -349,6 +380,11 @@ function WishLog({ wishes }: { wishes: Wish[] }) {
           <th scope="col" className={th}>
             Status
           </th>
+          {superAdmin && (
+            <th scope="col" className={th}>
+              <span className="sr-only">Delete</span>
+            </th>
+          )}
         </tr>
       </thead>
       <tbody>
@@ -373,9 +409,86 @@ function WishLog({ wishes }: { wishes: Wish[] }) {
                 <span className="mt-1 block text-xs text-muted-foreground">{w.error}</span>
               )}
             </td>
+            {superAdmin && (
+              <td className={`${td} text-right`}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-destructive"
+                  onClick={() => remove(w)}
+                  aria-label="Delete this record"
+                >
+                  <Trash2 aria-hidden />
+                </Button>
+              </td>
+            )}
           </tr>
         ))}
       </tbody>
     </DataTable>
+  );
+}
+
+/** Sets a player's birthday by hand, or goes back to the personal code. */
+function EditBirthdayButton({
+  playerId,
+  name,
+  date,
+  trigger,
+}: {
+  playerId: string;
+  name: string;
+  date: string | null;
+  trigger?: ReactNode;
+}) {
+  const queryClient = useQueryClient();
+  const [fromCode, setFromCode] = useState(false);
+  return (
+    <FormDialog
+      title={`Birthday of ${name}`}
+      description="Birthdays normally come from the personal identity code. A date set here replaces it."
+      submitLabel="Save"
+      trigger={
+        trigger ?? (
+          <Button size="sm" variant="ghost">
+            <Pencil aria-hidden /> Edit
+            <span className="sr-only"> birthday of {name}</span>
+          </Button>
+        )
+      }
+      onSubmit={async (form) => {
+        const value = String(form.get("date") ?? "");
+        if (!fromCode && !value) return "Pick the date.";
+        const { error } = await supabase.rpc("set_player_birthday", {
+          p_player_id: playerId,
+          p_date: (fromCode ? null : value) as string,
+        });
+        if (error) return describeError(error);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["upcoming-birthdays"] }),
+          queryClient.invalidateQueries({ queryKey: ["birthdays-page"] }),
+        ]);
+        toast.success("Birthday saved");
+        return null;
+      }}
+    >
+      <Field
+        label="Birthday"
+        name="date"
+        type="date"
+        disabled={fromCode}
+        defaultValue={date ?? ""}
+        max={new Date().toISOString().slice(0, 10)}
+      />
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="size-4"
+          checked={fromCode}
+          onChange={(e) => setFromCode(e.target.checked)}
+        />
+        Take it from the personal identity code instead
+      </label>
+    </FormDialog>
   );
 }

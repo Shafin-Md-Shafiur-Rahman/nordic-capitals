@@ -365,7 +365,10 @@ function PaymentsTab({
 
   return (
     <div className="mt-4">
-      <PaymentSummary totals={paymentTotals(charges, transactions)} audience="admin">
+      <PaymentSummary
+        totals={paymentTotals(charges, transactions, { active: player.is_active })}
+        audience="admin"
+      >
         {carryovers.length > 0 && (
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {carryovers

@@ -5,6 +5,7 @@ import { Package, Receipt, UserRound, Wallet } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, formatMoney, formatReference, today } from "@/lib/admin";
+import { MyWorkToDo } from "@/components/work-tasks";
 import { myPaymentsQuery, myPlayerQuery } from "@/lib/portal";
 import { usePortalSubject } from "@/lib/portal-subject";
 
@@ -112,6 +113,7 @@ export function PortalHome() {
         )}
       </div>
 
+      <MyWorkToDo playerId={subject.playerId} readOnly={subject.readOnly} />
       <MyEquipment playerId={subject.playerId} />
     </div>
   );

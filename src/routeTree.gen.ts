@@ -34,6 +34,7 @@ import { Route as AdminCommunicationRouteImport } from './routes/admin.communica
 import { Route as AdminEventsRouteImport } from './routes/admin.events'
 import { Route as AdminFinanceRouteImport } from './routes/admin.finance'
 import { Route as AdminHomePicturesRouteImport } from './routes/admin.home-pictures'
+import { Route as AdminInboxRouteImport } from './routes/admin.inbox'
 import { Route as AdminLogisticsRouteImport } from './routes/admin.logistics'
 import { Route as AdminManagementRouteImport } from './routes/admin.management'
 import { Route as AdminMenuLinksRouteImport } from './routes/admin.menu-links'
@@ -47,6 +48,7 @@ import { Route as AdminRegistrationsRouteImport } from './routes/admin.registrat
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
 import { Route as AdminSubscriptionsRouteImport } from './routes/admin.subscriptions'
+import { Route as AdminTasksRouteImport } from './routes/admin.tasks'
 import { Route as AdminYearEndRouteImport } from './routes/admin.year-end'
 import { Route as FormsSlugRouteImport } from './routes/forms.$slug'
 import { Route as NewsSlugRouteImport } from './routes/news_.$slug'
@@ -187,6 +189,11 @@ const AdminHomePicturesRoute = AdminHomePicturesRouteImport.update({
   path: '/home-pictures',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminInboxRoute = AdminInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminLogisticsRoute = AdminLogisticsRouteImport.update({
   id: '/logistics',
   path: '/logistics',
@@ -250,6 +257,11 @@ const AdminSponsorsRoute = AdminSponsorsRouteImport.update({
 const AdminSubscriptionsRoute = AdminSubscriptionsRouteImport.update({
   id: '/subscriptions',
   path: '/subscriptions',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminTasksRoute = AdminTasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminYearEndRoute = AdminYearEndRouteImport.update({
@@ -348,6 +360,7 @@ export interface FileRoutesByFullPath {
   '/admin/events': typeof AdminEventsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/home-pictures': typeof AdminHomePicturesRoute
+  '/admin/inbox': typeof AdminInboxRoute
   '/admin/logistics': typeof AdminLogisticsRoute
   '/admin/management': typeof AdminManagementRoute
   '/admin/menu-links': typeof AdminMenuLinksRoute
@@ -361,6 +374,7 @@ export interface FileRoutesByFullPath {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
+  '/admin/tasks': typeof AdminTasksRoute
   '/admin/year-end': typeof AdminYearEndRoute
   '/forms/$slug': typeof FormsSlugRoute
   '/news/$slug': typeof NewsSlugRoute
@@ -400,6 +414,7 @@ export interface FileRoutesByTo {
   '/admin/events': typeof AdminEventsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/home-pictures': typeof AdminHomePicturesRoute
+  '/admin/inbox': typeof AdminInboxRoute
   '/admin/logistics': typeof AdminLogisticsRoute
   '/admin/management': typeof AdminManagementRoute
   '/admin/menu-links': typeof AdminMenuLinksRoute
@@ -413,6 +428,7 @@ export interface FileRoutesByTo {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
+  '/admin/tasks': typeof AdminTasksRoute
   '/admin/year-end': typeof AdminYearEndRoute
   '/forms/$slug': typeof FormsSlugRoute
   '/news/$slug': typeof NewsSlugRoute
@@ -455,6 +471,7 @@ export interface FileRoutesById {
   '/admin/events': typeof AdminEventsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/home-pictures': typeof AdminHomePicturesRoute
+  '/admin/inbox': typeof AdminInboxRoute
   '/admin/logistics': typeof AdminLogisticsRoute
   '/admin/management': typeof AdminManagementRoute
   '/admin/menu-links': typeof AdminMenuLinksRoute
@@ -468,6 +485,7 @@ export interface FileRoutesById {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
+  '/admin/tasks': typeof AdminTasksRoute
   '/admin/year-end': typeof AdminYearEndRoute
   '/forms/$slug': typeof FormsSlugRoute
   '/news_/$slug': typeof NewsSlugRoute
@@ -511,6 +529,7 @@ export interface FileRouteTypes {
     | '/admin/events'
     | '/admin/finance'
     | '/admin/home-pictures'
+    | '/admin/inbox'
     | '/admin/logistics'
     | '/admin/management'
     | '/admin/menu-links'
@@ -524,6 +543,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/sponsors'
     | '/admin/subscriptions'
+    | '/admin/tasks'
     | '/admin/year-end'
     | '/forms/$slug'
     | '/news/$slug'
@@ -563,6 +583,7 @@ export interface FileRouteTypes {
     | '/admin/events'
     | '/admin/finance'
     | '/admin/home-pictures'
+    | '/admin/inbox'
     | '/admin/logistics'
     | '/admin/management'
     | '/admin/menu-links'
@@ -576,6 +597,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/sponsors'
     | '/admin/subscriptions'
+    | '/admin/tasks'
     | '/admin/year-end'
     | '/forms/$slug'
     | '/news/$slug'
@@ -617,6 +639,7 @@ export interface FileRouteTypes {
     | '/admin/events'
     | '/admin/finance'
     | '/admin/home-pictures'
+    | '/admin/inbox'
     | '/admin/logistics'
     | '/admin/management'
     | '/admin/menu-links'
@@ -630,6 +653,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/sponsors'
     | '/admin/subscriptions'
+    | '/admin/tasks'
     | '/admin/year-end'
     | '/forms/$slug'
     | '/news_/$slug'
@@ -841,6 +865,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminHomePicturesRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/inbox': {
+      id: '/admin/inbox'
+      path: '/inbox'
+      fullPath: '/admin/inbox'
+      preLoaderRoute: typeof AdminInboxRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/logistics': {
       id: '/admin/logistics'
       path: '/logistics'
@@ -930,6 +961,13 @@ declare module '@tanstack/react-router' {
       path: '/subscriptions'
       fullPath: '/admin/subscriptions'
       preLoaderRoute: typeof AdminSubscriptionsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/tasks': {
+      id: '/admin/tasks'
+      path: '/tasks'
+      fullPath: '/admin/tasks'
+      preLoaderRoute: typeof AdminTasksRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/year-end': {
@@ -1046,6 +1084,7 @@ interface AdminRouteChildren {
   AdminEventsRoute: typeof AdminEventsRoute
   AdminFinanceRoute: typeof AdminFinanceRoute
   AdminHomePicturesRoute: typeof AdminHomePicturesRoute
+  AdminInboxRoute: typeof AdminInboxRoute
   AdminLogisticsRoute: typeof AdminLogisticsRoute
   AdminManagementRoute: typeof AdminManagementRoute
   AdminMenuLinksRoute: typeof AdminMenuLinksRoute
@@ -1059,6 +1098,7 @@ interface AdminRouteChildren {
   AdminReportsRoute: typeof AdminReportsRoute
   AdminSponsorsRoute: typeof AdminSponsorsRoute
   AdminSubscriptionsRoute: typeof AdminSubscriptionsRoute
+  AdminTasksRoute: typeof AdminTasksRoute
   AdminYearEndRoute: typeof AdminYearEndRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminFormsFormIdRoute: typeof AdminFormsFormIdRoute
@@ -1081,6 +1121,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminEventsRoute: AdminEventsRoute,
   AdminFinanceRoute: AdminFinanceRoute,
   AdminHomePicturesRoute: AdminHomePicturesRoute,
+  AdminInboxRoute: AdminInboxRoute,
   AdminLogisticsRoute: AdminLogisticsRoute,
   AdminManagementRoute: AdminManagementRoute,
   AdminMenuLinksRoute: AdminMenuLinksRoute,
@@ -1094,6 +1135,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminReportsRoute: AdminReportsRoute,
   AdminSponsorsRoute: AdminSponsorsRoute,
   AdminSubscriptionsRoute: AdminSubscriptionsRoute,
+  AdminTasksRoute: AdminTasksRoute,
   AdminYearEndRoute: AdminYearEndRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminFormsFormIdRoute: AdminFormsFormIdRoute,

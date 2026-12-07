@@ -377,6 +377,76 @@ export type Database = {
         };
         Relationships: [];
       };
+      contact_messages: {
+        Row: {
+          created_at: string;
+          email: string;
+          id: string;
+          message: string;
+          name: string;
+          phone: string | null;
+          read_at: string | null;
+          subject: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          email: string;
+          id?: string;
+          message: string;
+          name: string;
+          phone?: string | null;
+          read_at?: string | null;
+          subject?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          email?: string;
+          id?: string;
+          message?: string;
+          name?: string;
+          phone?: string | null;
+          read_at?: string | null;
+          subject?: string | null;
+        };
+        Relationships: [];
+      };
+      contact_replies: {
+        Row: {
+          body: string;
+          created_at: string;
+          id: string;
+          message_id: string;
+          sent_by: string | null;
+          sent_by_email: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          created_at?: string;
+          id?: string;
+          message_id: string;
+          sent_by?: string | null;
+          sent_by_email?: string | null;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          id?: string;
+          message_id?: string;
+          sent_by?: string | null;
+          sent_by_email?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "contact_replies_message_id_fkey";
+            columns: ["message_id"];
+            isOneToOne: false;
+            referencedRelation: "contact_messages";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       email_settings: {
         Row: {
           from_email: string | null;
@@ -1676,6 +1746,77 @@ export type Database = {
           },
         ];
       };
+      work_tasks: {
+        Row: {
+          assignee_player_id: string;
+          created_at: string;
+          created_by: string | null;
+          description: string | null;
+          done_at: string | null;
+          done_note: string | null;
+          due_date: string | null;
+          id: string;
+          management_member_id: string | null;
+          reviewed_at: string | null;
+          status: string;
+          title: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          assignee_player_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          done_at?: string | null;
+          done_note?: string | null;
+          due_date?: string | null;
+          id?: string;
+          management_member_id?: string | null;
+          reviewed_at?: string | null;
+          status?: string;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          assignee_player_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          done_at?: string | null;
+          done_note?: string | null;
+          due_date?: string | null;
+          id?: string;
+          management_member_id?: string | null;
+          reviewed_at?: string | null;
+          status?: string;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "work_tasks_assignee_player_id_fkey";
+            columns: ["assignee_player_id"];
+            isOneToOne: false;
+            referencedRelation: "player_balances";
+            referencedColumns: ["player_id"];
+          },
+          {
+            foreignKeyName: "work_tasks_assignee_player_id_fkey";
+            columns: ["assignee_player_id"];
+            isOneToOne: false;
+            referencedRelation: "players";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "work_tasks_management_member_id_fkey";
+            columns: ["management_member_id"];
+            isOneToOne: false;
+            referencedRelation: "management_members";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       expense_entries: {
@@ -1782,6 +1923,10 @@ export type Database = {
         Returns: number;
       };
       check_cron_secret: { Args: { p_secret: string }; Returns: boolean };
+      complete_work_task: {
+        Args: { p_note: string; p_task_id: string };
+        Returns: undefined;
+      };
       email_secret_for_sending: {
         Args: { p_provider: Database["public"]["Enums"]["email_provider"] };
         Returns: string;
@@ -1813,6 +1958,10 @@ export type Database = {
         Returns: undefined;
       };
       set_my_photo: { Args: { p_path: string }; Returns: string };
+      set_player_birthday: {
+        Args: { p_date: string; p_player_id: string };
+        Returns: string;
+      };
       set_player_subscription: {
         Args: {
           p_end_month?: string;
@@ -1821,6 +1970,16 @@ export type Database = {
           p_subscription_id: string;
         };
         Returns: number;
+      };
+      submit_contact_message: {
+        Args: {
+          p_email: string;
+          p_message: string;
+          p_name: string;
+          p_phone: string;
+          p_subject: string;
+        };
+        Returns: string;
       };
       submit_form: {
         Args: { p_answers: Json; p_form_id: string };
