@@ -89,9 +89,10 @@ function ForgotPassword({
         </div>
         <h1 className="mt-4 text-3xl text-navy">Check your email</h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">
-          If <strong className="text-foreground">{sentTo}</strong> has a Nordic Capitals account,
-          we've sent it a link to choose a new password. The link works once and expires after 24
-          hours. Check your spam folder if it doesn't arrive in a few minutes.
+          We've sent an email to <strong className="text-foreground">{sentTo}</strong>. If the
+          address has a Nordic Capitals account, it has a link to choose a new password; the link
+          works once and expires after 24 hours. Check your spam folder if it doesn't arrive in a
+          few minutes.
         </p>
         <Button type="button" variant="secondary" className="mt-8 h-11 w-full" onClick={onBack}>
           <ArrowLeft aria-hidden /> Back to sign in

@@ -1746,16 +1746,66 @@ export type Database = {
           },
         ];
       };
+      work_task_assignees: {
+        Row: {
+          management_member_id: string | null;
+          player_id: string;
+          task_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          management_member_id?: string | null;
+          player_id: string;
+          task_id: string;
+        };
+        Update: {
+          management_member_id?: string | null;
+          player_id?: string;
+          task_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "work_task_assignees_management_member_id_fkey";
+            columns: ["management_member_id"];
+            isOneToOne: false;
+            referencedRelation: "management_members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "work_task_assignees_player_id_fkey";
+            columns: ["player_id"];
+            isOneToOne: false;
+            referencedRelation: "player_balances";
+            referencedColumns: ["player_id"];
+          },
+          {
+            foreignKeyName: "work_task_assignees_player_id_fkey";
+            columns: ["player_id"];
+            isOneToOne: false;
+            referencedRelation: "players";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "work_task_assignees_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "work_tasks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       work_tasks: {
         Row: {
-          assignee_player_id: string;
+          assignee_player_id: string | null;
           created_at: string;
           created_by: string | null;
           description: string | null;
           done_at: string | null;
+          done_by: string | null;
           done_note: string | null;
           due_date: string | null;
           id: string;
+          is_group: boolean;
           management_member_id: string | null;
           reviewed_at: string | null;
           status: string;
@@ -1764,14 +1814,16 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
-          assignee_player_id: string;
+          assignee_player_id?: string | null;
           created_at?: string;
           created_by?: string | null;
           description?: string | null;
           done_at?: string | null;
+          done_by?: string | null;
           done_note?: string | null;
           due_date?: string | null;
           id?: string;
+          is_group?: boolean;
           management_member_id?: string | null;
           reviewed_at?: string | null;
           status?: string;
@@ -1779,14 +1831,16 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
-          assignee_player_id?: string;
+          assignee_player_id?: string | null;
           created_at?: string;
           created_by?: string | null;
           description?: string | null;
           done_at?: string | null;
+          done_by?: string | null;
           done_note?: string | null;
           due_date?: string | null;
           id?: string;
+          is_group?: boolean;
           management_member_id?: string | null;
           reviewed_at?: string | null;
           status?: string;
@@ -1804,6 +1858,20 @@ export type Database = {
           {
             foreignKeyName: "work_tasks_assignee_player_id_fkey";
             columns: ["assignee_player_id"];
+            isOneToOne: false;
+            referencedRelation: "players";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "work_tasks_done_by_fkey";
+            columns: ["done_by"];
+            isOneToOne: false;
+            referencedRelation: "player_balances";
+            referencedColumns: ["player_id"];
+          },
+          {
+            foreignKeyName: "work_tasks_done_by_fkey";
+            columns: ["done_by"];
             isOneToOne: false;
             referencedRelation: "players";
             referencedColumns: ["id"];
@@ -1944,6 +2012,22 @@ export type Database = {
           p_payment_receipt_path?: string;
         };
         Returns: string;
+      };
+      player_work_tasks: {
+        Args: { p_player_id: string };
+        Returns: {
+          created_at: string;
+          description: string;
+          done_at: string;
+          done_by_name: string;
+          done_note: string;
+          due_date: string;
+          id: string;
+          is_group: boolean;
+          members: Json;
+          status: string;
+          title: string;
+        }[];
       };
       reject_registration: { Args: { p_player_id: string }; Returns: undefined };
       set_best_achievement: {

@@ -42,6 +42,12 @@ const placeholders = [
   ["iban", "Club IBAN"],
   ["bic", "Club BIC"],
   ["sign_in_link", "Sign-in link (only in the Sign-in link email)"],
+  ["task_title", "Task title (only in the Task assigned email)"],
+  ["task_description", "Task description (Task assigned email)"],
+  ["task_due_date", "Task due date (Task assigned email)"],
+  ["task_type", "Individual task or Group task (Task assigned email)"],
+  ["task_members", "Other group members (Task assigned email)"],
+  ["portal_link", "Link to the player page (Task assigned email)"],
 ] as const;
 
 function useNotificationData() {
@@ -271,6 +277,9 @@ const builtInPurposes = new Set([
   "registration_received",
   "registration_approved",
   "sign_in_link",
+  "password_reset",
+  "birthday",
+  "work_task_assigned",
 ]);
 
 const starterHtml = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#0d1b33;max-width:560px">
