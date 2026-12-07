@@ -128,21 +128,79 @@ export type Database = {
           },
         ];
       };
+      birthday_reminders: {
+        Row: {
+          attempts: number;
+          birthday: string;
+          created_at: string;
+          error: string | null;
+          id: string;
+          player_id: string;
+          recipient_email: string;
+          recipient_name: string | null;
+          sent_at: string | null;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          birthday: string;
+          created_at?: string;
+          error?: string | null;
+          id?: string;
+          player_id: string;
+          recipient_email: string;
+          recipient_name?: string | null;
+          sent_at?: string | null;
+          status?: string;
+        };
+        Update: {
+          attempts?: number;
+          birthday?: string;
+          created_at?: string;
+          error?: string | null;
+          id?: string;
+          player_id?: string;
+          recipient_email?: string;
+          recipient_name?: string | null;
+          sent_at?: string | null;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "birthday_reminders_player_id_fkey";
+            columns: ["player_id"];
+            isOneToOne: false;
+            referencedRelation: "player_balances";
+            referencedColumns: ["player_id"];
+          },
+          {
+            foreignKeyName: "birthday_reminders_player_id_fkey";
+            columns: ["player_id"];
+            isOneToOne: false;
+            referencedRelation: "players";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       birthday_settings: {
         Row: {
           auto_send: boolean;
           id: number;
+          remind_management: boolean;
           updated_at: string;
         };
         ComputedFields: never;
         Insert: {
           auto_send?: boolean;
           id?: number;
+          remind_management?: boolean;
           updated_at?: string;
         };
         Update: {
           auto_send?: boolean;
           id?: number;
+          remind_management?: boolean;
           updated_at?: string;
         };
         Relationships: [];
@@ -1539,6 +1597,40 @@ export type Database = {
           },
         ];
       };
+      push_subscriptions: {
+        Row: {
+          auth: string;
+          created_at: string;
+          endpoint: string;
+          id: string;
+          last_success_at: string | null;
+          p256dh: string;
+          user_agent: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          auth: string;
+          created_at?: string;
+          endpoint: string;
+          id?: string;
+          last_success_at?: string | null;
+          p256dh: string;
+          user_agent?: string | null;
+          user_id: string;
+        };
+        Update: {
+          auth?: string;
+          created_at?: string;
+          endpoint?: string;
+          id?: string;
+          last_success_at?: string | null;
+          p256dh?: string;
+          user_agent?: string | null;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       role_module_access: {
         Row: {
           allowed: boolean;
@@ -2029,7 +2121,28 @@ export type Database = {
           title: string;
         }[];
       };
+      push_keys: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          private_key: string;
+          public_key: string;
+        }[];
+      };
+      push_public_key: { Args: Record<PropertyKey, never>; Returns: string };
       reject_registration: { Args: { p_player_id: string }; Returns: undefined };
+      save_push_keys: {
+        Args: { p_private: string; p_public: string };
+        Returns: undefined;
+      };
+      save_push_subscription: {
+        Args: {
+          p_auth: string;
+          p_endpoint: string;
+          p_p256dh: string;
+          p_user_agent: string;
+        };
+        Returns: undefined;
+      };
       set_best_achievement: {
         Args: { p_achievement_id: string };
         Returns: undefined;
@@ -2100,6 +2213,7 @@ export type Database = {
         Args: { p_module: string; p_user: string };
         Returns: boolean;
       };
+      users_with_module: { Args: { p_module: string }; Returns: string[] };
     };
     Enums: {
       app_role: "super_admin" | "admin" | "player";

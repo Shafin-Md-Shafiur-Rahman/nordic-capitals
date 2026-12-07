@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
 
 import { BirthdayCard } from "@/components/admin/birthdays";
+import { PushPrompt } from "@/components/PushNotifications";
 import { DoneTasksCard } from "@/components/work-tasks";
 import { categoryColors, DonutChart } from "@/components/admin/DonutChart";
 import {
@@ -93,6 +94,14 @@ function DashboardPage() {
   return (
     <div className="max-w-5xl">
       <PageHeader title="Dashboard" description={`Club finances for ${year}.`} />
+
+      <PushPrompt
+        accountLink={
+          <Link to="/admin/account" className="font-semibold underline underline-offset-4">
+            Show me how
+          </Link>
+        }
+      />
 
       <div className="mt-8">
         <BirthdayCard linkToPage={canUse(account, "birthdays")} />

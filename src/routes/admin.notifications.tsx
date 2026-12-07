@@ -48,6 +48,9 @@ const placeholders = [
   ["task_type", "Individual task or Group task (Task assigned email)"],
   ["task_members", "Other group members (Task assigned email)"],
   ["portal_link", "Link to the player page (Task assigned email)"],
+  ["player_name", "Birthday person's full name (Birthday reminder email)"],
+  ["birthday_date", "The birthday, e.g. Tuesday 15 December (Birthday reminder email)"],
+  ["turning", "Age they turn (Birthday reminder email)"],
 ] as const;
 
 function useNotificationData() {
@@ -280,6 +283,7 @@ const builtInPurposes = new Set([
   "password_reset",
   "birthday",
   "work_task_assigned",
+  "birthday_reminder",
 ]);
 
 const starterHtml = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#0d1b33;max-width:560px">

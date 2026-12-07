@@ -18,6 +18,8 @@ const staticPages = [
   "/about",
   "/contact",
   "/signin",
+  // Where the installed app opens; it forwards to the player page or dashboard.
+  "/app",
   // These contain only an empty shell. The dashboard loads in the browser after sign-in.
   "/admin",
   "/admin/account",

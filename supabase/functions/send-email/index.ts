@@ -30,6 +30,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2.49.8";
 import nodemailer from "npm:nodemailer@6.9.16";
+import webpush from "npm:web-push@3.6.7";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -728,6 +729,17 @@ async function sendBirthdayWishes(players: BirthdayPlayer[], automatic: boolean)
         .eq("player_id", p.id)
         .eq("year", today.year);
       sent++;
+      const { data: account } = await admin
+        .from("players")
+        .select("user_id")
+        .eq("id", p.id)
+        .maybeSingle();
+      await sendPush([account?.user_id], {
+        title: `Happy birthday, ${p.first_name}! 🎂`,
+        body: "Everyone at Nordic Capitals wishes you a wonderful day.",
+        url: "/portal",
+        tag: `birthday-${p.id}-${today.year}`,
+      });
     } catch (error) {
       console.error(error);
       const message = errorText(error);
@@ -750,11 +762,18 @@ async function birthdayRun(secret: string | null) {
 
   const { data: settings } = await admin
     .from("birthday_settings")
-    .select("auto_send")
+    .select("auto_send, remind_management")
     .eq("id", 1)
     .single();
-  if (!settings?.auto_send) return json({ sent: 0, off: true });
 
+  const reminders = settings?.remind_management
+    ? await sendBirthdayReminders().catch((error) => {
+        console.error("birthday reminders failed", error);
+        return { reminders: 0, error: errorText(error) };
+      })
+    : { reminders: 0, off: true };
+
+  if (!settings?.auto_send) return json({ sent: 0, off: true, reminders });
   const today = helsinkiToday();
   const { data: players, error } = await admin
     .from("players")
@@ -764,9 +783,9 @@ async function birthdayRun(secret: string | null) {
     .not("date_of_birth", "is", null);
   if (error) throw error;
   const due = (players ?? []).filter((p) => hasBirthdayOn(p.date_of_birth!, today));
-  if (due.length === 0) return json({ sent: 0 });
+  if (due.length === 0) return json({ sent: 0, reminders });
   const result = await sendBirthdayWishes(due, true);
-  return json(result, "error" in result ? 400 : 200);
+  return json({ ...result, reminders }, "error" in result ? 400 : 200);
 }
 
 /** An admin sends the wish now, from the Birthdays page. */
@@ -1044,7 +1063,7 @@ async function taskAssigned(taskIds: unknown, siteUrl: unknown) {
     admin
       .from("work_tasks")
       .select(
-        "id, title, description, due_date, is_group, work_task_assignees(player_id, players(first_name, last_name, email), management_members(role))",
+        "id, title, description, due_date, is_group, work_task_assignees(player_id, players(first_name, last_name, email, user_id), management_members(role))",
       )
       .in("id", ids),
     admin
@@ -1077,8 +1096,18 @@ async function taskAssigned(taskIds: unknown, siteUrl: unknown) {
       firstName: (a.players?.first_name ?? "") as string,
       name: `${a.players?.first_name ?? ""} ${a.players?.last_name ?? ""}`.trim(),
       email: (a.players?.email ?? null) as string | null,
+      userId: (a.players?.user_id ?? null) as string | null,
       role: (a.management_members?.role ?? null) as string | null,
     }));
+    await sendPush(
+      members.map((m) => m.userId),
+      {
+        title: task.is_group ? "New group task" : "New task for you",
+        body: task.title + (task.due_date ? ` · due ${task.due_date}` : ""),
+        url: "/portal",
+        tag: `task-${task.id}`,
+      },
+    );
     for (const person of members) {
       if (!person.email || !EMAIL.test(person.email)) {
         skipped.push(person.name);
@@ -1124,6 +1153,313 @@ async function taskAssigned(taskIds: unknown, siteUrl: unknown) {
   return json({ sent, skipped, failed });
 }
 
+// ---------------------------------------------------------------------------
+// Push notifications (Web Push) to the apps and browsers people turned them on
+// in. The key pair is created on first use and kept in private.app_secrets.
+// ---------------------------------------------------------------------------
+
+type PushMessage = { title: string; body: string; url?: string; tag?: string };
+
+function base64Url(bytes: Uint8Array) {
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromBase64Url(value: string) {
+  const padded = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(padded + "=".repeat((4 - (padded.length % 4)) % 4));
+  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+}
+
+let pushKeys: { publicKey: string; privateKey: string } | null = null;
+
+async function loadPushKeys() {
+  if (pushKeys) return pushKeys;
+  const read = async () => {
+    const { data, error } = await admin.rpc("push_keys");
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    return row?.public_key && row?.private_key
+      ? { publicKey: row.public_key as string, privateKey: row.private_key as string }
+      : null;
+  };
+  let keys = await read();
+  if (!keys) {
+    const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+      "sign",
+      "verify",
+    ]);
+    const jwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
+    const publicKey = base64Url(
+      new Uint8Array([4, ...fromBase64Url(jwk.x!), ...fromBase64Url(jwk.y!)]),
+    );
+    const { error } = await admin.rpc("save_push_keys", {
+      p_public: publicKey,
+      p_private: jwk.d!,
+    });
+    if (error) throw error;
+    // Another request may have saved its pair first; use whatever is stored.
+    keys = await read();
+  }
+  if (!keys) throw new Error("Push keys missing");
+  pushKeys = keys;
+  return keys;
+}
+
+/** Sends to every device the users turned notifications on in. Never throws. */
+async function sendPush(userIds: (string | null | undefined)[], message: PushMessage) {
+  const ids = [...new Set(userIds.filter((id): id is string => !!id))];
+  if (!ids.length) return 0;
+  try {
+    const { data: subs, error } = await admin
+      .from("push_subscriptions")
+      .select("id, endpoint, p256dh, auth")
+      .in("user_id", ids);
+    if (error) throw error;
+    if (!subs?.length) return 0;
+    const keys = await loadPushKeys();
+    const payload = JSON.stringify({ url: "/", ...message });
+    let delivered = 0;
+    await Promise.all(
+      subs.map(async (sub) => {
+        try {
+          await webpush.sendNotification(
+            { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+            payload,
+            {
+              TTL: 24 * 60 * 60,
+              vapidDetails: {
+                subject: "https://nordiccapitals.fi",
+                publicKey: keys.publicKey,
+                privateKey: keys.privateKey,
+              },
+            },
+          );
+          delivered++;
+          await admin
+            .from("push_subscriptions")
+            .update({ last_success_at: new Date().toISOString() })
+            .eq("id", sub.id);
+        } catch (error) {
+          const status = (error as { statusCode?: number }).statusCode;
+          // The device unsubscribed or the app was removed.
+          if (status === 404 || status === 410)
+            await admin.from("push_subscriptions").delete().eq("id", sub.id);
+          else console.error("push not sent", status, errorText(error));
+        }
+      }),
+    );
+    return delivered;
+  } catch (error) {
+    console.error("push failed", errorText(error));
+    return 0;
+  }
+}
+
+async function pushTest(userId: string) {
+  const delivered = await sendPush([userId], {
+    title: "Nordic Capitals",
+    body: "Notifications are working on this device. 🏏",
+    url: "/",
+    tag: "test",
+  });
+  return json({ delivered });
+}
+
+/** Called by the database when a contact message arrives. */
+async function contactPush(secret: string | null, messageId: unknown) {
+  if (!secret) return json({ error: "Not allowed." }, 401);
+  const { data: ok } = await admin.rpc("check_cron_secret", { p_secret: secret });
+  if (ok !== true) return json({ error: "Not allowed." }, 401);
+  if (typeof messageId !== "string" || !UUID.test(messageId))
+    return json({ error: "That message was not found." }, 400);
+  const { data: message } = await admin
+    .from("contact_messages")
+    .select("name, subject, message")
+    .eq("id", messageId)
+    .maybeSingle();
+  if (!message) return json({ delivered: 0 });
+  const { data: users } = await admin.rpc("users_with_module", { p_module: "inbox" });
+  const delivered = await sendPush((users ?? []) as string[], {
+    title: `New message from ${message.name}`,
+    body: (message.subject ? `${message.subject}: ` : "") + message.message.slice(0, 140),
+    url: "/admin/inbox",
+    tag: `contact-${messageId}`,
+  });
+  return json({ delivered });
+}
+
+// ---------------------------------------------------------------------------
+// Birthday reminders: the day before, every management member except the
+// birthday person gets an email (and a push notification).
+// ---------------------------------------------------------------------------
+
+function helsinkiTomorrow() {
+  const t = helsinkiToday();
+  const d = new Date(Date.UTC(t.year, t.month - 1, t.day + 1));
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
+}
+
+async function claimReminder(playerId: string, birthday: string, email: string, name: string) {
+  const { error } = await admin.from("birthday_reminders").insert({
+    player_id: playerId,
+    birthday,
+    recipient_email: email,
+    recipient_name: name,
+  });
+  if (!error) return true;
+  if (error.code !== "23505") throw error;
+  const { data: row } = await admin
+    .from("birthday_reminders")
+    .select("id, status, attempts, created_at")
+    .eq("player_id", playerId)
+    .eq("birthday", birthday)
+    .eq("recipient_email", email)
+    .single();
+  if (!row) return false;
+  const stuck =
+    row.status === "sending" && Date.now() - new Date(row.created_at).getTime() > STUCK_MS;
+  const retry = row.status === "failed" && row.attempts < MAX_BIRTHDAY_ATTEMPTS;
+  if (!stuck && !retry) return false;
+  const { data: claimed } = await admin
+    .from("birthday_reminders")
+    .update({
+      status: "sending",
+      attempts: row.attempts + 1,
+      error: null,
+      created_at: new Date().toISOString(),
+    })
+    .eq("id", row.id)
+    .eq("status", row.status)
+    .select("id");
+  return (claimed ?? []).length > 0;
+}
+
+async function sendBirthdayReminders() {
+  const tomorrow = helsinkiTomorrow();
+  const birthday = `${tomorrow.year}-${String(tomorrow.month).padStart(2, "0")}-${String(tomorrow.day).padStart(2, "0")}`;
+  const [{ data: players, error }, { data: board, error: boardError }, { data: template }] =
+    await Promise.all([
+      admin
+        .from("players")
+        .select("id, first_name, last_name, email, date_of_birth")
+        .eq("status", "approved")
+        .eq("is_active", true)
+        .not("date_of_birth", "is", null),
+      admin
+        .from("management_members")
+        .select("name, email, player_id, players(first_name, email, user_id, is_active)"),
+      admin
+        .from("message_templates")
+        .select("subject, body, body_html")
+        .eq("channel", "email")
+        .eq("purpose", "birthday_reminder")
+        .maybeSingle(),
+    ]);
+  if (error) throw error;
+  if (boardError) throw boardError;
+  const due = (players ?? []).filter((p) => hasBirthdayOn(p.date_of_birth!, tomorrow));
+  if (!due.length) return { reminders: 0 };
+  if (!template?.subject)
+    return { reminders: 0, error: "The Birthday reminder template is missing." };
+
+  // One entry per person, even if they hold several board roles.
+  type Member = {
+    playerId: string | null;
+    firstName: string;
+    email: string;
+    userId: string | null;
+  };
+  const members = new Map<string, Member>();
+  for (const m of board ?? []) {
+    // deno-lint-ignore no-explicit-any
+    const player = (m as any).players as {
+      first_name: string;
+      email: string | null;
+      user_id: string | null;
+      is_active: boolean;
+    } | null;
+    if (player && !player.is_active) continue;
+    const email = (m.email || player?.email || "").trim().toLowerCase();
+    if (!EMAIL.test(email)) continue;
+    const key = m.player_id ?? email;
+    if (members.has(key)) continue;
+    members.set(key, {
+      playerId: m.player_id,
+      firstName: player?.first_name || m.name.split(" ")[0] || "there",
+      email,
+      userId: player?.user_id ?? null,
+    });
+  }
+
+  const sender = await loadSender();
+  if (typeof sender === "string") return { reminders: 0, error: sender };
+  const dateText = new Intl.DateTimeFormat("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${birthday}T00:00:00Z`));
+
+  let reminders = 0;
+  const failed: string[] = [];
+  for (const p of due) {
+    const playerName = `${p.first_name} ${p.last_name}`;
+    const playerEmail = (p.email ?? "").trim().toLowerCase();
+    const turning = String(tomorrow.year - Number(p.date_of_birth!.slice(0, 4)));
+    const pushTo: (string | null)[] = [];
+    for (const member of members.values()) {
+      // The birthday person doesn't get a reminder about their own birthday.
+      if (member.playerId === p.id || (playerEmail && member.email === playerEmail)) continue;
+      if (!(await claimReminder(p.id, birthday, member.email, member.firstName))) continue;
+      const values: Record<string, string> = {
+        first_name: member.firstName,
+        player_name: playerName,
+        player_first_name: p.first_name,
+        birthday_date: dateText,
+        turning,
+      };
+      const html = template.body_html
+        ? fill(template.body_html, values, true)
+        : `<div style="white-space:pre-wrap;font-family:Arial,Helvetica,sans-serif">${fill(escapeHtml(template.body), values, false)}</div>`;
+      const text = template.body ? fill(template.body, values, false) : htmlToText(html);
+      try {
+        await sender({
+          to: member.email,
+          subject: fill(template.subject, values, false),
+          html,
+          text,
+        });
+        await admin
+          .from("birthday_reminders")
+          .update({ status: "sent", sent_at: new Date().toISOString(), error: null })
+          .eq("player_id", p.id)
+          .eq("birthday", birthday)
+          .eq("recipient_email", member.email);
+        reminders++;
+        pushTo.push(member.userId);
+      } catch (error) {
+        console.error(error);
+        await admin
+          .from("birthday_reminders")
+          .update({ status: "failed", error: errorText(error).slice(0, 500) })
+          .eq("player_id", p.id)
+          .eq("birthday", birthday)
+          .eq("recipient_email", member.email);
+        failed.push(member.email);
+      }
+    }
+    await sendPush(pushTo, {
+      title: "Birthday tomorrow 🎂",
+      body: `${playerName} turns ${turning} tomorrow. Don't forget to wish them!`,
+      url: "/admin/birthdays",
+      tag: `birthday-reminder-${p.id}-${birthday}`,
+    });
+  }
+  return { reminders, failed };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -1133,11 +1469,15 @@ Deno.serve(async (req) => {
     if (body.action === "registration_received") return await registrationReceived(body.email);
     if (body.action === "password_reset") return await passwordReset(body.email, body.siteUrl);
     if (body.action === "birthday_run") return await birthdayRun(req.headers.get("x-cron-secret"));
+    if (body.action === "contact_push")
+      return await contactPush(req.headers.get("x-cron-secret"), body.messageId);
 
     const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
     const { data: caller, error: callerError } = await admin.auth.getUser(token);
     if (callerError || !caller.user) return json({ error: "Sign in again." }, 401);
     const userId = caller.user.id;
+    if (body.action === "push_test") return await pushTest(userId);
+    if (body.action === "push_key") return json({ publicKey: (await loadPushKeys()).publicKey });
     const allowed =
       body.action === "send_template"
         ? await callerMaySendTemplate(userId, body.templateId)
