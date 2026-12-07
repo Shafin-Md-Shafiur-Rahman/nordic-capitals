@@ -10,18 +10,30 @@ type TransactionRow = { amount: number | string; kind: string; paid_on: string }
 export function paymentTotals(
   charges: ChargeRow[],
   transactions: TransactionRow[],
-  asOf = today(),
+  { asOf = today(), active = true }: { asOf?: string; active?: boolean } = {},
 ) {
   const sum = (rows: { amount: number | string }[]) =>
     rows.reduce((total, row) => total + Number(row.amount), 0);
   const chargesSoFar = charges.filter((c) => (c.charge_month ?? c.created_at.slice(0, 10)) <= asOf);
   const tx = transactions.filter((t) => t.paid_on <= asOf);
   const of = (...kinds: string[]) => tx.filter((t) => kinds.includes(t.kind));
-  const charged = sum(chargesSoFar);
+  const allCharged = sum(chargesSoFar);
   const paid = sum(of("monthly_payment", "one_time_payment"));
+  // An inactive player's unpaid charges don't count; what they paid still does.
+  const charged = active ? allCharged : Math.min(allCharged, paid);
+  const notCounted = allCharged - charged;
   const loaned = sum(of("loan"));
   const repaid = sum(of("loan_repayment"));
-  return { asOf, charged, paid, loaned, repaid, owes: charged - paid, loanLeft: loaned - repaid };
+  return {
+    asOf,
+    charged,
+    paid,
+    loaned,
+    repaid,
+    owes: charged - paid,
+    loanLeft: loaned - repaid,
+    notCounted,
+  };
 }
 
 export type PaymentTotals = ReturnType<typeof paymentTotals>;
@@ -43,6 +55,13 @@ export function PaymentSummary({
   return (
     <div>
       <NetBalance loanLeft={loanLeft} owes={owes} you={you} asOf={totals.asOf} />
+
+      {totals.notCounted > 0.005 && (
+        <p className="mt-3 rounded-md border border-border bg-secondary/60 p-3 text-sm text-muted-foreground">
+          {you ? "You're" : "The player is"} inactive, so {formatMoney(totals.notCounted)} of unpaid
+          charges isn't counted. Only what {you ? "you" : "they"} already paid counts.
+        </p>
+      )}
 
       {children}
 

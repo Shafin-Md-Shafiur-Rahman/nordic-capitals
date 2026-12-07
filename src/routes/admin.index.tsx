@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
 
 import { BirthdayCard } from "@/components/admin/birthdays";
+import { DoneTasksCard } from "@/components/work-tasks";
 import { categoryColors, DonutChart } from "@/components/admin/DonutChart";
 import {
   DataTable,
@@ -95,6 +96,7 @@ function DashboardPage() {
 
       <div className="mt-8">
         <BirthdayCard linkToPage={canUse(account, "birthdays")} />
+        {canUse(account, "tasks") && <DoneTasksCard />}
       </div>
 
       {isPending ? (
