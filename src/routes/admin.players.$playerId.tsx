@@ -73,7 +73,7 @@ function usePlayer(playerId: string) {
             .order("created_at", { ascending: false }),
           supabase
             .from("subscription_members")
-            .select("start_month, subscriptions(id, name, amount, status)")
+            .select("start_month, end_month, subscriptions(id, name, amount, status)")
             .eq("player_id", playerId),
           supabase.from("subscriptions").select("id, name, amount, status").order("name"),
           supabase
@@ -89,7 +89,11 @@ function usePlayer(playerId: string) {
         transactions: unwrap(transactions),
         subscriptions: unwrap(memberships)
           .filter((m) => m.subscriptions !== null)
-          .map((m) => ({ ...m.subscriptions!, start_month: m.start_month })),
+          .map((m) => ({
+            ...m.subscriptions!,
+            start_month: m.start_month,
+            end_month: m.end_month,
+          })),
         plans: unwrap(plans),
         carryovers: unwrap(carryovers),
       };
@@ -195,6 +199,19 @@ function ProfileTab({
     ["Phone", player.phone],
     ["WhatsApp", player.whatsapp],
     ["Suomi Sports ID", player.suomi_sports_id],
+    [
+      "Birthday",
+      player.date_of_birth
+        ? `${new Intl.DateTimeFormat("en-GB", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC",
+          }).format(
+            new Date(`${player.date_of_birth}T00:00:00Z`),
+          )}${player.birth_date_manual ? " (set by hand)" : ""}`
+        : null,
+    ],
     [
       "SSN",
       player.ssn && (
@@ -368,7 +385,7 @@ function PaymentsTab({
             : subscriptions
                 .map(
                   (s) =>
-                    `${s.name} (${formatMoney(s.amount)}/month from ${formatMonth(s.start_month)}${s.status === "active" ? "" : `, ${s.status}`})`,
+                    `${s.name} (${formatMoney(s.amount)}/month from ${formatMonth(s.start_month)}${s.end_month ? ` to ${formatMonth(s.end_month)}` : ""}${s.status === "active" ? "" : `, ${s.status}`})`,
                 )
                 .join(", ")}
           . Earlier charges and payments stay below when the plan changes.
@@ -377,6 +394,8 @@ function PaymentsTab({
           playerId={player.id}
           plans={data.plans}
           currentId={subscriptions[0]?.id ?? null}
+          currentStart={subscriptions[0]?.start_month ?? null}
+          currentEnd={subscriptions[0]?.end_month ?? null}
         />
       </div>
 
@@ -543,16 +562,23 @@ function ChangePlanButton({
   playerId,
   plans,
   currentId,
+  currentStart,
+  currentEnd,
 }: {
   playerId: string;
   plans: PlayerData["plans"];
   currentId: string | null;
+  currentStart: string | null;
+  currentEnd: string | null;
 }) {
   const queryClient = useQueryClient();
+  const [planId, setPlanId] = useState(currentId ?? "");
+  // Same plan: keep its months. Another plan: it starts this month.
+  const samePlan = planId !== "" && planId === currentId;
   return (
     <FormDialog
       title="Change plan"
-      description="Moving to another plan keeps every earlier charge and payment. Months from the new start month are charged on the new plan instead of the old one."
+      description="Moving to another plan keeps every earlier charge and payment. Months from the new start month are charged on the new plan instead of the old one. With a last month, nothing is charged after it."
       submitLabel="Save plan"
       trigger={
         <Button variant="secondary" size="sm">
@@ -562,11 +588,15 @@ function ChangePlanButton({
       onSubmit={async (form) => {
         const planId = String(form.get("plan") ?? "");
         const startMonth = String(form.get("start_month") ?? "");
+        const endMonth = String(form.get("end_month") ?? "");
         if (planId && !/^\d{4}-\d{2}$/.test(startMonth)) return "Pick the first month to charge.";
+        if (endMonth && endMonth < startMonth)
+          return "The last month can't be before the first month.";
         const { error } = await supabase.rpc("set_player_subscription", {
           p_player_id: playerId,
           p_subscription_id: (planId || null) as string,
           ...(planId ? { p_start_month: monthToDate(startMonth) } : {}),
+          ...(planId && endMonth ? { p_end_month: monthToDate(endMonth) } : {}),
         });
         if (error) return describeError(error);
         await queryClient.invalidateQueries();
@@ -574,7 +604,12 @@ function ChangePlanButton({
         return null;
       }}
     >
-      <SelectField label="Plan" name="plan" defaultValue={currentId ?? ""}>
+      <SelectField
+        label="Plan"
+        name="plan"
+        value={planId}
+        onChange={(e) => setPlanId(e.target.value)}
+      >
         <option value="">No plan</option>
         {plans
           .filter((p) => p.status !== "ended" || p.id === currentId)
@@ -585,13 +620,22 @@ function ChangePlanButton({
             </option>
           ))}
       </SelectField>
-      <Field
-        label="First month on this plan"
-        name="start_month"
-        type="month"
-        defaultValue={thisMonth()}
-        help="For a player joining late in the year, pick the month they start."
-      />
+      <div key={samePlan ? "same" : planId} className="grid gap-4 sm:grid-cols-2">
+        <Field
+          label="First month on this plan"
+          name="start_month"
+          type="month"
+          defaultValue={(samePlan && currentStart?.slice(0, 7)) || thisMonth()}
+          help="For a player joining late in the year, pick the month they start."
+        />
+        <Field
+          label="Last month on this plan"
+          name="end_month"
+          type="month"
+          defaultValue={(samePlan && currentEnd?.slice(0, 7)) || ""}
+          help="Optional, e.g. a player leaving after the season. Empty = no end."
+        />
+      </div>
     </FormDialog>
   );
 }

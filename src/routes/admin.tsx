@@ -10,6 +10,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
+  TrendingUp,
   Cake,
   HandCoins,
   ClipboardList,
@@ -153,6 +154,13 @@ const nav = [
     group: "Money",
   },
   { to: "/admin/finance", label: "Financial", icon: Wallet, access: "finance", group: "Money" },
+  {
+    to: "/admin/budget",
+    label: "Budget projection",
+    icon: TrendingUp,
+    access: "budget",
+    group: "Money",
+  },
   {
     to: "/admin/claims",
     label: "Expense claims",

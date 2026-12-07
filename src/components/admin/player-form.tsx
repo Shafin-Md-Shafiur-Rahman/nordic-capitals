@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import { PlayingStyleFields, readPlayingStyle } from "@/components/PlayingStyleFields";
 import type { Enums, Tables } from "@/integrations/supabase/types";
 import { emptyToNull } from "@/lib/admin";
@@ -77,6 +79,7 @@ export function PlayerFields({ player }: { player?: Player }) {
         help="e.g. 131052-308T"
         defaultValue={player?.ssn ?? ""}
       />
+      <BirthdayField player={player} />
       <Field
         label="Address"
         name="address"
@@ -148,6 +151,53 @@ export function PlayerFields({ player }: { player?: Player }) {
   );
 }
 
+/** "131052-308T" -> "1952-10-13", or null for a code that isn't valid. */
+export function hetuBirthDate(code: string | null | undefined) {
+  const hetu = (code ?? "").trim().toUpperCase();
+  if (!isValidHetu(hetu)) return null;
+  const sign = hetu[6];
+  const century = sign === "+" ? 1800 : "-YXWVU".includes(sign) ? 1900 : 2000;
+  return `${century + Number(hetu.slice(4, 6))}-${hetu.slice(2, 4)}-${hetu.slice(0, 2)}`;
+}
+
+/**
+ * Birthday: comes from the henkilötunnus. Tick "Set by hand" to use another
+ * date (or one for a player without a code).
+ */
+function BirthdayField({ player }: { player?: Player }) {
+  const [manual, setManual] = useState(player?.birth_date_manual ?? false);
+  const fromCode = hetuBirthDate(player?.ssn);
+  return (
+    <div className="space-y-1.5">
+      <Field
+        label="Birthday"
+        name="date_of_birth"
+        type="date"
+        disabled={!manual}
+        key={manual ? "manual" : "code"}
+        defaultValue={(manual ? player?.date_of_birth : fromCode) ?? ""}
+        help={
+          manual
+            ? "Set by hand. Untick to take it from the personal code again."
+            : fromCode
+              ? "From the personal code."
+              : "Comes from the personal code when it's filled in."
+        }
+      />
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          name="birth_date_manual"
+          className="size-4"
+          checked={manual}
+          onChange={(e) => setManual(e.target.checked)}
+        />
+        Set the birthday by hand
+      </label>
+    </div>
+  );
+}
+
 /** Reads PlayerFields from a form. Returns the values, or an error message. */
 export function readPlayerForm(data: FormData) {
   const values = {
@@ -166,7 +216,13 @@ export function readPlayerForm(data: FormData) {
     leadership: emptyToNull(data.get("leadership")) as Enums<"player_leadership"> | null,
     is_wicketkeeper: data.get("is_wicketkeeper") === "on",
     show_in_squad: data.get("show_in_squad") === "on",
+    birth_date_manual: data.get("birth_date_manual") === "on",
+    date_of_birth: emptyToNull(data.get("date_of_birth")),
   };
+  // Without the tick, the database takes the birthday from the personal code.
+  if (!values.birth_date_manual) values.date_of_birth = null;
+  if (values.birth_date_manual && !values.date_of_birth)
+    return { error: "Pick the birthday, or untick “Set the birthday by hand”." } as const;
   if (!values.first_name || !values.last_name)
     return { error: "First and last name are required." } as const;
   if (values.ssn && !isValidHetu(values.ssn))
