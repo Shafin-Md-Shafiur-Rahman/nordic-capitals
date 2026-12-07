@@ -12,7 +12,6 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Header } from "../components/site/Header";
 import { Footer } from "../components/site/Footer";
 import { Toaster } from "../components/ui/sonner";
@@ -43,9 +42,6 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -78,11 +74,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
+const base = import.meta.env.BASE_URL;
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   // Club name, logo, favicon and banner from the admin "Club" page.
   // clubProfileQuery never throws, so the site still renders if Supabase is down.
   loader: ({ context }) => context.queryClient.fetchQuery(clubProfileQuery),
-  head: ({ loaderData }) => ({
+  head: () => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
@@ -101,7 +99,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
+      { property: "og:site_name", content: "Nordic Capitals" },
+      { property: "og:image", content: "https://nordiccapitals.fi/icon-512.png" },
+      { name: "theme-color", content: "#011555" },
     ],
     links: [
       {
@@ -114,9 +114,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&display=swap",
       },
-      loaderData?.faviconUrl
-        ? { rel: "icon", href: loaderData.faviconUrl }
-        : { rel: "icon", href: `${import.meta.env.BASE_URL}favicon.ico`, type: "image/x-icon" },
+      // The club badge, served from the site itself so search engines show it.
+      { rel: "icon", href: `${base}favicon.ico`, sizes: "any" },
+      { rel: "icon", type: "image/png", sizes: "48x48", href: `${base}favicon-48x48.png` },
+      { rel: "icon", type: "image/png", sizes: "96x96", href: `${base}favicon-96x96.png` },
+      { rel: "icon", type: "image/png", sizes: "192x192", href: `${base}icon-192.png` },
+      { rel: "apple-touch-icon", sizes: "180x180", href: `${base}apple-touch-icon.png` },
     ],
   }),
   shellComponent: RootShell,
