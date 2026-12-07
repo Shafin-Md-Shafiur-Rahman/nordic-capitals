@@ -49,13 +49,6 @@ const images: { kind: ImageKind; title: string; help: string; accept: string; pr
       preview: "size-28 object-contain",
     },
     {
-      kind: "favicon",
-      title: "Favicon",
-      help: "The small icon in the browser tab. Use a square PNG or ICO, at least 64 × 64 pixels.",
-      accept: "image/png,image/x-icon,image/vnd.microsoft.icon",
-      preview: "size-16 object-contain",
-    },
-    {
       kind: "banner",
       title: "Banner photo",
       help: "A wide team photo shown on the home page. Landscape, at least 1600 pixels wide.",
