@@ -507,7 +507,6 @@ async function passwordReset(emailInput: unknown, siteUrl: unknown) {
   if (typeof emailInput !== "string" || !EMAIL.test(emailInput.trim()))
     return json({ error: "Enter a valid email address." }, 400);
   const email = emailInput.trim().toLowerCase();
-  const ok = json({ ok: true });
 
   // Throttle per address, whether or not it has an account.
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
@@ -526,13 +525,18 @@ async function passwordReset(emailInput: unknown, siteUrl: unknown) {
   await admin.from("password_reset_requests").insert({ email });
 
   const user = await findUserByEmail(email);
-  if (!user || (user.banned_until && new Date(user.banned_until) > new Date())) return ok;
-  const { data: role } = await admin
-    .from("user_roles")
-    .select("is_active")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (!role?.is_active) return ok;
+  let active = !!user && !(user.banned_until && new Date(user.banned_until) > new Date());
+  if (user && active) {
+    const { data: role } = await admin
+      .from("user_roles")
+      .select("is_active")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    active = !!role?.is_active;
+  }
+  // No active account: say so by email, so the person isn't left waiting.
+  // The page shows the same message either way.
+  if (!user || !active) return await sendNoAccountEmail(email, siteUrl);
 
   const { data: link, error: linkError } = await admin.auth.admin.generateLink({
     type: "recovery",
@@ -558,17 +562,40 @@ async function passwordReset(emailInput: unknown, siteUrl: unknown) {
   const html = fill(template?.body_html || resetFallbackHtml, values, true);
   const text = template?.body ? fill(template.body, values, false) : htmlToText(html);
 
+  return await sendResetMail(user.email ?? email, { subject, html, text });
+}
+
+async function sendResetMail(to: string, message: Omit<Message, "to">) {
   const sender = await loadSender();
   if (typeof sender === "string") {
-    console.error("password_reset not sent:", sender);
-    return ok;
+    console.error("password reset email not sent:", sender);
+    return json({ error: "Email sending isn't set up. Ask a board member." }, 503);
   }
   try {
-    await sender({ to: user.email ?? email, subject, html, text });
+    await sender({ to, ...message });
   } catch (error) {
-    console.error("password_reset not sent", error);
+    console.error("password reset email not sent", error);
+    return json({ error: "The email couldn't be sent right now." }, 502);
   }
-  return ok;
+  return json({ ok: true });
+}
+
+async function sendNoAccountEmail(email: string, siteUrl: unknown) {
+  const signIn = siteRedirect(siteUrl, "/signin");
+  const register = siteRedirect(siteUrl, "/register");
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#0d1b33;max-width:560px">
+<p>Hi,</p>
+<p>Someone asked to reset the Nordic Capitals password for <strong>${escapeHtml(email)}</strong>, but there's no active account with this email address.</p>
+<p>If you have an account, try again with the email address you signed up with. If your account has been switched off, or you're not sure which address you used, ask a board member.</p>
+<p>New to the club? <a href="${register}">Register as a player</a>.</p>
+<p><a href="${signIn}">Back to sign in</a></p>
+<p>If you didn't ask for this, you can ignore this email.</p>
+<p>Nordic Capitals</p></div>`;
+  return await sendResetMail(email, {
+    subject: "Nordic Capitals password reset",
+    html,
+    text: htmlToText(html),
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1003,6 +1030,100 @@ async function contactReply(
   return json({ sent: 1 });
 }
 
+// ---------------------------------------------------------------------------
+// Work to do: email the people a task was just given to.
+// ---------------------------------------------------------------------------
+
+async function taskAssigned(taskIds: unknown, siteUrl: unknown) {
+  const ids = Array.isArray(taskIds)
+    ? taskIds.filter((id): id is string => typeof id === "string" && UUID.test(id)).slice(0, 200)
+    : [];
+  if (!ids.length) return json({ error: "Choose a task." }, 400);
+
+  const [{ data: tasks, error }, { data: template }] = await Promise.all([
+    admin
+      .from("work_tasks")
+      .select(
+        "id, title, description, due_date, is_group, work_task_assignees(player_id, players(first_name, last_name, email), management_members(role))",
+      )
+      .in("id", ids),
+    admin
+      .from("message_templates")
+      .select("subject, body, body_html")
+      .eq("channel", "email")
+      .eq("purpose", "work_task_assigned")
+      .maybeSingle(),
+  ]);
+  if (error) throw error;
+  if (!template) return json({ error: "The Task assigned email template is missing." }, 400);
+  const sender = await loadSender();
+  if (typeof sender === "string") return json({ error: sender }, 400);
+
+  const portal = siteRedirect(siteUrl, "/portal");
+  const dateText = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  let sent = 0;
+  const skipped: string[] = [];
+  const failed: { name: string; error: string }[] = [];
+
+  for (const task of tasks ?? []) {
+    // deno-lint-ignore no-explicit-any
+    const members = (task.work_task_assignees ?? []).map((a: any) => ({
+      id: a.player_id as string,
+      firstName: (a.players?.first_name ?? "") as string,
+      name: `${a.players?.first_name ?? ""} ${a.players?.last_name ?? ""}`.trim(),
+      email: (a.players?.email ?? null) as string | null,
+      role: (a.management_members?.role ?? null) as string | null,
+    }));
+    for (const person of members) {
+      if (!person.email || !EMAIL.test(person.email)) {
+        skipped.push(person.name);
+        continue;
+      }
+      const others = members
+        .filter((m) => m.id !== person.id)
+        .map((m) => (m.role ? `${m.name} (${m.role})` : m.name));
+      const values: Record<string, string> = {
+        first_name: person.firstName || "there",
+        task_title: task.title,
+        task_description: task.description || "No description.",
+        task_due_date: task.due_date
+          ? dateText.format(new Date(`${task.due_date}T00:00:00Z`))
+          : "No due date",
+        task_type: task.is_group ? "Group task" : "Individual task",
+        task_members: task.is_group
+          ? others.join(", ") || "Only you"
+          : "None. This task is just for you.",
+        task_members_line: task.is_group
+          ? `Group members: ${others.join(", ") || "only you"}\n`
+          : "",
+        portal_link: portal,
+      };
+      const html = template.body_html
+        ? fill(template.body_html, values, true)
+        : `<div style="white-space:pre-wrap;font-family:Arial,Helvetica,sans-serif">${fill(escapeHtml(template.body), values, false)}</div>`;
+      const text = template.body ? fill(template.body, values, false) : htmlToText(html);
+      try {
+        await sender({
+          to: person.email,
+          subject: fill(template.subject ?? "New task: {{task_title}}", values, false),
+          html,
+          text,
+        });
+        sent++;
+      } catch (e) {
+        console.error(e);
+        failed.push({ name: person.name, error: errorText(e) });
+      }
+    }
+  }
+  return json({ sent, skipped, failed });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -1026,10 +1147,14 @@ Deno.serve(async (req) => {
             ? await callerCan(userId, "communication")
             : body.action === "contact_reply"
               ? await callerCan(userId, "inbox")
-              : await callerCan(userId, "notifications");
+              : body.action === "task_assigned"
+                ? await callerCan(userId, "tasks")
+                : await callerCan(userId, "notifications");
     if (!allowed) return json({ error: "You don't have permission to send email." }, 403);
 
     switch (body.action) {
+      case "task_assigned":
+        return await taskAssigned(body.taskIds, body.siteUrl);
       case "contact_reply":
         return await contactReply(caller.user, body.messageId, body.body);
       case "communication_people":

@@ -1,6 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CheckCheck, CheckCircle2, ClipboardCheck, ListTodo, PackageCheck } from "lucide-react";
+import {
+  CheckCheck,
+  CheckCircle2,
+  ClipboardCheck,
+  ListTodo,
+  PackageCheck,
+  User,
+  UsersRound,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -12,24 +20,59 @@ import { cn } from "@/lib/utils";
 
 export type TaskStatus = "open" | "done" | "received" | "finished";
 
-export type WorkTask = {
+type TaskBase = {
   id: string;
   title: string;
   description: string | null;
-  assignee_player_id: string;
-  management_member_id: string | null;
   due_date: string | null;
   status: TaskStatus;
+  is_group: boolean;
   done_note: string | null;
   done_at: string | null;
-  reviewed_at: string | null;
   created_at: string;
 };
 
-export type AdminWorkTask = WorkTask & {
+export type TaskAssignee = {
+  player_id: string;
+  management_member_id: string | null;
   players: { first_name: string; last_name: string } | null;
   management_members: { role: string } | null;
 };
+
+export type AdminWorkTask = TaskBase & {
+  reviewed_at: string | null;
+  work_task_assignees: TaskAssignee[];
+  done_by_player: { first_name: string; last_name: string } | null;
+};
+
+/** A task as the player sees it, with everyone on it. */
+export type PlayerWorkTask = TaskBase & {
+  done_by_name: string | null;
+  members: { player_id: string; name: string; role: string | null }[];
+};
+
+export function assigneeName(a: TaskAssignee) {
+  const name = a.players ? `${a.players.first_name} ${a.players.last_name}` : "A removed player";
+  return a.management_members ? `${name} (${a.management_members.role})` : name;
+}
+
+export function TaskTypeBadge({ group }: { group: boolean }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold",
+        group ? "bg-violet-50 text-violet-700" : "bg-slate-100 text-slate-600",
+      )}
+    >
+      {group ? (
+        <UsersRound className="size-3" aria-hidden />
+      ) : (
+        <User className="size-3" aria-hidden />
+      )}
+      {group ? "Group" : "Individual"}
+    </span>
+  );
+}
 
 export const taskStatusLabels: Record<TaskStatus, string> = {
   open: "To do",
@@ -44,7 +87,7 @@ export function TaskStatusBadge({ status }: { status: TaskStatus }) {
   return <Badge tone={tones[status]}>{taskStatusLabels[status]}</Badge>;
 }
 
-export function DueText({ task }: { task: Pick<WorkTask, "due_date" | "status"> }) {
+export function DueText({ task }: { task: Pick<TaskBase, "due_date" | "status"> }) {
   if (!task.due_date) return null;
   const late = task.status === "open" && task.due_date < today();
   return (
@@ -61,7 +104,9 @@ export const adminTasksQuery = {
     unwrap(
       await supabase
         .from("work_tasks")
-        .select("*, players(first_name, last_name), management_members(role)")
+        .select(
+          "*, done_by_player:players!work_tasks_done_by_fkey(first_name, last_name), work_task_assignees(player_id, management_member_id, players(first_name, last_name), management_members(role))",
+        )
         .order("created_at", { ascending: false }),
     ) as AdminWorkTask[],
 };
@@ -76,7 +121,7 @@ export function useInvalidateTasks() {
 }
 
 /** Admin buttons for a task the person has marked done. */
-export function ReviewButtons({ task }: { task: WorkTask }) {
+export function ReviewButtons({ task }: { task: Pick<TaskBase, "id" | "status"> }) {
   const invalidate = useInvalidateTasks();
   const [busy, setBusy] = useState(false);
 
@@ -151,10 +196,14 @@ export function DoneTasksCard() {
             className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border bg-secondary/50 px-4 py-3"
           >
             <div className="min-w-0">
-              <p className="font-semibold text-navy">{t.title}</p>
+              <p className="flex flex-wrap items-center gap-2 font-semibold text-navy">
+                {t.title} <TaskTypeBadge group={t.is_group} />
+              </p>
               <p className="text-sm text-muted-foreground">
-                {t.players ? `${t.players.first_name} ${t.players.last_name}` : "Someone"}
-                {t.done_at && ` · done ${formatDate(t.done_at.slice(0, 10))}`}
+                {t.done_by_player
+                  ? `Done by ${t.done_by_player.first_name} ${t.done_by_player.last_name}`
+                  : t.work_task_assignees.map(assigneeName).join(", ")}
+                {t.done_at && ` · ${formatDate(t.done_at.slice(0, 10))}`}
               </p>
               {t.done_note && (
                 <p className="mt-1 text-sm whitespace-pre-wrap">
@@ -178,12 +227,8 @@ export function MyWorkToDo({ playerId, readOnly }: { playerId: string | null; re
     enabled: !!playerId,
     queryFn: async () =>
       unwrap(
-        await supabase
-          .from("work_tasks")
-          .select("*")
-          .eq("assignee_player_id", playerId!)
-          .order("created_at", { ascending: false }),
-      ) as WorkTask[],
+        await supabase.rpc("player_work_tasks", { p_player_id: playerId! }),
+      ) as unknown as PlayerWorkTask[],
   });
   if (!data?.length) return null;
   const active = data.filter((t) => t.status === "open" || t.status === "done");
@@ -205,7 +250,7 @@ export function MyWorkToDo({ playerId, readOnly }: { playerId: string | null; re
       ) : (
         <ul className="mt-4 grid gap-4 md:grid-cols-2">
           {active.map((t) => (
-            <TaskCard key={t.id} task={t} readOnly={readOnly} />
+            <TaskCard key={t.id} task={t} playerId={playerId} readOnly={readOnly} />
           ))}
         </ul>
       )}
@@ -216,7 +261,7 @@ export function MyWorkToDo({ playerId, readOnly }: { playerId: string | null; re
           </summary>
           <ul className="mt-3 grid gap-4 md:grid-cols-2">
             {closed.map((t) => (
-              <TaskCard key={t.id} task={t} readOnly />
+              <TaskCard key={t.id} task={t} playerId={playerId} readOnly />
             ))}
           </ul>
         </details>
@@ -225,7 +270,16 @@ export function MyWorkToDo({ playerId, readOnly }: { playerId: string | null; re
   );
 }
 
-function TaskCard({ task: t, readOnly }: { task: WorkTask; readOnly: boolean }) {
+function TaskCard({
+  task: t,
+  playerId,
+  readOnly,
+}: {
+  task: PlayerWorkTask;
+  playerId: string | null;
+  readOnly: boolean;
+}) {
+  const others = t.members.filter((m) => m.player_id !== playerId);
   return (
     <li
       className={cn(
@@ -235,8 +289,19 @@ function TaskCard({ task: t, readOnly }: { task: WorkTask; readOnly: boolean }) 
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="font-semibold text-navy">{t.title}</p>
-        <TaskStatusBadge status={t.status} />
+        <div className="flex flex-wrap gap-1.5">
+          <TaskTypeBadge group={t.is_group} />
+          <TaskStatusBadge status={t.status} />
+        </div>
       </div>
+      {t.is_group && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          With{" "}
+          {others.length
+            ? others.map((m) => (m.role ? `${m.name} (${m.role})` : m.name)).join(", ")
+            : "no one else yet"}
+        </p>
+      )}
       {t.description && (
         <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap">{t.description}</p>
       )}
@@ -245,7 +310,9 @@ function TaskCard({ task: t, readOnly }: { task: WorkTask; readOnly: boolean }) 
       </p>
       {t.done_note && (
         <p className="mt-2 rounded-md bg-secondary/60 px-3 py-2 text-sm whitespace-pre-wrap">
-          <span className="font-semibold">Your note: </span>
+          <span className="font-semibold">
+            {t.is_group && t.done_by_name ? `Note from ${t.done_by_name}: ` : "Note: "}
+          </span>
           {t.done_note}
         </p>
       )}
@@ -258,18 +325,20 @@ function TaskCard({ task: t, readOnly }: { task: WorkTask; readOnly: boolean }) 
   );
 }
 
-function CompleteButton({ task }: { task: WorkTask }) {
+function CompleteButton({ task }: { task: PlayerWorkTask }) {
   const invalidate = useInvalidateTasks();
   const again = task.status === "done";
   return (
     <FormDialog
       trigger={
         <Button size="sm" variant={again ? "secondary" : "default"}>
-          <CheckCircle2 aria-hidden /> {again ? "Change my note" : "Mark as done"}
+          <CheckCircle2 aria-hidden /> {again ? "Change the note" : "Mark as done"}
         </Button>
       }
-      title={again ? "Change your note" : "Mark as done"}
-      description={task.title}
+      title={again ? "Change the note" : "Mark as done"}
+      description={
+        task.is_group ? `${task.title}. This marks it done for the whole group.` : task.title
+      }
       submitLabel={again ? "Save" : "Mark as done"}
       onSubmit={async (form) => {
         const { error } = await supabase.rpc("complete_work_task", {
