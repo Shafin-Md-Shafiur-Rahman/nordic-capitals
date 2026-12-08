@@ -32,6 +32,7 @@ import {
   LogOut,
   Menu,
   Megaphone,
+  MessageSquareQuote,
   Receipt,
   Repeat,
   ShieldCheck,
@@ -247,6 +248,13 @@ const nav = [
     label: "Achievements",
     icon: Trophy,
     access: "achievements",
+    group: "Website",
+  },
+  {
+    to: "/admin/speeches",
+    label: "Public speech",
+    icon: MessageSquareQuote,
+    access: "management",
     group: "Website",
   },
   {

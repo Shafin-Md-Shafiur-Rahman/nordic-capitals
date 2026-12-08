@@ -48,6 +48,7 @@ import { Route as AdminPerformanceRouteImport } from './routes/admin.performance
 import { Route as AdminPermissionsRouteImport } from './routes/admin.permissions'
 import { Route as AdminRegistrationsRouteImport } from './routes/admin.registrations'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
+import { Route as AdminSpeechesRouteImport } from './routes/admin.speeches'
 import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
 import { Route as AdminSubscriptionsRouteImport } from './routes/admin.subscriptions'
 import { Route as AdminTasksRouteImport } from './routes/admin.tasks'
@@ -263,6 +264,11 @@ const AdminReportsRoute = AdminReportsRouteImport.update({
   path: '/reports',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminSpeechesRoute = AdminSpeechesRouteImport.update({
+  id: '/speeches',
+  path: '/speeches',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminSponsorsRoute = AdminSponsorsRouteImport.update({
   id: '/sponsors',
   path: '/sponsors',
@@ -398,6 +404,7 @@ export interface FileRoutesByFullPath {
   '/admin/permissions': typeof AdminPermissionsRoute
   '/admin/registrations': typeof AdminRegistrationsRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/speeches': typeof AdminSpeechesRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/admin/tasks': typeof AdminTasksRoute
@@ -456,6 +463,7 @@ export interface FileRoutesByTo {
   '/admin/permissions': typeof AdminPermissionsRoute
   '/admin/registrations': typeof AdminRegistrationsRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/speeches': typeof AdminSpeechesRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/admin/tasks': typeof AdminTasksRoute
@@ -517,6 +525,7 @@ export interface FileRoutesById {
   '/admin/permissions': typeof AdminPermissionsRoute
   '/admin/registrations': typeof AdminRegistrationsRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/speeches': typeof AdminSpeechesRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/admin/tasks': typeof AdminTasksRoute
@@ -579,6 +588,7 @@ export interface FileRouteTypes {
     | '/admin/permissions'
     | '/admin/registrations'
     | '/admin/reports'
+    | '/admin/speeches'
     | '/admin/sponsors'
     | '/admin/subscriptions'
     | '/admin/tasks'
@@ -637,6 +647,7 @@ export interface FileRouteTypes {
     | '/admin/permissions'
     | '/admin/registrations'
     | '/admin/reports'
+    | '/admin/speeches'
     | '/admin/sponsors'
     | '/admin/subscriptions'
     | '/admin/tasks'
@@ -697,6 +708,7 @@ export interface FileRouteTypes {
     | '/admin/permissions'
     | '/admin/registrations'
     | '/admin/reports'
+    | '/admin/speeches'
     | '/admin/sponsors'
     | '/admin/subscriptions'
     | '/admin/tasks'
@@ -1012,6 +1024,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminReportsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/speeches': {
+      id: '/admin/speeches'
+      path: '/speeches'
+      fullPath: '/admin/speeches'
+      preLoaderRoute: typeof AdminSpeechesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/sponsors': {
       id: '/admin/sponsors'
       path: '/sponsors'
@@ -1174,6 +1193,7 @@ interface AdminRouteChildren {
   AdminPermissionsRoute: typeof AdminPermissionsRoute
   AdminRegistrationsRoute: typeof AdminRegistrationsRoute
   AdminReportsRoute: typeof AdminReportsRoute
+  AdminSpeechesRoute: typeof AdminSpeechesRoute
   AdminSponsorsRoute: typeof AdminSponsorsRoute
   AdminSubscriptionsRoute: typeof AdminSubscriptionsRoute
   AdminTasksRoute: typeof AdminTasksRoute
@@ -1212,6 +1232,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminPermissionsRoute: AdminPermissionsRoute,
   AdminRegistrationsRoute: AdminRegistrationsRoute,
   AdminReportsRoute: AdminReportsRoute,
+  AdminSpeechesRoute: AdminSpeechesRoute,
   AdminSponsorsRoute: AdminSponsorsRoute,
   AdminSubscriptionsRoute: AdminSubscriptionsRoute,
   AdminTasksRoute: AdminTasksRoute,

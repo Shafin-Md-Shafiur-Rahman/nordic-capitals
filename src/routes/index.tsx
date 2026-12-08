@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight, Quote } from "lucide-react";
 
 import { HomeHero } from "@/components/site/HomeHero";
 import { Initials } from "@/components/site/Initials";
 import { PartnerList } from "@/components/site/PartnerList";
-import { ListRow, ResultTag, SectionHeading } from "@/components/site/ui";
+import { ListRow, SectionHeading } from "@/components/site/ui";
 import { button, textLink } from "@/components/site/styles";
-import { club, results } from "@/lib/club-data";
+import { club } from "@/lib/club-data";
 import { clubContact, formatFounded, useClubProfile } from "@/lib/club-profile";
 import { leadershipLabels, squadPhotoUrl } from "@/lib/players";
 import {
@@ -13,12 +14,16 @@ import {
   eventsQuery,
   formatEventWhen,
   homePicturesQuery,
+  homeSpeeches,
+  managementQuery,
   newsDate,
   newsQuery,
   partnersQuery,
+  speechesQuery,
   sponsorsQuery,
   squadQuery,
   upcomingEvents,
+  type ShownSpeech,
 } from "@/lib/site-content";
 
 const title = "Nordic Capitals Cricket Club, Finland";
@@ -35,15 +40,18 @@ export const Route = createFileRoute("/")({
     ],
   }),
   loader: async ({ context }) => {
-    const [squad, partners, events, achievements, news, pictures, sponsors] = await Promise.all([
-      context.queryClient.fetchQuery(squadQuery),
-      context.queryClient.fetchQuery(partnersQuery),
-      context.queryClient.fetchQuery(eventsQuery),
-      context.queryClient.fetchQuery(achievementsQuery),
-      context.queryClient.fetchQuery(newsQuery),
-      context.queryClient.fetchQuery(homePicturesQuery),
-      context.queryClient.fetchQuery(sponsorsQuery),
-    ]);
+    const [squad, partners, events, achievements, news, pictures, sponsors, speeches, management] =
+      await Promise.all([
+        context.queryClient.fetchQuery(squadQuery),
+        context.queryClient.fetchQuery(partnersQuery),
+        context.queryClient.fetchQuery(eventsQuery),
+        context.queryClient.fetchQuery(achievementsQuery),
+        context.queryClient.fetchQuery(newsQuery),
+        context.queryClient.fetchQuery(homePicturesQuery),
+        context.queryClient.fetchQuery(sponsorsQuery),
+        context.queryClient.fetchQuery(speechesQuery),
+        context.queryClient.fetchQuery(managementQuery),
+      ]);
     return {
       squad,
       partners,
@@ -52,13 +60,15 @@ export const Route = createFileRoute("/")({
       best: achievements.find((a) => a.is_best) ?? achievements[0] ?? null,
       news: news.slice(0, 3),
       pictures,
+      speeches: homeSpeeches(speeches, management),
     };
   },
   component: Index,
 });
 
 function Index() {
-  const { squad, partners, sponsors, upcoming, best, news, pictures } = Route.useLoaderData();
+  const { squad, partners, sponsors, upcoming, best, news, pictures, speeches } =
+    Route.useLoaderData();
   const next = upcoming[0];
   const leaders = squad
     .filter((player) => player.leadership)
@@ -105,38 +115,18 @@ function Index() {
         </dl>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 pt-24">
-        <SectionHeading
-          title="Matches"
-          action={
-            <Link to="/fixtures" className={textLink}>
-              All matches
-            </Link>
-          }
-        />
-        <ol>
-          {upcoming.slice(0, 2).map((event) => (
-            <ListRow
-              key={event.id}
-              upcoming
-              when={formatEventWhen(event)}
-              title={event.name}
-              detail={event.location}
-            />
-          ))}
-          {results.slice(0, 3).map((match) => (
-            <ListRow
-              key={match.title + match.when}
-              when={match.when}
-              title={match.opponent ? `${club.name} v ${match.opponent}` : match.title}
-              detail={
-                match.opponent ? [match.title, match.venue].filter(Boolean).join(", ") : match.venue
-              }
-              aside={match.outcome && <ResultTag>{match.outcome}</ResultTag>}
-            />
-          ))}
-        </ol>
-      </section>
+      {(speeches.president || speeches.others.length > 0) && (
+        <section aria-label="From the club's leaders" className="mx-auto max-w-6xl px-4 pt-24">
+          {speeches.president && <PresidentCard speech={speeches.president} />}
+          {speeches.others.length > 0 && (
+            <ul className="mt-6 grid gap-6 md:grid-cols-3">
+              {speeches.others.map((s) => (
+                <SpeechCard key={s.slot} speech={s} />
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section className="mx-auto max-w-6xl px-4 pt-24">
         <SectionHeading
@@ -243,5 +233,80 @@ function Index() {
         </div>
       </section>
     </div>
+  );
+}
+
+function SpeechPhoto({ speech, className }: { speech: ShownSpeech; className: string }) {
+  return speech.photoUrl ? (
+    <img
+      src={speech.photoUrl}
+      alt=""
+      className={`shrink-0 rounded-full object-cover ${className}`}
+    />
+  ) : (
+    <Initials name={speech.name} className={`shrink-0 ${className}`} />
+  );
+}
+
+/** The President's message, in the deep navy card, with a way to the management. */
+function PresidentCard({ speech }: { speech: ShownSpeech }) {
+  return (
+    <article className="relative overflow-hidden rounded-3xl bg-navy text-white shadow-card">
+      <Quote
+        className="pointer-events-none absolute -top-4 -right-4 size-48 text-gold/10 sm:size-64"
+        aria-hidden
+      />
+      <div className="relative grid gap-8 p-7 sm:p-10 md:grid-cols-[auto_1fr] md:items-center">
+        <div className="flex flex-col items-center text-center md:w-56">
+          <SpeechPhoto
+            speech={speech}
+            className="size-40 text-5xl ring-4 ring-gold/70 sm:size-48"
+          />
+          <p className="mt-4 font-display text-2xl leading-tight font-semibold">{speech.name}</p>
+          <p className="mt-1 text-sm font-semibold tracking-[0.18em] text-gold uppercase">
+            {speech.designation}
+          </p>
+        </div>
+        <div>
+          <p className="text-sm font-semibold tracking-[0.2em] text-gold uppercase">
+            A message from our {speech.designation}
+          </p>
+          <blockquote className="mt-4 text-lg leading-relaxed whitespace-pre-line text-white/90 sm:text-xl">
+            {speech.speech}
+          </blockquote>
+          <Link
+            to="/about"
+            className="mt-8 inline-flex items-center gap-3 rounded-2xl bg-white/10 px-5 py-4 ring-1 ring-white/20 transition-colors hover:bg-white/15"
+          >
+            <span>
+              <span className="block font-semibold text-white">Meet the management</span>
+              <span className="block text-sm text-white/70">Everyone who runs the club</span>
+            </span>
+            <ArrowRight className="size-5 text-gold" aria-hidden />
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/** One of the three other speeches, in a medium navy card. */
+function SpeechCard({ speech }: { speech: ShownSpeech }) {
+  return (
+    <li className="flex flex-col rounded-2xl bg-[oklch(0.36_0.08_262)] p-6 text-white shadow-card">
+      <div className="flex items-center gap-4">
+        <SpeechPhoto speech={speech} className="size-20 text-2xl ring-2 ring-gold/60" />
+        <div className="min-w-0">
+          <p className="font-display text-xl leading-tight font-semibold">{speech.name}</p>
+          <p className="mt-1 text-xs font-semibold tracking-[0.14em] text-gold uppercase">
+            {speech.designation}
+          </p>
+        </div>
+      </div>
+      <blockquote className="mt-5 flex-1 leading-relaxed whitespace-pre-line text-white/85">
+        <Quote className="mb-2 size-5 text-gold/70" aria-hidden />
+        {speech.speech}
+      </blockquote>
+    </li>
   );
 }
