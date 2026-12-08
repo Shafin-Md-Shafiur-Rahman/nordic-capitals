@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Cropper, { type Area } from "react-easy-crop";
 
+import { FileInput } from "@/components/FileInput";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -173,38 +174,29 @@ export function CroppedPhotoInput({
 }) {
   const [input, setInput] = useState<HTMLInputElement | null>(null);
   const [pending, setPending] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-
-  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+  const [cropped, setCropped] = useState<File | null>(null);
 
   return (
-    <div className="flex items-center gap-3">
-      {preview && (
-        <img
-          src={preview}
-          alt="Chosen photo"
-          className="size-16 shrink-0 rounded-md object-cover"
-        />
-      )}
-      <input
-        ref={setInput}
+    <div className={className}>
+      <FileInput
         id={id}
         name={name}
-        type="file"
         accept="image/png,image/jpeg,image/webp"
         required={required}
-        aria-describedby={describedBy}
-        className={className}
-        onChange={(e) => {
-          const file = e.currentTarget.files?.[0];
+        describedBy={describedBy}
+        hint="PNG, JPG or WebP. You'll crop it to a square."
+        inputRef={setInput}
+        file={cropped}
+        onFile={(file) => {
           if (file && file.type.startsWith("image/")) setPending(file);
+          else setCropped(null);
         }}
       />
       <PhotoCropper
         source={pending}
         onCancel={() => {
           if (input) input.value = "";
-          setPreview(null);
+          setCropped(null);
           setPending(null);
         }}
         onCropped={(file) => {
@@ -213,7 +205,7 @@ export function CroppedPhotoInput({
             transfer.items.add(file);
             input.files = transfer.files;
           }
-          setPreview(URL.createObjectURL(file));
+          setCropped(file);
           setPending(null);
         }}
       />

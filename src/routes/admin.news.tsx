@@ -14,6 +14,7 @@ import {
   PageHeader,
   TextAreaField,
 } from "@/components/admin/ui";
+import { FileField } from "@/components/FileInput";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { describeError, emptyToNull, today, unwrap } from "@/lib/admin";
@@ -249,10 +250,9 @@ function PostDialog({ post }: { post?: NewsPost }) {
         />
       </div>
       <div className="space-y-2">
-        <Field
+        <FileField
           label="Banner photo (optional)"
           name="image"
-          type="file"
           accept="image/png,image/jpeg,image/webp"
           help="Shown across the top of the post's page and on its card. Wide landscape photos work best. Max 5 MB."
         />

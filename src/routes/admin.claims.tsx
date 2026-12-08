@@ -19,6 +19,7 @@ import {
   tdNum,
   th,
 } from "@/components/admin/ui";
+import { FileField } from "@/components/FileInput";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { describeError, formatDate, formatMoney, today, unwrap } from "@/lib/admin";
@@ -264,10 +265,9 @@ function PayButton({ claim }: { claim: Claim }) {
       }}
     >
       <Field label="Paid on" name="paid_on" type="date" required defaultValue={today()} />
-      <Field
+      <FileField
         label="Payment receipt (optional)"
         name="payment_receipt"
-        type="file"
         accept="application/pdf,image/png,image/jpeg,image/webp"
         help="e.g. a screenshot of the bank transfer. PDF or image, max 5 MB."
       />

@@ -4,6 +4,7 @@ import { FileText, Trash2 } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { FileInput } from "@/components/FileInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -291,13 +292,12 @@ function ClaimForm({
         </div>
         <div className="space-y-2">
           <Label htmlFor="claim-receipt">Receipt</Label>
-          <Input
+          <FileInput
             id="claim-receipt"
             name="receipt"
-            type="file"
             required
             accept="application/pdf,image/png,image/jpeg,image/webp"
-            className="h-auto py-2"
+            hint="A photo or PDF of the receipt"
           />
           <p className="text-sm text-muted-foreground">A photo or PDF, max 5 MB.</p>
         </div>

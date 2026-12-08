@@ -1835,6 +1835,7 @@ export type Database = {
         Row: {
           designation: string | null;
           management_member_id: string | null;
+          person_name: string | null;
           photo_path: string | null;
           slot: number;
           speech: string | null;
@@ -1844,6 +1845,7 @@ export type Database = {
         Insert: {
           designation?: string | null;
           management_member_id?: string | null;
+          person_name?: string | null;
           photo_path?: string | null;
           slot: number;
           speech?: string | null;
@@ -1852,6 +1854,7 @@ export type Database = {
         Update: {
           designation?: string | null;
           management_member_id?: string | null;
+          person_name?: string | null;
           photo_path?: string | null;
           slot?: number;
           speech?: string | null;

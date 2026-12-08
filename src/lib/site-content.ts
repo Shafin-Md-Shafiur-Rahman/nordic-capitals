@@ -107,16 +107,19 @@ export function homeSpeeches(speeches: PublicSpeech[], members: ManagementMember
   const shown = speeches
     .map((s): ShownSpeech | null => {
       const member = s.slot === 1 ? president : byId.get(s.management_member_id ?? "");
-      if (!member || !s.speech?.trim()) return null;
+      // Speeches 2-4 can be from someone outside Management, by typed name.
+      const name = member?.name ?? (s.slot === 1 ? null : s.person_name?.trim());
+      if (!name || !s.speech?.trim()) return null;
       return {
         slot: s.slot,
-        name: member.name,
-        designation: s.designation?.trim() || member.role,
+        name,
+        designation: s.designation?.trim() || member?.role || "",
         speech: s.speech.trim(),
         photoUrl:
           siteMediaUrl(s.photo_path) ??
-          siteMediaUrl(member.photo_path) ??
-          squadPhotoUrl(member.player_photo_path),
+          (member
+            ? (siteMediaUrl(member.photo_path) ?? squadPhotoUrl(member.player_photo_path))
+            : null),
       };
     })
     .filter((s): s is ShownSpeech => s !== null);
