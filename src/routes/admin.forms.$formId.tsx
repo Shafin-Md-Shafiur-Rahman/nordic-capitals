@@ -22,6 +22,7 @@ import {
   Save,
   Trash2,
   Type,
+  UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -46,6 +47,8 @@ import {
   formFields,
   formFileUrl,
   formLink,
+  isFileValue,
+  isSquad,
   newFieldId,
   savedAnswers,
   type ClubForm,
@@ -54,6 +57,7 @@ import {
   type FileValue,
   type FormField,
   type FormSubmission,
+  type SquadRow,
 } from "@/lib/forms";
 import { checkImage } from "@/lib/players";
 import { removeSiteMedia, siteMediaUrl, uploadSiteMedia } from "@/lib/site-content";
@@ -82,6 +86,7 @@ const typeIcons: Record<FieldType, LucideIcon> = {
   select: ListChecks,
   checkbox: CheckSquare,
   file: FileUp,
+  squad: UsersRound,
 };
 
 function useFormData(formId: string) {
@@ -262,6 +267,7 @@ function Builder({ form }: { form: ClubForm }) {
           required: false,
           ...(type === "select" ? { options: ["Option 1", "Option 2"] } : {}),
           ...(type === "file" ? { accept: "both" as FileAccept } : {}),
+          ...(type === "squad" ? { label: "Squad", required: true } : {}),
         },
       ],
     }));
@@ -945,8 +951,10 @@ function ResponseCard({
               <div key={a.id} className="contents">
                 <dt className="text-sm font-semibold text-muted-foreground">{a.label}</dt>
                 <dd className="min-w-0 break-words text-sm">
-                  {a.type === "file" && a.value && typeof a.value === "object" ? (
+                  {isFileValue(a.value) ? (
                     <FileAnswer file={a.value} />
+                  ) : isSquad(a.value) ? (
+                    <SquadAnswer rows={a.value} />
                   ) : (
                     answerText(a) || <span className="text-muted-foreground">—</span>
                   )}
@@ -967,7 +975,7 @@ function ResponseCard({
                   return;
                 const files = savedAnswers(submission)
                   .map((a) => a.value)
-                  .filter((v): v is FileValue => !!v && typeof v === "object")
+                  .filter(isFileValue)
                   .map((v) => v.path);
                 if (files.length) await supabase.storage.from(FORM_UPLOADS_BUCKET).remove(files);
                 const { error } = await supabase
@@ -985,6 +993,33 @@ function ResponseCard({
         </div>
       )}
     </li>
+  );
+}
+
+function SquadAnswer({ rows }: { rows: SquadRow[] }) {
+  return (
+    <div className="overflow-x-auto rounded-lg border border-border">
+      <table className="w-full text-left text-sm">
+        <thead className="bg-muted/70 text-xs text-muted-foreground uppercase">
+          <tr>
+            <th className="px-3 py-2">#</th>
+            <th className="px-3 py-2">Player</th>
+            <th className="px-3 py-2">Role</th>
+            <th className="px-3 py-2 text-right">Jersey</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i} className="border-t border-border">
+              <td className="px-3 py-1.5 text-muted-foreground">{i + 1}</td>
+              <td className="px-3 py-1.5 font-medium">{r.name}</td>
+              <td className="px-3 py-1.5">{r.role}</td>
+              <td className="px-3 py-1.5 text-right tabular-nums">{r.jersey ?? "–"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

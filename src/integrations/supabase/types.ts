@@ -1662,6 +1662,7 @@ export type Database = {
           id: string;
           is_active: boolean;
           is_wicketkeeper: boolean;
+          jersey_number: number | null;
           last_name: string;
           leadership: Database["public"]["Enums"]["player_leadership"] | null;
           phone: string | null;
@@ -1694,6 +1695,7 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           is_wicketkeeper?: boolean;
+          jersey_number?: number | null;
           last_name: string;
           leadership?: Database["public"]["Enums"]["player_leadership"] | null;
           phone?: string | null;
@@ -1725,6 +1727,7 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           is_wicketkeeper?: boolean;
+          jersey_number?: number | null;
           last_name?: string;
           leadership?: Database["public"]["Enums"]["player_leadership"] | null;
           phone?: string | null;

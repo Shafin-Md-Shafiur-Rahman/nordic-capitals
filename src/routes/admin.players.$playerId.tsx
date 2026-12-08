@@ -5,7 +5,12 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { callPlayerAccounts, PlayerPhotos, PlayerSignIn } from "@/components/admin/player-extras";
-import { PlayerFields, playerSaveError, readPlayerForm } from "@/components/admin/player-form";
+import {
+  jerseyTakenBy,
+  PlayerFields,
+  playerSaveError,
+  readPlayerForm,
+} from "@/components/admin/player-form";
 import {
   DataTable,
   Empty,
@@ -234,6 +239,7 @@ function ProfileTab({
     ["Address", player.address],
     ["Postal code", player.postal_code],
     ["City", player.city],
+    ["Jersey number", player.jersey_number != null && `#${player.jersey_number}`],
     ["Playing role", player.playing_role && playingRoleLabels[player.playing_role]],
     [
       "Playing style",
@@ -309,6 +315,8 @@ function ProfileTab({
           onSubmit={async (form) => {
             const parsed = readPlayerForm(form);
             if ("error" in parsed) return parsed.error ?? null;
+            const taken = await jerseyTakenBy(parsed.values.jersey_number, player.id);
+            if (taken) return taken;
             const { error } = await supabase
               .from("players")
               .update(parsed.values)

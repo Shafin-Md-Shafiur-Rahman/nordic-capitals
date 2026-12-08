@@ -23,6 +23,7 @@ export const fieldTypes = [
   "select",
   "checkbox",
   "file",
+  "squad",
 ] as const;
 export type FieldType = (typeof fieldTypes)[number];
 
@@ -37,7 +38,14 @@ export const fieldTypeLabels: Record<FieldType, string> = {
   select: "Dropdown",
   checkbox: "Tick box",
   file: "Photo / PDF upload",
+  squad: "Squad list",
 };
+
+/** Roles a player can have in a squad list. */
+export const squadRoles = ["Player", "Captain", "Vice-Captain", "Wicket Keeper"] as const;
+export type SquadRole = (typeof squadRoles)[number];
+export type SquadRow = { name: string; role: SquadRole; jersey: string | null };
+export const MAX_SQUAD_ROWS = 40;
 
 export type FileAccept = "image" | "pdf" | "both";
 
@@ -75,8 +83,21 @@ export type SavedAnswer = {
   id: string;
   type: FieldType;
   label: string;
-  value: string | boolean | FileValue | null;
+  value: string | boolean | FileValue | SquadRow[] | null;
 };
+
+export function isSquad(value: SavedAnswer["value"]): value is SquadRow[] {
+  return Array.isArray(value);
+}
+
+export function isFileValue(value: SavedAnswer["value"]): value is FileValue {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+/** "7 Rakib Hasan (Captain)" */
+export function squadRowText(r: SquadRow) {
+  return `${r.jersey ? `#${r.jersey} ` : ""}${r.name}${r.role !== "Player" ? ` (${r.role})` : ""}`;
+}
 
 export function newFieldId() {
   return Math.random().toString(36).slice(2, 10);
@@ -168,6 +189,7 @@ export function answerText(answer: SavedAnswer) {
   const v = answer.value;
   if (v === null || v === undefined || v === "") return "";
   if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (isSquad(v)) return v.map(squadRowText).join("; ");
   if (typeof v === "object") return v.name;
   if (answer.type === "date" && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
     const [y, m, d] = v.split("-");

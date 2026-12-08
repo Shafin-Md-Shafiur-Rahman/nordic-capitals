@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { PlayingStyleFields, readPlayingStyle } from "@/components/PlayingStyleFields";
 import type { Enums, Tables } from "@/integrations/supabase/types";
+import { supabase } from "@/integrations/supabase/client";
 import { emptyToNull } from "@/lib/admin";
 import { leadershipLabels, playingRoleLabels } from "@/lib/players";
 
@@ -118,6 +119,17 @@ export function PlayerFields({ player }: { player?: Player }) {
           </option>
         ))}
       </SelectField>
+      <Field
+        label="Jersey number"
+        name="jersey_number"
+        inputMode="numeric"
+        pattern="[0-9]{1,3}"
+        maxLength={3}
+        placeholder="e.g. 7"
+        autoComplete="off"
+        help="0–999. Two active players can't share a number."
+        defaultValue={player?.jersey_number ?? ""}
+      />
       <PlayingStyleFields idPrefix="player" defaultValue={player?.playing_style} />
       <SelectField label="Leadership" name="leadership" defaultValue={player?.leadership ?? ""}>
         <option value="">None</option>
@@ -218,7 +230,14 @@ export function readPlayerForm(data: FormData) {
     show_in_squad: data.get("show_in_squad") === "on",
     birth_date_manual: data.get("birth_date_manual") === "on",
     date_of_birth: emptyToNull(data.get("date_of_birth")),
+    jersey_number: null as number | null,
   };
+  const jersey = emptyToNull(data.get("jersey_number"));
+  if (jersey !== null) {
+    if (!/^\d{1,3}$/.test(jersey))
+      return { error: "The jersey number should be a whole number from 0 to 999." } as const;
+    values.jersey_number = Number(jersey);
+  }
   // Without the tick, the database takes the birthday from the personal code.
   if (!values.birth_date_manual) values.date_of_birth = null;
   if (values.birth_date_manual && !values.date_of_birth)
@@ -242,4 +261,21 @@ export function playerSaveError(error: { code?: string; message: string }) {
   if (error.code === "23514" && error.message.includes("email"))
     return "The email address isn't valid.";
   return null;
+}
+
+/** Another active player with this jersey number, if any. */
+export async function jerseyTakenBy(jersey: number | null, playerId?: string) {
+  if (jersey === null) return null;
+  let query = supabase
+    .from("players")
+    .select("id, first_name, last_name")
+    .eq("jersey_number", jersey)
+    .eq("is_active", true)
+    .limit(1);
+  if (playerId) query = query.neq("id", playerId);
+  const { data } = await query;
+  const other = data?.[0];
+  return other
+    ? `Jersey number ${jersey} is already used by ${other.first_name} ${other.last_name}.`
+    : null;
 }
