@@ -4,6 +4,7 @@ import { Camera, Crop, Pencil } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { JerseyNumberField, parseJersey } from "@/components/JerseyNumberField";
 import { PhotoCropper } from "@/components/PhotoCropper";
 import { PlayingStyleFields, readPlayingStyle } from "@/components/PlayingStyleFields";
 import { Initials } from "@/components/site/Initials";
@@ -78,6 +79,7 @@ function Details({ player }: { player: Player }) {
     ["Phone", player.phone],
     ["WhatsApp", player.whatsapp],
     ["Suomi Sports ID", player.suomi_sports_id],
+    ["Jersey number", player.jersey_number != null ? `#${player.jersey_number}` : null],
     [
       "Birthday",
       player.date_of_birth
@@ -233,6 +235,8 @@ function EditForm({ player, onDone }: { player: Player; onDone: () => void }) {
       return setError("Enter your WhatsApp number with country code, e.g. +358 40 123 4567.");
     if (postalCode && !/^\d{5}$/.test(postalCode))
       return setError("The postal code should be 5 digits.");
+    const jersey = parseJersey(text("jersey_number"));
+    if (Number.isNaN(jersey)) return setError("The jersey number should be 0 to 999.");
 
     setError(null);
     setPending(true);
@@ -247,13 +251,16 @@ function EditForm({ player, onDone }: { player: Player; onDone: () => void }) {
       p_playing_role: (role || null) as Enums<"playing_role">,
       p_playing_style: readPlayingStyle(form) ?? "",
       p_is_wicketkeeper: form.get("is_wicketkeeper") === "on",
+      p_jersey_number: jersey ?? undefined,
     });
     setPending(false);
     if (saveError)
       return setError(
-        saveError.code === "23514"
-          ? "Some details aren't valid. Check your phone numbers and postal code."
-          : describeError(saveError),
+        saveError.hint === "jersey_taken"
+          ? `${saveError.message}. Choose another number.`
+          : saveError.code === "23514"
+            ? "Some details aren't valid. Check your phone numbers and postal code."
+            : describeError(saveError),
       );
     await queryClient.invalidateQueries({ queryKey: ["portal"] });
     toast.success("Your details are saved");
@@ -296,6 +303,7 @@ function EditForm({ player, onDone }: { player: Player; onDone: () => void }) {
         name="suomi_sports_id"
         defaultValue={player.suomi_sports_id}
       />
+      <JerseyNumberField id="my-jersey" defaultValue={player.jersey_number} />
       <div className="space-y-1.5">
         <Label htmlFor="my-playing-role" className="text-sm font-semibold">
           Playing role
