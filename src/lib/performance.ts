@@ -471,3 +471,20 @@ export function resultTone(result: string) {
   if (result === "lost") return "bg-red-50 text-red-700 ring-red-200";
   return "bg-muted text-muted-foreground ring-border";
 }
+
+/** Checks a tournament's fields; returns the row to save or a problem. */
+export function tournamentValues(name: string, start: string, end: string, link: string) {
+  if (!name.trim()) return { error: "Add the tournament name." } as const;
+  if (link.trim() && !safeLink(link))
+    return { error: "The link should start with https://" } as const;
+  if (start && end && end < start)
+    return { error: "The end date is before the start date." } as const;
+  return {
+    values: {
+      name: name.trim(),
+      start_date: start || null,
+      end_date: end || null,
+      link: link.trim() || null,
+    },
+  } as const;
+}
