@@ -1085,8 +1085,14 @@ function TournamentsTab() {
   if (tournaments.error || matches.error)
     return <LoadError error={tournaments.error ?? matches.error} />;
 
-  const counts = new Map<string, number>();
-  for (const m of matches.data) counts.set(m.tournament, (counts.get(m.tournament) ?? 0) + 1);
+  const counts = new Map<string, Record_>();
+  for (const m of matches.data) {
+    const c = counts.get(m.tournament) ?? { played: 0, won: 0, lost: 0 };
+    c.played++;
+    if (m.result === "won") c.won++;
+    if (m.result === "lost") c.lost++;
+    counts.set(m.tournament, c);
+  }
   // Newest first; tournaments without a date last.
   const list = [...tournaments.data].sort(
     (a, b) =>
@@ -1106,12 +1112,12 @@ function TournamentsTab() {
       {list.length === 0 ? (
         <Empty>No tournaments yet. Add one, or import a match.</Empty>
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {list.map((t) => (
-            <TournamentRow
-              key={`${t.name}|${t.start_date}|${t.end_date}|${t.link}`}
+            <TournamentCard
+              key={t.name}
               tournament={t}
-              matches={counts.get(t.name) ?? 0}
+              record={counts.get(t.name) ?? { played: 0, won: 0, lost: 0 }}
             />
           ))}
         </ul>
@@ -1178,110 +1184,123 @@ const dateRange = (start: string | null, end: string | null) =>
       ? `${formatDate(start)} – ${formatDate(end)}`
       : formatDate(start);
 
-function TournamentRow({ tournament, matches }: { tournament: Tournament; matches: number }) {
-  const queryClient = useQueryClient();
-  const [name, setName] = useState(tournament.name);
-  const [start, setStart] = useState(tournament.start_date ?? "");
-  const [end, setEnd] = useState(tournament.end_date ?? "");
-  const [link, setLink] = useState(tournament.link ?? "");
-  const [busy, setBusy] = useState(false);
-  const changed =
-    name.trim() !== tournament.name ||
-    start !== (tournament.start_date ?? "") ||
-    end !== (tournament.end_date ?? "") ||
-    link.trim() !== (tournament.link ?? "");
-  const id = tournament.name.replace(/\W+/g, "-");
+type Record_ = { played: number; won: number; lost: number };
 
-  async function save() {
-    const v = tournamentValues(name, start, end, link);
-    if ("error" in v) return toast.error(v.error);
-    setBusy(true);
-    const { error } = await supabase
-      .from("cricket_tournaments")
-      .update(v.values)
-      .eq("name", tournament.name);
-    setBusy(false);
-    if (error)
-      return toast.error(
-        error.code === "23505"
-          ? "A tournament with this name already exists."
-          : describeError(error),
-      );
-    toast.success("Tournament saved");
-    void queryClient.invalidateQueries({ queryKey: ["cricket"] });
-  }
+/** A tournament's summary; its details are edited in a dialog. */
+function TournamentCard({ tournament: t, record }: { tournament: Tournament; record: Record_ }) {
+  const queryClient = useQueryClient();
+  const link = safeLink(t.link);
 
   async function remove() {
-    if (!window.confirm(`Delete the tournament “${tournament.name}”?`)) return;
-    const { error } = await supabase
-      .from("cricket_tournaments")
-      .delete()
-      .eq("name", tournament.name);
+    if (!window.confirm(`Delete the tournament “${t.name}”?`)) return;
+    const { error } = await supabase.from("cricket_tournaments").delete().eq("name", t.name);
     if (error) return toast.error(describeError(error));
+    toast.success("Tournament deleted");
     void queryClient.invalidateQueries({ queryKey: ["cricket"] });
   }
 
   return (
-    <li className="rounded-xl border border-border bg-card p-4 shadow-card">
-      <p className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <TournamentLink name={tournament.name} className="font-semibold" />
-        <span className="text-muted-foreground">
-          {dateRange(tournament.start_date, tournament.end_date)} · {matches}{" "}
-          {matches === 1 ? "match" : "matches"}
-        </span>
-      </p>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_0.8fr_0.8fr_1.4fr_auto] lg:items-end">
-        <div className="space-y-1.5">
-          <Label htmlFor={`t-name-${id}`} className="text-xs font-semibold">
-            Name
-          </Label>
-          <Input id={`t-name-${id}`} value={name} onChange={(e) => setName(e.target.value)} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={`t-start-${id}`} className="text-xs font-semibold">
-            Start date
-          </Label>
-          <Input
-            id={`t-start-${id}`}
-            type="date"
-            value={start}
-            onChange={(e) => setStart(e.target.value)}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={`t-end-${id}`} className="text-xs font-semibold">
-            End date
-          </Label>
-          <Input
-            id={`t-end-${id}`}
-            type="date"
-            value={end}
-            onChange={(e) => setEnd(e.target.value)}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={`t-link-${id}`} className="text-xs font-semibold">
-            Tournament link
-          </Label>
-          <Input
-            id={`t-link-${id}`}
-            type="url"
-            value={link}
-            onChange={(e) => setLink(e.target.value)}
-            placeholder="https://cricheroes.com/tournament/…"
-          />
-        </div>
-        <div className="flex gap-2">
-          <Button onClick={save} disabled={!changed || busy}>
-            Save
+    <li className="flex flex-col rounded-xl border border-t-4 border-border border-t-gold bg-card shadow-card">
+      <div className="flex-1 p-4">
+        <p className="font-display text-lg leading-snug font-semibold text-navy">
+          <TournamentLink name={t.name} />
+        </p>
+        <p className="mt-1 text-sm text-muted-foreground">{dateRange(t.start_date, t.end_date)}</p>
+        <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+          {(
+            [
+              ["Matches", record.played, "text-navy"],
+              ["Won", record.won, "text-emerald-700"],
+              ["Lost", record.lost, "text-ball"],
+            ] as const
+          ).map(([label, value, tone]) => (
+            <div key={label} className="rounded-lg bg-secondary/60 px-2 py-1.5">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className={cn("font-display text-xl font-bold tabular-nums", tone)}>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {link ? (
+          <a
+            href={link}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-3 block truncate text-sm text-muted-foreground underline-offset-4 hover:text-navy hover:underline"
+          >
+            {link.replace(/^https?:\/\/(www\.)?/i, "")}
+          </a>
+        ) : (
+          <p className="mt-3 text-sm text-muted-foreground">No link yet</p>
+        )}
+      </div>
+      <div className="flex items-center gap-1 border-t border-border bg-secondary/40 px-3 py-2">
+        <EditTournamentDialog tournament={t} />
+        {record.played === 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto text-ball hover:text-ball"
+            onClick={remove}
+            aria-label={`Delete ${t.name}`}
+          >
+            <Trash2 aria-hidden />
           </Button>
-          {matches === 0 && (
-            <Button variant="ghost" className="text-ball" onClick={remove} aria-label="Delete">
-              <Trash2 aria-hidden />
-            </Button>
-          )}
-        </div>
+        )}
       </div>
     </li>
+  );
+}
+
+function EditTournamentDialog({ tournament: t }: { tournament: Tournament }) {
+  const queryClient = useQueryClient();
+  return (
+    <FormDialog
+      title="Edit tournament"
+      description="Renaming it renames it on its matches too."
+      submitLabel="Save"
+      trigger={
+        <Button variant="ghost" size="sm" aria-label={`Edit ${t.name}`}>
+          <Pencil aria-hidden /> Edit
+        </Button>
+      }
+      onSubmit={async (form) => {
+        const v = tournamentValues(
+          String(form.get("name") ?? ""),
+          String(form.get("start_date") ?? ""),
+          String(form.get("end_date") ?? ""),
+          String(form.get("link") ?? ""),
+        );
+        if ("error" in v) return v.error ?? null;
+        const { error } = await supabase
+          .from("cricket_tournaments")
+          .update(v.values)
+          .eq("name", t.name);
+        if (error)
+          return error.code === "23505"
+            ? "A tournament with this name already exists."
+            : describeError(error);
+        toast.success("Tournament saved");
+        void queryClient.invalidateQueries({ queryKey: ["cricket"] });
+        return null;
+      }}
+    >
+      <Field label="Tournament name" name="name" required maxLength={200} defaultValue={t.name} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Start date" name="start_date" type="date" defaultValue={t.start_date ?? ""} />
+        <Field
+          label="End date (optional)"
+          name="end_date"
+          type="date"
+          defaultValue={t.end_date ?? ""}
+        />
+      </div>
+      <Field
+        label="Tournament link (optional)"
+        name="link"
+        type="url"
+        placeholder="https://cricheroes.com/tournament/…"
+        defaultValue={t.link ?? ""}
+      />
+    </FormDialog>
   );
 }

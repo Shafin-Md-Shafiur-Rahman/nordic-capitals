@@ -53,6 +53,22 @@ export type Sponsor = Tables<"sponsors">;
 export type ClubEvent = Tables<"events">;
 export type SquadPlayer = Tables<"public_squad">;
 export type Achievement = Tables<"achievements">;
+
+/** The placings an achievement can have, best first. */
+export const PLACINGS = [
+  "Champion",
+  "Runner-Up",
+  "Semi Finalist",
+  "Knock out",
+  "Group Stage",
+] as const;
+
+/** Years that have achievements, newest first, plus the active season. */
+export function achievementYears(list: Achievement[], activeSeason?: number) {
+  const years = new Set(list.map((a) => Number(a.achieved_on.slice(0, 4))));
+  if (activeSeason) years.add(activeSeason);
+  return [...years].sort((a, b) => b - a);
+}
 export type NewsPost = Tables<"news_posts">;
 export type HomePicture = Tables<"home_pictures">;
 export type MenuLink = Tables<"site_menu_links">;
@@ -62,7 +78,11 @@ export const achievementsQuery = queryOptions({
   staleTime: 60 * 1000,
   queryFn: () =>
     list<Achievement>("achievements", () =>
-      supabase.from("achievements").select("*").order("achieved_on", { ascending: false }),
+      supabase
+        .from("achievements")
+        .select("*")
+        .order("sort_order")
+        .order("achieved_on", { ascending: false }),
     ),
 });
 

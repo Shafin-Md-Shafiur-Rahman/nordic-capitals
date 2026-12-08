@@ -1,10 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Medal, Trophy } from "lucide-react";
+import { useState } from "react";
 
 import { PageHeader } from "@/components/site/ui";
 import { textLink } from "@/components/site/styles";
 import { club } from "@/lib/club-data";
-import { achievementsQuery, type Achievement } from "@/lib/site-content";
+import { useClubProfile } from "@/lib/club-profile";
+import { achievementsQuery, achievementYears, type Achievement } from "@/lib/site-content";
 
 const title = "Achievements — Nordic Capitals Cricket Club";
 const description =
@@ -29,8 +31,18 @@ function season(a: Achievement) {
 
 function AchievementsPage() {
   const achievements = Route.useLoaderData();
-  const best = achievements.find((a) => a.is_best) ?? null;
-  const rest = achievements.filter((a) => a !== best);
+  const activeSeason = useClubProfile()?.activeSeason ?? new Date().getFullYear();
+  const years = achievementYears(achievements, activeSeason);
+  // Open on the active season when it has achievements, otherwise all years.
+  const [year, setYear] = useState(() =>
+    achievements.some((a) => a.achieved_on.startsWith(String(activeSeason)))
+      ? String(activeSeason)
+      : "all",
+  );
+  const shown =
+    year === "all" ? achievements : achievements.filter((a) => a.achieved_on.startsWith(year));
+  const best = shown.find((a) => a.is_best) ?? null;
+  const rest = shown.filter((a) => a !== best);
 
   return (
     <div>
@@ -49,8 +61,34 @@ function AchievementsPage() {
           </p>
         ) : (
           <>
+            <div className="mt-10 flex flex-wrap items-center gap-3">
+              <label htmlFor="achievement-year" className="text-sm font-semibold text-navy">
+                Year
+              </label>
+              <select
+                id="achievement-year"
+                value={year}
+                onChange={(e) => setYear(e.target.value)}
+                className="h-11 rounded-lg border border-border bg-card px-3 text-base font-medium shadow-sm focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none"
+              >
+                <option value="all">All years</option>
+                {years.map((y) => (
+                  <option key={y} value={String(y)}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+              <p className="text-sm text-muted-foreground">
+                {shown.length} {shown.length === 1 ? "achievement" : "achievements"}
+              </p>
+            </div>
+
+            {shown.length === 0 && (
+              <p className="mt-10 text-lg text-muted-foreground">No achievements in {year} yet.</p>
+            )}
+
             {best && (
-              <section className="mt-14" aria-label="Best finish">
+              <section className="mt-8" aria-label="Best finish">
                 <div className="relative overflow-hidden rounded-3xl bg-navy px-7 py-10 text-white shadow-card sm:px-12 sm:py-14">
                   <Trophy
                     className="pointer-events-none absolute -right-6 -bottom-8 size-56 text-gold/15 sm:size-72"
@@ -72,7 +110,7 @@ function AchievementsPage() {
             )}
 
             {rest.length > 0 && (
-              <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className={`${best ? "mt-10" : "mt-8"} grid gap-5 sm:grid-cols-2 lg:grid-cols-3`}>
                 {rest.map((a) => (
                   <li
                     key={a.id}

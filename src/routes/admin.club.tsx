@@ -11,6 +11,7 @@ import {
   Loading,
   PageHeader,
   SectionTitle,
+  SelectField,
   ModuleOnly,
 } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
@@ -72,7 +73,7 @@ function ClubPage() {
     <div className="max-w-3xl">
       <PageHeader
         title="Club"
-        description="The club's name, contact details and images. They're used everywhere on the public website: the footer, the contact, club and home pages."
+        description="The club's name, active season, contact details and images. They're used everywhere on the public website: the footer, the contact, club and home pages."
       />
       {isPending ? (
         <Loading />
@@ -81,6 +82,7 @@ function ClubPage() {
       ) : (
         <>
           <NameForm name={data.club_name} />
+          <SeasonForm season={data.active_season} />
           <DetailsForm profile={data} />
           {images.map((image) => (
             <ImageUpload key={image.kind} {...image} path={data[column[image.kind]]} />
@@ -146,6 +148,58 @@ function NameForm({ name }: { name: string }) {
       <div className="mt-3 max-w-lg">
         <FormError message={error} />
       </div>
+    </section>
+  );
+}
+
+/** The season (year) the Achievements pages open on. */
+function SeasonForm({ season }: { season: number }) {
+  const refresh = useRefreshProfile();
+  const [value, setValue] = useState(String(season));
+  const [pending, setPending] = useState(false);
+  const now = new Date().getFullYear();
+  const years = Array.from(
+    new Set([...Array.from({ length: 8 }, (_, i) => now + 1 - i), season]),
+  ).sort((a, b) => b - a);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    const { error } = await supabase
+      .from("club_profile")
+      .update({ active_season: Number(value) })
+      .eq("id", 1);
+    setPending(false);
+    if (error) return toast.error(describeError(error));
+    await refresh();
+    toast.success(`Active season is now ${value}`);
+  }
+
+  return (
+    <section>
+      <SectionTitle>Season settings</SectionTitle>
+      <p className="-mt-2 mb-4 max-w-2xl text-sm text-muted-foreground">
+        The active season is the year the Achievements pages (public and admin) show first. Visitors
+        can still choose another year.
+      </p>
+      <form className="flex max-w-lg flex-wrap items-end gap-3" onSubmit={handleSubmit}>
+        <SelectField
+          label="Active season"
+          name="active_season"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className="w-48"
+        >
+          {years.map((y) => (
+            <option key={y} value={String(y)}>
+              {y}
+            </option>
+          ))}
+        </SelectField>
+        <Button type="submit" disabled={pending || value === String(season)}>
+          {pending ? "Saving…" : "Save"}
+        </Button>
+      </form>
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
-import { Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowDown, ArrowUp, GripVertical, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -13,13 +13,21 @@ import {
   Loading,
   ModuleOnly,
   PageHeader,
+  SelectField,
 } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { describeError, emptyToNull, today } from "@/lib/admin";
 import { tournamentsQuery, tournamentValues } from "@/lib/performance";
-import { achievementsQuery, type Achievement } from "@/lib/site-content";
+import { useClubProfile } from "@/lib/club-profile";
+import {
+  achievementsQuery,
+  achievementYears,
+  PLACINGS,
+  type Achievement,
+} from "@/lib/site-content";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/achievements")({
   component: () => (
@@ -31,46 +39,185 @@ export const Route = createFileRoute("/admin/achievements")({
 
 function AchievementsPage() {
   const { data, isPending, error } = useQuery(achievementsQuery);
+  const activeSeason = useClubProfile()?.activeSeason ?? new Date().getFullYear();
+  const [year, setYear] = useState<string | null>(null);
+  const all = data ?? [];
+  const years = achievementYears(all, activeSeason);
+  // Start on the active season if it has achievements, otherwise all years.
+  const shownYear =
+    year ??
+    (all.some((a) => a.achieved_on.startsWith(String(activeSeason)))
+      ? String(activeSeason)
+      : "all");
+  const shown = shownYear === "all" ? all : all.filter((a) => a.achieved_on.startsWith(shownYear));
 
   return (
     <div className="max-w-4xl">
       <PageHeader
         title="Achievements"
-        description="Titles and placings, shown on the Matches page. Mark one as the best: it appears as “Best finish” on the home page."
+        description="Titles and placings, shown on the Achievements page in this order. Drag them (or use the arrows) to change the order. Mark one as the best: it appears as “Best finish” on the home page."
         actions={<AchievementDialog />}
       />
-      <div className="mt-8">
+      {data && (
+        <div className="mt-6 flex flex-wrap items-end gap-4">
+          <div className="rounded-xl border border-border bg-card px-5 py-3 shadow-sm">
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Total achievements
+            </p>
+            <p className="font-display text-3xl font-bold text-navy tabular-nums">{all.length}</p>
+            {shownYear !== "all" && (
+              <p className="text-xs text-muted-foreground">
+                {shown.length} in {shownYear}
+              </p>
+            )}
+          </div>
+          <SelectField
+            label="Year"
+            name="year"
+            value={shownYear}
+            onChange={(e) => setYear(e.target.value)}
+            className="w-44"
+          >
+            <option value="all">All years</option>
+            {years.map((y) => (
+              <option key={y} value={String(y)}>
+                {y}
+                {y === activeSeason ? " (active season)" : ""}
+              </option>
+            ))}
+          </SelectField>
+          <p className="pb-2 text-sm text-muted-foreground">
+            Active season: <span className="font-semibold text-navy">{activeSeason}</span>.{" "}
+            <Link to="/admin/club" className="underline underline-offset-4 hover:text-navy">
+              Change it in Club settings
+            </Link>
+          </p>
+        </div>
+      )}
+      <div className="mt-6">
         {isPending ? (
           <Loading />
         ) : error ? (
           <LoadError error={error} />
-        ) : data.length === 0 ? (
+        ) : all.length === 0 ? (
           <Empty>No achievements yet.</Empty>
+        ) : shown.length === 0 ? (
+          <Empty>No achievements in {shownYear}.</Empty>
         ) : (
-          <ul className="divide-y divide-border rounded-md border border-border bg-card">
-            {data.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center gap-4 p-4">
-                <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                    {a.season ?? a.achieved_on.slice(0, 4)}
-                    {a.is_best && <Badge tone="good">Best finish on the home page</Badge>}
-                  </p>
-                  <p className="font-semibold text-navy">
-                    {a.title}, {a.competition}
-                  </p>
-                  {a.notes && <p className="text-sm text-muted-foreground">{a.notes}</p>}
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {!a.is_best && <MarkBestButton achievement={a} />}
-                  <AchievementDialog achievement={a} />
-                  <DeleteButton achievement={a} />
-                </div>
-              </li>
-            ))}
-          </ul>
+          <OrderedList all={all} shown={shown} />
         )}
       </div>
     </div>
+  );
+}
+
+/** The achievements in their order; drag or use the arrows to move one. */
+function OrderedList({ all, shown }: { all: Achievement[]; shown: Achievement[] }) {
+  const queryClient = useQueryClient();
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  /** Moves one achievement to where another is, among the ones shown. */
+  async function move(fromId: string, toIndex: number) {
+    const ids = shown.map((a) => a.id);
+    const from = ids.indexOf(fromId);
+    if (from < 0 || toIndex < 0 || toIndex >= ids.length || from === toIndex) return;
+    ids.splice(toIndex, 0, ...ids.splice(from, 1));
+    // The shown ones keep their places among all achievements, in the new order.
+    const shownSet = new Set(ids);
+    let i = 0;
+    const order = all.map((a) => (shownSet.has(a.id) ? ids[i++] : a.id));
+    const byId = new Map(all.map((a) => [a.id, a]));
+    queryClient.setQueryData(
+      achievementsQuery.queryKey,
+      order.map((id, n) => ({ ...byId.get(id)!, sort_order: n + 1 })),
+    );
+    setSaving(true);
+    const { error } = await supabase.rpc("reorder_achievements", { p_ids: order });
+    setSaving(false);
+    if (error) toast.error(describeError(error));
+    await queryClient.invalidateQueries({ queryKey: ["site"] });
+  }
+
+  return (
+    <ul
+      className="divide-y divide-border rounded-md border border-border bg-card"
+      aria-busy={saving}
+    >
+      {shown.map((a, index) => (
+        <li
+          key={a.id}
+          draggable
+          onDragStart={(e) => {
+            setDragId(a.id);
+            e.dataTransfer.effectAllowed = "move";
+          }}
+          onDragOver={(e) => {
+            if (!dragId) return;
+            e.preventDefault();
+            setOverId(a.id);
+          }}
+          onDragLeave={() => setOverId((o) => (o === a.id ? null : o))}
+          onDrop={(e) => {
+            e.preventDefault();
+            if (dragId) void move(dragId, index);
+            setDragId(null);
+            setOverId(null);
+          }}
+          onDragEnd={() => {
+            setDragId(null);
+            setOverId(null);
+          }}
+          className={cn(
+            "flex flex-wrap items-center gap-3 p-4 transition-colors",
+            dragId === a.id && "opacity-50",
+            overId === a.id && dragId !== a.id && "bg-gold/10 ring-2 ring-gold ring-inset",
+          )}
+        >
+          <span
+            className="flex cursor-grab items-center gap-1 text-muted-foreground active:cursor-grabbing"
+            title="Drag to reorder"
+          >
+            <GripVertical className="size-5" aria-hidden />
+            <span className="w-6 text-right text-sm font-semibold tabular-nums">{index + 1}</span>
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              {a.season ?? a.achieved_on.slice(0, 4)}
+              {a.is_best && <Badge tone="good">Best finish on the home page</Badge>}
+            </p>
+            <p className="font-semibold text-navy">
+              {a.title}, {a.competition}
+            </p>
+            {a.notes && <p className="text-sm text-muted-foreground">{a.notes}</p>}
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={`Move ${a.competition} up`}
+              disabled={index === 0 || saving}
+              onClick={() => move(a.id, index - 1)}
+            >
+              <ArrowUp aria-hidden />
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={`Move ${a.competition} down`}
+              disabled={index === shown.length - 1 || saving}
+              onClick={() => move(a.id, index + 1)}
+            >
+              <ArrowDown aria-hidden />
+            </Button>
+            {!a.is_best && <MarkBestButton achievement={a} />}
+            <AchievementDialog achievement={a} />
+            <DeleteButton achievement={a} />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -159,14 +306,16 @@ function AchievementDialog({ achievement }: { achievement?: Achievement }) {
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          label="Placing"
-          name="title"
-          required
-          maxLength={60}
-          placeholder="e.g. Champions, Runner-up"
-          defaultValue={achievement?.title}
-        />
+        <SelectField label="Placing" name="title" required defaultValue={achievement?.title ?? ""}>
+          <option value="" disabled>
+            Choose the placing…
+          </option>
+          {PLACINGS.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </SelectField>
         <Field
           label="Season (shown on the site)"
           name="season"
