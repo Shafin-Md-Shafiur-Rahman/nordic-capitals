@@ -1,7 +1,7 @@
 // Shared Performance views: match scorecard, team leaderboards and a player's own stats.
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Trophy } from "lucide-react";
+import { ArrowLeft, ExternalLink, Trophy } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { DataTable, Empty, Loading, LoadError, Stat, td, tdNum, th } from "@/components/admin/ui";
@@ -15,6 +15,8 @@ import {
   OUR_TEAM,
   resultLabels,
   resultTone,
+  safeLink,
+  tournamentsQuery,
   totalsByPlayer,
   type CricketMatch,
   type PlayerStat,
@@ -24,6 +26,54 @@ import { Initials } from "@/components/site/Initials";
 import { leadershipLabels, playingRoleLabels, squadPhotoUrl } from "@/lib/players";
 import { myPlayerQuery } from "@/lib/portal";
 import { cn } from "@/lib/utils";
+
+/** The tournament's name, linking to its page when a link is saved. */
+export function TournamentLink({ name, className }: { name: string; className?: string }) {
+  const { data } = useQuery(tournamentsQuery);
+  const link = safeLink(data?.find((t) => t.name === name)?.link);
+  if (!link) return <span className={className}>{name}</span>;
+  return (
+    <a
+      href={link}
+      target="_blank"
+      rel="noreferrer"
+      onClick={(e) => e.stopPropagation()}
+      className={cn(
+        "inline-flex items-center gap-1 font-medium text-primary underline-offset-2 hover:underline",
+        className,
+      )}
+    >
+      {name}
+      <ExternalLink className="size-3" aria-hidden />
+    </a>
+  );
+}
+
+/** "Scorecard on CricHeroes" button for a match with a saved link. */
+export function MatchLink({ url, compact = false }: { url: string | null; compact?: boolean }) {
+  const link = safeLink(url);
+  if (!link) return null;
+  return (
+    <a
+      href={link}
+      target="_blank"
+      rel="noreferrer"
+      onClick={(e) => e.stopPropagation()}
+      title="Open the scorecard on CricHeroes"
+      className={cn(
+        "inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline",
+        !compact && "rounded-lg border border-border px-3 py-1.5 hover:bg-secondary",
+      )}
+    >
+      <ExternalLink className="size-3.5" aria-hidden />
+      {compact ? (
+        <span className="sr-only">Scorecard on CricHeroes</span>
+      ) : (
+        "Scorecard on CricHeroes"
+      )}
+    </a>
+  );
+}
 
 export function ResultBadge({ match }: { match: CricketMatch }) {
   return (
@@ -142,9 +192,12 @@ export function Scorecard({
       <div className="mt-4 overflow-hidden rounded-xl border border-border bg-card shadow-card">
         <div className="h-1 bg-gold" aria-hidden />
         <div className="p-5 sm:p-6">
-          <p className="text-sm text-muted-foreground">
-            {match.tournament} · {formatDate(match.match_date)}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-muted-foreground">
+              <TournamentLink name={match.tournament} /> · {formatDate(match.match_date)}
+            </p>
+            <MatchLink url={match.source_reference} />
+          </div>
           <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="font-display text-xl text-navy">{OUR_TEAM}</p>
@@ -277,7 +330,7 @@ export function Scorecard({
 }
 
 /** Tournament filter shared by the leaderboards and the player tab. */
-function TournamentFilter({
+export function TournamentFilter({
   matches,
   value,
   onChange,
@@ -287,7 +340,7 @@ function TournamentFilter({
   onChange: (v: string) => void;
 }) {
   const tournaments = [...new Set(matches.map((m) => m.tournament))].sort();
-  if (tournaments.length < 2) return null;
+  if (!tournaments.length) return null;
   return (
     <select
       aria-label="Tournament"
@@ -692,7 +745,7 @@ export function PlayerPerformance({
                         vs {m.opponent}
                       </button>
                       <span className="block text-xs text-muted-foreground">
-                        {formatDate(m.match_date)} · {m.tournament}
+                        {formatDate(m.match_date)} · <TournamentLink name={m.tournament} />
                       </span>
                     </td>
                     <td className={td}>

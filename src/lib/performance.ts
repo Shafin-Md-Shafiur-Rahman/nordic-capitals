@@ -313,6 +313,23 @@ export const cricketStatsQuery = queryOptions({
   },
 });
 
+export type Tournament = Tables<"cricket_tournaments">;
+
+export const tournamentsQuery = queryOptions({
+  queryKey: ["cricket", "tournaments"],
+  queryFn: async () => {
+    const { data, error } = await supabase.from("cricket_tournaments").select("*").order("name");
+    if (error) throw error;
+    return data;
+  },
+});
+
+/** A web address that's safe to link to, or null. */
+export function safeLink(url: string | null | undefined) {
+  const u = (url ?? "").trim();
+  return /^https?:\/\//i.test(u) ? u : null;
+}
+
 export const clubPlayersQuery = queryOptions({
   queryKey: ["cricket", "club-players"],
   queryFn: async (): Promise<ClubPlayer[]> => {
