@@ -277,9 +277,12 @@ export function ReviewButtons({
   const { account } = useRouteContext({ from: "/admin" });
   // Anyone with Work to do marks work received; only a super admin finishes it.
   const superAdmin = isSuperAdmin(account);
-  // Someone on the task only submits it; another admin reviews it.
+  // Someone on the task only submits it; another admin reviews it. Super admins
+  // may review (and finish) their own tasks.
   const onTask =
-    !!account.playerId && task.work_task_assignees.some((a) => a.player_id === account.playerId);
+    !superAdmin &&
+    !!account.playerId &&
+    task.work_task_assignees.some((a) => a.player_id === account.playerId);
   const [busy, setBusy] = useState(false);
 
   async function review(status: "received" | "finished" | "open") {
