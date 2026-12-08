@@ -2118,6 +2118,62 @@ export type Database = {
           },
         ];
       };
+      work_task_reworks: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          note: string;
+          previous_done_at: string | null;
+          previous_done_by: string | null;
+          previous_note: string | null;
+          task_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          note: string;
+          previous_done_at?: string | null;
+          previous_done_by?: string | null;
+          previous_note?: string | null;
+          task_id: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          note?: string;
+          previous_done_at?: string | null;
+          previous_done_by?: string | null;
+          previous_note?: string | null;
+          task_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "work_task_reworks_previous_done_by_fkey";
+            columns: ["previous_done_by"];
+            isOneToOne: false;
+            referencedRelation: "player_balances";
+            referencedColumns: ["player_id"];
+          },
+          {
+            foreignKeyName: "work_task_reworks_previous_done_by_fkey";
+            columns: ["previous_done_by"];
+            isOneToOne: false;
+            referencedRelation: "players";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "work_task_reworks_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "work_tasks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       work_tasks: {
         Row: {
           assignee_player_id: string | null;
@@ -2353,6 +2409,7 @@ export type Database = {
           id: string;
           is_group: boolean;
           members: Json;
+          reworks: Json;
           status: string;
           title: string;
         }[];
@@ -2366,6 +2423,10 @@ export type Database = {
       };
       push_public_key: { Args: Record<PropertyKey, never>; Returns: string };
       reject_registration: { Args: { p_player_id: string }; Returns: undefined };
+      request_work_task_rework: {
+        Args: { p_note: string; p_task_id: string };
+        Returns: undefined;
+      };
       save_push_keys: {
         Args: { p_private: string; p_public: string };
         Returns: undefined;

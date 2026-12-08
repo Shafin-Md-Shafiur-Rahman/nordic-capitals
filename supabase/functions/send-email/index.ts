@@ -1053,7 +1053,9 @@ async function contactReply(
 // Work to do: email the people a task was just given to.
 // ---------------------------------------------------------------------------
 
-async function taskAssigned(taskIds: unknown, siteUrl: unknown) {
+async function taskAssigned(taskIds: unknown, siteUrl: unknown, reworkNote?: unknown) {
+  // With a note, this is the "Task needs rework" email instead.
+  const rework = typeof reworkNote === "string" && reworkNote.trim() !== "";
   const ids = Array.isArray(taskIds)
     ? taskIds.filter((id): id is string => typeof id === "string" && UUID.test(id)).slice(0, 200)
     : [];
@@ -1070,11 +1072,17 @@ async function taskAssigned(taskIds: unknown, siteUrl: unknown) {
       .from("message_templates")
       .select("subject, body, body_html")
       .eq("channel", "email")
-      .eq("purpose", "work_task_assigned")
+      .eq("purpose", rework ? "work_task_rework" : "work_task_assigned")
       .maybeSingle(),
   ]);
   if (error) throw error;
-  if (!template) return json({ error: "The Task assigned email template is missing." }, 400);
+  if (!template)
+    return json(
+      {
+        error: `The ${rework ? "Task needs rework" : "Task assigned"} email template is missing.`,
+      },
+      400,
+    );
   const sender = await loadSender();
   if (typeof sender === "string") return json({ error: sender }, 400);
 
@@ -1102,7 +1110,7 @@ async function taskAssigned(taskIds: unknown, siteUrl: unknown) {
     await sendPush(
       members.map((m) => m.userId),
       {
-        title: task.is_group ? "New group task" : "New task for you",
+        title: rework ? "Rework needed" : task.is_group ? "New group task" : "New task for you",
         body: task.title + (task.due_date ? ` · due ${task.due_date}` : ""),
         url: "/portal",
         tag: `task-${task.id}`,
@@ -1131,6 +1139,7 @@ async function taskAssigned(taskIds: unknown, siteUrl: unknown) {
           ? `Group members: ${others.join(", ") || "only you"}\n`
           : "",
         portal_link: portal,
+        rework_note: rework ? (reworkNote as string).trim().slice(0, 5000) : "",
       };
       const html = template.body_html
         ? fill(template.body_html, values, true)
@@ -1139,7 +1148,12 @@ async function taskAssigned(taskIds: unknown, siteUrl: unknown) {
       try {
         await sender({
           to: person.email,
-          subject: fill(template.subject ?? "New task: {{task_title}}", values, false),
+          subject: fill(
+            template.subject ??
+              (rework ? "Rework needed: {{task_title}}" : "New task: {{task_title}}"),
+            values,
+            false,
+          ),
           html,
           text,
         });
@@ -1487,7 +1501,7 @@ Deno.serve(async (req) => {
             ? await callerCan(userId, "communication")
             : body.action === "contact_reply"
               ? await callerCan(userId, "inbox")
-              : body.action === "task_assigned"
+              : body.action === "task_assigned" || body.action === "task_rework"
                 ? await callerCan(userId, "tasks")
                 : await callerCan(userId, "notifications");
     if (!allowed) return json({ error: "You don't have permission to send email." }, 403);
@@ -1495,6 +1509,8 @@ Deno.serve(async (req) => {
     switch (body.action) {
       case "task_assigned":
         return await taskAssigned(body.taskIds, body.siteUrl);
+      case "task_rework":
+        return await taskAssigned(body.taskIds, body.siteUrl, body.note);
       case "contact_reply":
         return await contactReply(caller.user, body.messageId, body.body);
       case "communication_people":

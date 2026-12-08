@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   ListTodo,
   PackageCheck,
+  RotateCcw,
   User,
   UsersRound,
 } from "lucide-react";
@@ -13,9 +14,10 @@ import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { Badge, FormDialog, TextAreaField } from "@/components/admin/ui";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { describeError, formatDate, today, unwrap } from "@/lib/admin";
+import { callFunction, describeError, formatDate, today, unwrap } from "@/lib/admin";
 import { cn } from "@/lib/utils";
 
 export type TaskStatus = "open" | "done" | "received" | "finished";
@@ -32,6 +34,15 @@ type TaskBase = {
   created_at: string;
 };
 
+/** One time an admin sent the work back, with the person's note from before. */
+export type TaskRework = {
+  id: string;
+  note: string;
+  previous_note: string | null;
+  previous_done_at: string | null;
+  created_at: string;
+};
+
 export type TaskAssignee = {
   player_id: string;
   management_member_id: string | null;
@@ -42,6 +53,7 @@ export type TaskAssignee = {
 export type AdminWorkTask = TaskBase & {
   reviewed_at: string | null;
   work_task_assignees: TaskAssignee[];
+  work_task_reworks: TaskRework[];
   done_by_player: { first_name: string; last_name: string } | null;
 };
 
@@ -49,6 +61,7 @@ export type AdminWorkTask = TaskBase & {
 export type PlayerWorkTask = TaskBase & {
   done_by_name: string | null;
   members: { player_id: string; name: string; role: string | null }[];
+  reworks: TaskRework[];
 };
 
 export function assigneeName(a: TaskAssignee) {
@@ -83,8 +96,63 @@ export const taskStatusLabels: Record<TaskStatus, string> = {
 
 const tones = { open: "neutral", done: "warn", received: "good", finished: "good" } as const;
 
-export function TaskStatusBadge({ status }: { status: TaskStatus }) {
+export function TaskStatusBadge({ status, rework }: { status: TaskStatus; rework?: boolean }) {
+  if (status === "open" && rework)
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-700">
+        <RotateCcw className="size-3" aria-hidden /> Needs rework
+      </span>
+    );
   return <Badge tone={tones[status]}>{taskStatusLabels[status]}</Badge>;
+}
+
+/** The board's feedback each time the work was sent back, newest first. */
+export function ReworkHistory({ reworks, open }: { reworks: TaskRework[]; open: boolean }) {
+  if (!reworks.length) return null;
+  const [latest, ...older] = reworks;
+  return (
+    <div className="mt-3 space-y-2">
+      <div
+        className={cn(
+          "rounded-lg border-l-4 px-3 py-2 text-sm",
+          open ? "border-orange-500 bg-orange-50" : "border-border bg-secondary/50",
+        )}
+      >
+        <p className="text-xs font-semibold text-orange-800">
+          {open ? "Rework asked" : "Rework was asked"} on{" "}
+          {formatDate(latest.created_at.slice(0, 10))}
+        </p>
+        <p className="mt-0.5 whitespace-pre-wrap">{latest.note}</p>
+        {latest.previous_note && (
+          <p className="mt-1 text-xs whitespace-pre-wrap text-muted-foreground">
+            Earlier note: {latest.previous_note}
+          </p>
+        )}
+      </div>
+      {older.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
+            Earlier rework ({older.length})
+          </summary>
+          <ul className="mt-2 space-y-2">
+            {older.map((r) => (
+              <li key={r.id} className="rounded-md bg-secondary/50 px-3 py-2">
+                <p className="text-xs font-semibold text-muted-foreground">
+                  {formatDate(r.created_at.slice(0, 10))}
+                </p>
+                <p className="whitespace-pre-wrap">{r.note}</p>
+                {r.previous_note && (
+                  <p className="mt-1 text-xs whitespace-pre-wrap text-muted-foreground">
+                    Earlier note: {r.previous_note}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
 }
 
 export function DueText({ task }: { task: Pick<TaskBase, "due_date" | "status"> }) {
@@ -105,10 +173,15 @@ export const adminTasksQuery = {
       await supabase
         .from("work_tasks")
         .select(
-          "*, done_by_player:players!work_tasks_done_by_fkey(first_name, last_name), work_task_assignees(player_id, management_member_id, players(first_name, last_name), management_members(role))",
+          "*, done_by_player:players!work_tasks_done_by_fkey(first_name, last_name), work_task_assignees(player_id, management_member_id, players(first_name, last_name), management_members(role)), work_task_reworks(id, note, previous_note, previous_done_at, created_at)",
         )
         .order("created_at", { ascending: false }),
-    ) as AdminWorkTask[],
+    ).map((t) => ({
+      ...t,
+      work_task_reworks: [...t.work_task_reworks].sort((a, b) =>
+        b.created_at.localeCompare(a.created_at),
+      ),
+    })) as AdminWorkTask[],
 };
 
 export function useInvalidateTasks() {
@@ -120,8 +193,77 @@ export function useInvalidateTasks() {
   };
 }
 
+/** Sends the work back to the people on it, with feedback they get by email. */
+export function ReworkButton({ task }: { task: Pick<TaskBase, "id" | "title"> }) {
+  const invalidate = useInvalidateTasks();
+  const [notify, setNotify] = useState(true);
+  return (
+    <FormDialog
+      trigger={
+        <Button variant="outline" size="sm" className="text-orange-700 hover:text-orange-800">
+          <RotateCcw aria-hidden /> Rework
+        </Button>
+      }
+      title="Ask for rework"
+      description={`${task.title}. It goes back to "To do" for everyone on it, with your feedback.`}
+      submitLabel="Send back for rework"
+      onSubmit={async (form) => {
+        const note = String(form.get("note") ?? "").trim();
+        if (!note) return "Write what needs to be redone.";
+        const { error } = await supabase.rpc("request_work_task_rework", {
+          p_task_id: task.id,
+          p_note: note,
+        });
+        if (error) return describeError(error);
+        invalidate();
+        if (!notify) {
+          toast.success("Sent back for rework.");
+          return null;
+        }
+        try {
+          const result = await callFunction<{
+            sent: number;
+            skipped: string[];
+            failed: { name: string }[];
+          }>("send-email", {
+            action: "task_rework",
+            taskIds: [task.id],
+            note,
+            siteUrl: window.location.origin,
+          });
+          const problems = [
+            result.skipped.length && `no email address for ${result.skipped.join(", ")}`,
+            result.failed.length && `not sent to ${result.failed.map((f) => f.name).join(", ")}`,
+          ].filter(Boolean);
+          if (problems.length)
+            toast.warning(`Sent back for rework. Emailed ${result.sent}; ${problems.join("; ")}.`);
+          else toast.success(`Sent back for rework. Feedback emailed to ${result.sent}.`);
+        } catch (e) {
+          toast.warning(
+            `Sent back for rework, but the email wasn't sent: ${e instanceof Error ? e.message : "unknown error"}`,
+          );
+        }
+        return null;
+      }}
+    >
+      <TextAreaField
+        label="Feedback: what needs to be redone"
+        name="note"
+        rows={5}
+        maxLength={5000}
+        required
+        placeholder="What to change or add, and anything they should know"
+      />
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox checked={notify} onCheckedChange={(v) => setNotify(v === true)} />
+        Email the feedback to everyone on the task
+      </label>
+    </FormDialog>
+  );
+}
+
 /** Admin buttons for a task the person has marked done. */
-export function ReviewButtons({ task }: { task: Pick<TaskBase, "id" | "status"> }) {
+export function ReviewButtons({ task }: { task: Pick<TaskBase, "id" | "status" | "title"> }) {
   const invalidate = useInvalidateTasks();
   const [busy, setBusy] = useState(false);
 
@@ -146,12 +288,16 @@ export function ReviewButtons({ task }: { task: Pick<TaskBase, "id" | "status"> 
   if (task.status === "open") return null;
   if (task.status === "finished")
     return (
-      <Button variant="ghost" size="sm" disabled={busy} onClick={() => review("open")}>
-        Reopen
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <ReworkButton task={task} />
+        <Button variant="ghost" size="sm" disabled={busy} onClick={() => review("open")}>
+          Reopen
+        </Button>
+      </div>
     );
   return (
     <div className="flex flex-wrap gap-2">
+      <ReworkButton task={task} />
       {task.status === "done" && (
         <Button variant="secondary" size="sm" disabled={busy} onClick={() => review("received")}>
           <PackageCheck aria-hidden /> Received
@@ -375,7 +521,7 @@ export function AssignedToMeCard({
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-2 font-semibold text-navy">
                   {t.title} <TaskTypeBadge group={t.is_group} />
-                  <TaskStatusBadge status={t.status} />
+                  <TaskStatusBadge status={t.status} rework={t.reworks.length > 0} />
                 </p>
                 {t.description && (
                   <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">
@@ -409,14 +555,18 @@ function TaskCard({
     <li
       className={cn(
         "flex flex-col rounded-xl border border-t-4 border-border bg-card p-4 shadow-sm",
-        t.status === "open" ? "border-t-gold" : "border-t-emerald-500",
+        t.status === "open"
+          ? t.reworks.length
+            ? "border-t-orange-500"
+            : "border-t-gold"
+          : "border-t-emerald-500",
       )}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="font-semibold text-navy">{t.title}</p>
         <div className="flex flex-wrap gap-1.5">
           <TaskTypeBadge group={t.is_group} />
-          <TaskStatusBadge status={t.status} />
+          <TaskStatusBadge status={t.status} rework={t.reworks.length > 0} />
         </div>
       </div>
       {t.is_group && (
@@ -435,6 +585,7 @@ function TaskCard({
         <DueText task={t} />
         {t.done_at && !isActive(t) && <span>Done {formatDate(t.done_at.slice(0, 10))}</span>}
       </p>
+      <ReworkHistory reworks={t.reworks} open={t.status === "open"} />
       {t.done_note && (
         <p className="mt-2 rounded-md bg-secondary/60 px-3 py-2 text-sm whitespace-pre-wrap">
           <span className="font-semibold">
