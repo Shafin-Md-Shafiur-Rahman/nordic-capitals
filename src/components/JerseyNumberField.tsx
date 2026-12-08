@@ -6,9 +6,9 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
-export type JerseyStatus = { taken: boolean; owner: string | null };
+export type JerseyStatus = { taken: boolean; owner: string | null; mine?: boolean };
 
-/** Whether an active club player already wears this number (not the caller). */
+/** Whether an active club player already wears this number (`mine` when it is the caller). */
 export async function checkJerseyNumber(value: number): Promise<JerseyStatus | null> {
   const { data, error } = await supabase.rpc("jersey_number_status", { p_number: value });
   if (error) return null;
@@ -100,9 +100,11 @@ export function JerseyNumberField({
         {taken && state.kind === "done" && (
           <span className="inline-flex items-center gap-1 font-medium text-destructive">
             <XCircle className="size-3.5" aria-hidden />
-            {state.status.owner
-              ? `Number ${value} is already worn by ${state.status.owner}. Choose another.`
-              : `Number ${value} is already taken. Choose another.`}
+            {state.status.mine
+              ? `Number ${value} is already your number.`
+              : state.status.owner
+                ? `Number ${value} is already worn by ${state.status.owner}. Choose another.`
+                : `Number ${value} is already taken. Choose another.`}
           </span>
         )}
         {state.kind === "idle" && (
