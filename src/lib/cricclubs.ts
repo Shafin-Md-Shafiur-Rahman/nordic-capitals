@@ -83,7 +83,14 @@ export function parseCricClubs(text: string): CricClubsMatch | null {
     fours: number;
     sixes: number;
   };
-  type Bowl = { name: string; balls: number; maidens: number; runs: number; wickets: number };
+  type Bowl = {
+    name: string;
+    balls: number;
+    maidens: number;
+    runs: number;
+    wickets: number;
+    dots: string;
+  };
   const batting: Record<string, Bat[]> = {};
   const bowling: Record<string, Bowl[]> = {};
   const totals: CricClubsMatch["totals"] = {};
@@ -134,6 +141,8 @@ export function parseCricClubs(text: string): CricClubsMatch | null {
         maidens: num(c[2]),
         runs: num(c[3]),
         wickets: num(c[4]),
+        // Bowler, Overs, Maidens, Runs, Wickets, Wides, No Balls, Hattricks, Dot Balls
+        dots: c.length >= 9 ? String(num(c[8])) : "",
       });
     }
   }
@@ -176,6 +185,7 @@ export function parseCricClubs(text: string): CricClubsMatch | null {
         maidens: String(b.maidens),
         runs: String(b.runs),
         total_wickets: String(b.wickets),
+        dot_balls: b.dots,
       });
     }
 
