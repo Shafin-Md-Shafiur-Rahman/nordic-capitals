@@ -248,6 +248,8 @@ const norm = (s: string) =>
     .replace(/[^a-z ]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+/** A name for comparing: lower case, no accents, punctuation or extra spaces. */
+export const nameKey = (s: string) => norm(s);
 const core = (s: string) => norm(s).replace(/^(md|mohammad|mohammed|muhammad|mohd) /, "");
 
 function distance(a: string, b: string) {
@@ -385,7 +387,8 @@ export type Totals = {
 export function totalsByPlayer(stats: PlayerStat[], names: Map<string, string>): Totals[] {
   const out = new Map<string, Totals>();
   for (const s of stats) {
-    const key = s.player_id ?? `guest:${s.source_player_id ?? s.name}`;
+    // Guests are counted once per name: CricHeroes gives them a new ID in each match.
+    const key = s.player_id ?? `guest:${nameKey(s.name)}`;
     let t = out.get(key);
     if (!t) {
       t = {

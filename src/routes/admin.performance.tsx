@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertTriangle, FileUp, Pencil, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, FileUp, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -8,6 +8,7 @@ import {
   Badge,
   DataTable,
   Empty,
+  Field,
   FormDialog,
   Loading,
   LoadError,
@@ -40,6 +41,7 @@ import {
   formatDate,
   guessResult,
   matchName,
+  nameKey,
   nameLinksQuery,
   oversToBalls,
   OUR_TEAM,
@@ -569,9 +571,15 @@ function ImportMatch({ onSaved }: { onSaved: (id: string) => void }) {
       result_text: guess.text,
     }));
     const known = new Map((links.data ?? []).map((l) => [Number(l.source_player_id), l]));
+    // CricHeroes often gives the same person a new ID per match, so also remember by name.
+    const byName = new Map(
+      [...(links.data ?? [])]
+        .sort((a, b) => a.updated_at.localeCompare(b.updated_at))
+        .map((l) => [nameKey(l.source_name), l]),
+    );
     const picks: Record<number, Choice> = {};
     for (const p of playersOf(next, team)) {
-      const link = known.get(p.source_player_id);
+      const link = known.get(p.source_player_id) ?? byName.get(nameKey(p.name));
       picks[p.source_player_id] = link
         ? { playerId: link.player_id, status: link.is_guest ? "guest" : "linked" }
         : matchName(p.name, club.data ?? []);
@@ -929,39 +937,74 @@ function LinkedNames() {
   if (club.error || links.error) return <LoadError error={club.error ?? links.error} />;
   if (!links.data.length) return <Empty>Names are remembered here after the first import.</Empty>;
 
-  async function change(sourceId: number, playerId: string | null) {
-    const { error } = await supabase.rpc("set_cricket_name_link", {
-      p_source_player_id: sourceId,
-      p_player_id: playerId as string,
-    });
-    if (error) return toast.error(describeError(error));
+  const clubName = new Map(club.data.map((p) => [p.id, p.name]));
+  // One row per club player, and one per guest name.
+  const groups = new Map<
+    string,
+    { playerId: string | null; title: string; names: Set<string>; ids: number[] }
+  >();
+  for (const l of links.data) {
+    const key = l.player_id ?? `guest:${nameKey(l.source_name)}`;
+    let g = groups.get(key);
+    if (!g) {
+      g = {
+        playerId: l.player_id,
+        title: (l.player_id && clubName.get(l.player_id)) || l.source_name,
+        names: new Set(),
+        ids: [],
+      };
+      groups.set(key, g);
+    }
+    g.names.add(l.source_name);
+    g.ids.push(Number(l.source_player_id));
+  }
+  const rows = [...groups.values()].sort(
+    (a, b) => Number(!a.playerId) - Number(!b.playerId) || a.title.localeCompare(b.title),
+  );
+
+  async function change(ids: number[], playerId: string | null) {
+    const results = await Promise.all(
+      ids.map((id) =>
+        supabase.rpc("set_cricket_name_link", {
+          p_source_player_id: id,
+          p_player_id: playerId as string,
+        }),
+      ),
+    );
+    const failed = results.find((r) => r.error);
+    if (failed?.error) return toast.error(describeError(failed.error));
     toast.success("Updated in every match");
     void queryClient.invalidateQueries({ queryKey: ["cricket"] });
   }
 
-  const rows = [...links.data].sort((a, b) => a.source_name.localeCompare(b.source_name));
   return (
     <div>
       <p className="mb-4 text-sm text-muted-foreground">
-        Who each CricHeroes player is. Changing one here also fixes the matches already imported.
+        Who each CricHeroes name is: one row per club player, then guests. Changing one here also
+        fixes every match already imported.
       </p>
       <DataTable caption="Linked names">
         <thead>
           <tr>
-            <th className={th}>Name in CricHeroes</th>
+            <th className={th}>Player</th>
+            <th className={th}>Names in CricHeroes</th>
             <th className={th}>Club player</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((l) => (
-            <tr key={l.source_player_id} className="group">
-              <td className={td}>{l.source_name}</td>
+          {rows.map((g) => (
+            <tr key={g.playerId ?? `guest:${g.title}`} className="group">
+              <td className={cn(td, "font-medium")}>
+                {g.title}
+                {!g.playerId && <span className="ml-1.5 text-xs text-muted-foreground">guest</span>}
+              </td>
+              <td className={cn(td, "text-muted-foreground")}>{[...g.names].join(", ")}</td>
               <td className={td}>
                 <PlayerSelect
-                  label={`Club player for ${l.source_name}`}
+                  label={`Club player for ${g.title}`}
                   club={club.data}
-                  value={l.player_id}
-                  onChange={(id) => void change(Number(l.source_player_id), id)}
+                  value={g.playerId}
+                  onChange={(id) => void change(g.ids, id)}
                 />
               </td>
             </tr>
@@ -982,45 +1025,146 @@ function TournamentsTab() {
   if (tournaments.isPending || matches.isPending) return <Loading />;
   if (tournaments.error || matches.error)
     return <LoadError error={tournaments.error ?? matches.error} />;
-  if (!tournaments.data.length)
-    return <Empty>Tournaments are added when you import a match.</Empty>;
 
   const counts = new Map<string, number>();
   for (const m of matches.data) counts.set(m.tournament, (counts.get(m.tournament) ?? 0) + 1);
+  // Newest first; tournaments without a date last.
+  const list = [...tournaments.data].sort(
+    (a, b) =>
+      (b.start_date ?? "").localeCompare(a.start_date ?? "") || a.name.localeCompare(b.name),
+  );
 
   return (
     <div>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Add each tournament's link (for example its CricHeroes page). The tournament name then links
-        to it on match scorecards and on players' Performance tab. Renaming one renames it on its
-        matches too.
-      </p>
-      <ul className="space-y-3">
-        {tournaments.data.map((t) => (
-          <TournamentRow key={t.name} tournament={t} matches={counts.get(t.name) ?? 0} />
-        ))}
-      </ul>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <p className="max-w-2xl text-sm text-muted-foreground">
+          Each tournament's name, dates and link (for example its CricHeroes page). The name links
+          to it on match scorecards and on players' Performance tab. Renaming one renames it on its
+          matches too.
+        </p>
+        <AddTournamentDialog />
+      </div>
+      {list.length === 0 ? (
+        <Empty>No tournaments yet. Add one, or import a match.</Empty>
+      ) : (
+        <ul className="space-y-3">
+          {list.map((t) => (
+            <TournamentRow
+              key={`${t.name}|${t.start_date}|${t.end_date}|${t.link}`}
+              tournament={t}
+              matches={counts.get(t.name) ?? 0}
+            />
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
 
+/** Checks a tournament's fields; returns the row to save or a problem. */
+function tournamentValues(name: string, start: string, end: string, link: string) {
+  if (!name.trim()) return { error: "Add the tournament name." } as const;
+  if (link.trim() && !safeLink(link))
+    return { error: "The link should start with https://" } as const;
+  if (start && end && end < start)
+    return { error: "The end date is before the start date." } as const;
+  return {
+    values: {
+      name: name.trim(),
+      start_date: start || null,
+      end_date: end || null,
+      link: link.trim() || null,
+    },
+  } as const;
+}
+
+function AddTournamentDialog() {
+  const queryClient = useQueryClient();
+  return (
+    <FormDialog
+      title="Add tournament"
+      description="Add a tournament before its matches, with its dates and link."
+      submitLabel="Add tournament"
+      trigger={
+        <Button>
+          <Plus aria-hidden /> Add tournament
+        </Button>
+      }
+      onSubmit={async (form) => {
+        const v = tournamentValues(
+          String(form.get("name") ?? ""),
+          String(form.get("start_date") ?? ""),
+          String(form.get("end_date") ?? ""),
+          String(form.get("link") ?? ""),
+        );
+        if ("error" in v) return v.error ?? null;
+        const { error } = await supabase.from("cricket_tournaments").insert(v.values);
+        if (error)
+          return error.code === "23505"
+            ? "A tournament with this name already exists."
+            : describeError(error);
+        toast.success("Tournament added");
+        void queryClient.invalidateQueries({ queryKey: ["cricket"] });
+        return null;
+      }}
+    >
+      <Field
+        label="Tournament name"
+        name="name"
+        required
+        maxLength={200}
+        placeholder="e.g. Finn-Bangla Cricket Tournament 2027"
+      />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Start date" name="start_date" type="date" />
+        <Field label="End date (optional)" name="end_date" type="date" />
+      </div>
+      <Field
+        label="Tournament link (optional)"
+        name="link"
+        type="url"
+        placeholder="https://cricheroes.com/tournament/…"
+      />
+    </FormDialog>
+  );
+}
+
+const dateRange = (start: string | null, end: string | null) =>
+  !start
+    ? "No dates"
+    : end && end !== start
+      ? `${formatDate(start)} – ${formatDate(end)}`
+      : formatDate(start);
+
 function TournamentRow({ tournament, matches }: { tournament: Tournament; matches: number }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState(tournament.name);
+  const [start, setStart] = useState(tournament.start_date ?? "");
+  const [end, setEnd] = useState(tournament.end_date ?? "");
   const [link, setLink] = useState(tournament.link ?? "");
   const [busy, setBusy] = useState(false);
-  const changed = name.trim() !== tournament.name || link.trim() !== (tournament.link ?? "");
+  const changed =
+    name.trim() !== tournament.name ||
+    start !== (tournament.start_date ?? "") ||
+    end !== (tournament.end_date ?? "") ||
+    link.trim() !== (tournament.link ?? "");
+  const id = tournament.name.replace(/\W+/g, "-");
 
   async function save() {
-    if (!name.trim()) return toast.error("Add the tournament name.");
-    if (link.trim() && !safeLink(link)) return toast.error("The link should start with https://");
+    const v = tournamentValues(name, start, end, link);
+    if ("error" in v) return toast.error(v.error);
     setBusy(true);
     const { error } = await supabase
       .from("cricket_tournaments")
-      .update({ name: name.trim(), link: link.trim() || null })
+      .update(v.values)
       .eq("name", tournament.name);
     setBusy(false);
-    if (error) return toast.error(describeError(error));
+    if (error)
+      return toast.error(
+        error.code === "23505"
+          ? "A tournament with this name already exists."
+          : describeError(error),
+      );
     toast.success("Tournament saved");
     void queryClient.invalidateQueries({ queryKey: ["cricket"] });
   }
@@ -1037,23 +1181,48 @@ function TournamentRow({ tournament, matches }: { tournament: Tournament; matche
 
   return (
     <li className="rounded-xl border border-border bg-card p-4 shadow-card">
-      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      <p className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <TournamentLink name={tournament.name} className="font-semibold" />
+        <span className="text-muted-foreground">
+          {dateRange(tournament.start_date, tournament.end_date)} · {matches}{" "}
+          {matches === 1 ? "match" : "matches"}
+        </span>
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_0.8fr_0.8fr_1.4fr_auto] lg:items-end">
         <div className="space-y-1.5">
-          <Label htmlFor={`t-name-${tournament.name}`} className="text-xs font-semibold">
-            Name · {matches} {matches === 1 ? "match" : "matches"}
+          <Label htmlFor={`t-name-${id}`} className="text-xs font-semibold">
+            Name
+          </Label>
+          <Input id={`t-name-${id}`} value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={`t-start-${id}`} className="text-xs font-semibold">
+            Start date
           </Label>
           <Input
-            id={`t-name-${tournament.name}`}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+            id={`t-start-${id}`}
+            type="date"
+            value={start}
+            onChange={(e) => setStart(e.target.value)}
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor={`t-link-${tournament.name}`} className="text-xs font-semibold">
+          <Label htmlFor={`t-end-${id}`} className="text-xs font-semibold">
+            End date
+          </Label>
+          <Input
+            id={`t-end-${id}`}
+            type="date"
+            value={end}
+            onChange={(e) => setEnd(e.target.value)}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={`t-link-${id}`} className="text-xs font-semibold">
             Tournament link
           </Label>
           <Input
-            id={`t-link-${tournament.name}`}
+            id={`t-link-${id}`}
             type="url"
             value={link}
             onChange={(e) => setLink(e.target.value)}
@@ -1064,13 +1233,6 @@ function TournamentRow({ tournament, matches }: { tournament: Tournament; matche
           <Button onClick={save} disabled={!changed || busy}>
             Save
           </Button>
-          {safeLink(tournament.link) && (
-            <Button asChild variant="outline">
-              <a href={safeLink(tournament.link)!} target="_blank" rel="noreferrer">
-                Open
-              </a>
-            </Button>
-          )}
           {matches === 0 && (
             <Button variant="ghost" className="text-ball" onClick={remove} aria-label="Delete">
               <Trash2 aria-hidden />

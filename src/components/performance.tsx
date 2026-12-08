@@ -1,9 +1,11 @@
 // Shared Performance views: match scorecard, team leaderboards and a player's own stats.
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ExternalLink, Trophy } from "lucide-react";
+import { ArrowLeft, Download, ExternalLink, Trophy } from "lucide-react";
+import { toast } from "sonner";
 import { useMemo, useState, type ReactNode } from "react";
 
+import { Button } from "@/components/ui/button";
 import { DataTable, Empty, Loading, LoadError, Stat, td, tdNum, th } from "@/components/admin/ui";
 import {
   ballsToOvers,
@@ -546,6 +548,99 @@ function PlayerCell({ t, onOpen }: { t: Totals; onOpen?: (playerId: string) => v
   );
 }
 
+function battingRows(t: Totals): [string, string][] {
+  return [
+    ["Innings", String(t.innings)],
+    ["Runs", String(t.runs)],
+    ["Highest score", t.innings ? `${t.highest}${t.highestNotOut ? "*" : ""}` : "–"],
+    ["Average", fmt.avg(t.runs, t.innings - t.notOuts)],
+    ["Strike rate", fmt.sr(t.runs, t.ballsFaced)],
+    ["4s / 6s", `${t.fours} / ${t.sixes}`],
+    ["50s / 100s", `${t.fifties} / ${t.hundreds}`],
+    ["Not outs", String(t.notOuts)],
+  ];
+}
+
+function bowlingRows(t: Totals): [string, string][] {
+  return [
+    ["Overs", ballsToOvers(t.ballsBowled)],
+    ["Wickets", String(t.wickets)],
+    ["Best", t.best ? `${t.best.w}/${t.best.r}` : "–"],
+    ["Economy", fmt.econ(t.runsConceded, t.ballsBowled)],
+    ["Average", t.wickets ? (t.runsConceded / t.wickets).toFixed(2) : "–"],
+    ["Strike rate", t.wickets ? (t.ballsBowled / t.wickets).toFixed(2) : "–"],
+    ["Maidens", String(t.maidens)],
+    ["Run outs / stumpings", `${t.runOuts} / ${t.stumpings}`],
+  ];
+}
+
+const bowlingText = (s: PlayerStat) =>
+  s.bowled ? `${ballsToOvers(s.balls_bowled)}-${s.maidens}-${s.runs_conceded}-${s.wickets}` : "–";
+
+/** Downloads this Performance page as an A4 PDF, with the header shown on screen. */
+function PdfButton({
+  playerId,
+  totals: t,
+  scope,
+  rows,
+}: {
+  playerId: string;
+  totals: Totals;
+  scope: string;
+  rows: { s: PlayerStat; m: CricketMatch }[];
+}) {
+  const { data: p } = useQuery(myPlayerQuery(playerId));
+  const [busy, setBusy] = useState(false);
+
+  async function download() {
+    setBusy(true);
+    try {
+      const { downloadPerformancePdf } = await import("@/lib/performance-pdf");
+      await downloadPerformancePdf({
+        name: p ? `${p.first_name} ${p.last_name}` : t.name,
+        details: p
+          ? [
+              p.leadership && leadershipLabels[p.leadership],
+              p.playing_role && playingRoleLabels[p.playing_role],
+              p.playing_style,
+              p.jersey_number != null && `#${p.jersey_number}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : "",
+        photoUrl: squadPhotoUrl(p?.photo_path),
+        scope,
+        totals: [
+          ["Matches", String(t.matches)],
+          ["Runs", String(t.runs)],
+          ["Wickets", String(t.wickets)],
+          ["Catches", String(t.catches)],
+        ],
+        batting: battingRows(t),
+        bowling: bowlingRows(t),
+        matches: rows.map(({ s, m }) => [
+          `vs ${m.opponent}\n${m.tournament}`,
+          formatDate(m.match_date),
+          m.result_text || resultLabels[m.result],
+          battingText(s),
+          bowlingText(s),
+          fieldingText(s),
+        ]),
+      });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't make the PDF.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Button variant="outline" onClick={download} disabled={busy}>
+      <Download aria-hidden /> {busy ? "Making PDF…" : "Download PDF"}
+    </Button>
+  );
+}
+
 /** Header card with the player's name, initials or photo, and playing role. */
 function PlayerHeader({ playerId }: { playerId: string }) {
   const { data: p } = useQuery(myPlayerQuery(playerId));
@@ -677,7 +772,17 @@ export function PlayerPerformance({
             Batting, bowling and fielding from the club's matches.
           </p>
         </div>
-        <TournamentFilter matches={matches.data} value={tournament} onChange={setTournament} />
+        <div className="flex flex-wrap items-center gap-2">
+          <TournamentFilter matches={matches.data} value={tournament} onChange={setTournament} />
+          {t && (
+            <PdfButton
+              playerId={playerId}
+              totals={t}
+              scope={tournament || "All tournaments"}
+              rows={rows}
+            />
+          )}
+        </div>
       </div>
 
       {!t ? (
@@ -694,32 +799,8 @@ export function PlayerPerformance({
           </div>
 
           <div className="mt-6 grid gap-4 md:grid-cols-2">
-            <StatList
-              title="Batting"
-              rows={[
-                ["Innings", t.innings],
-                ["Runs", t.runs],
-                ["Highest score", t.innings ? `${t.highest}${t.highestNotOut ? "*" : ""}` : "–"],
-                ["Average", fmt.avg(t.runs, t.innings - t.notOuts)],
-                ["Strike rate", fmt.sr(t.runs, t.ballsFaced)],
-                ["4s / 6s", `${t.fours} / ${t.sixes}`],
-                ["50s / 100s", `${t.fifties} / ${t.hundreds}`],
-                ["Not outs", t.notOuts],
-              ]}
-            />
-            <StatList
-              title="Bowling"
-              rows={[
-                ["Overs", ballsToOvers(t.ballsBowled)],
-                ["Wickets", t.wickets],
-                ["Best", t.best ? `${t.best.w}/${t.best.r}` : "–"],
-                ["Economy", fmt.econ(t.runsConceded, t.ballsBowled)],
-                ["Average", t.wickets ? (t.runsConceded / t.wickets).toFixed(2) : "–"],
-                ["Strike rate", t.wickets ? (t.ballsBowled / t.wickets).toFixed(2) : "–"],
-                ["Maidens", t.maidens],
-                ["Run outs / stumpings", `${t.runOuts} / ${t.stumpings}`],
-              ]}
-            />
+            <StatList title="Batting" rows={battingRows(t)} />
+            <StatList title="Bowling" rows={bowlingRows(t)} />
           </div>
 
           <Card title="Match by match">
@@ -752,11 +833,7 @@ export function PlayerPerformance({
                       <ResultBadge match={m} />
                     </td>
                     <td className={tdNum}>{battingText(s)}</td>
-                    <td className={tdNum}>
-                      {s.bowled
-                        ? `${ballsToOvers(s.balls_bowled)}-${s.maidens}-${s.runs_conceded}-${s.wickets}`
-                        : "–"}
-                    </td>
+                    <td className={tdNum}>{bowlingText(s)}</td>
                     <td className={tdNum}>{fieldingText(s)}</td>
                   </tr>
                 ))}

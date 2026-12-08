@@ -712,19 +712,25 @@ export type Database = {
       cricket_tournaments: {
         Row: {
           created_at: string;
+          end_date: string | null;
           link: string | null;
           name: string;
+          start_date: string | null;
         };
         ComputedFields: never;
         Insert: {
           created_at?: string;
+          end_date?: string | null;
           link?: string | null;
           name: string;
+          start_date?: string | null;
         };
         Update: {
           created_at?: string;
+          end_date?: string | null;
           link?: string | null;
           name?: string;
+          start_date?: string | null;
         };
         Relationships: [];
       };
