@@ -12,6 +12,7 @@ import {
   PageHeader,
   ModuleOnly,
 } from "@/components/admin/ui";
+import { FileField } from "@/components/FileInput";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { describeError, emptyToNull } from "@/lib/admin";
@@ -173,10 +174,9 @@ function PartnerDialog({ partner, nextOrder }: { partner?: MediaPartner; nextOrd
         help="Lower numbers come first."
         defaultValue={partner?.sort_order ?? nextOrder}
       />
-      <Field
+      <FileField
         label="Logo"
         name="logo"
-        type="file"
         accept="image/png,image/jpeg,image/webp"
         help="PNG with a transparent background works best. Max 5 MB."
       />

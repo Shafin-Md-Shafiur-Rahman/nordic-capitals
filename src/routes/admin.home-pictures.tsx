@@ -12,6 +12,7 @@ import {
   ModuleOnly,
   PageHeader,
 } from "@/components/admin/ui";
+import { FileField } from "@/components/FileInput";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { describeError, emptyToNull } from "@/lib/admin";
@@ -141,10 +142,9 @@ function AddPictureDialog({ nextOrder }: { nextOrder: number }) {
         return null;
       }}
     >
-      <Field
+      <FileField
         label="Photo"
         name="image"
-        type="file"
         required
         accept="image/png,image/jpeg,image/webp"
         help="Landscape, at least 1600 pixels wide. Max 5 MB."

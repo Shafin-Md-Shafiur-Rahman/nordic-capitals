@@ -39,6 +39,8 @@ export const Route = createFileRoute("/admin/speeches")({
 });
 
 const SPEECH_MAX = 1500;
+/** "Someone else": a person who isn't in Management, by typed name. */
+const OTHER = "__other";
 
 function SpeechesPage() {
   const speeches = useQuery(speechesQuery);
@@ -87,10 +89,13 @@ function SpeechForm({
 }) {
   const queryClient = useQueryClient();
   const fixed = slot.slot === 1;
-  const [memberId, setMemberId] = useState(slot.management_member_id ?? "");
+  const [memberId, setMemberId] = useState(
+    slot.management_member_id ?? (slot.person_name ? OTHER : ""),
+  );
   const [speech, setSpeech] = useState(slot.speech ?? "");
   const [pending, setPending] = useState(false);
   const member = fixed ? president : (members.find((m) => m.id === memberId) ?? null);
+  const other = !fixed && memberId === OTHER;
   const picture = siteMediaUrl(slot.photo_path);
   const id = `speech-${slot.slot}`;
 
@@ -109,10 +114,16 @@ function SpeechForm({
       }
     }
     if (form.get("remove_photo") === "on") photoPath = null;
+    const personName = other ? emptyToNull(form.get("person_name")) : null;
+    if (other && !personName) {
+      setPending(false);
+      return toast.error("Type the person's name.");
+    }
     const { error } = await supabase
       .from("public_speeches")
       .update({
-        management_member_id: fixed ? null : emptyToNull(memberId),
+        management_member_id: fixed || other ? null : emptyToNull(memberId),
+        person_name: personName,
         designation: emptyToNull(form.get("designation")),
         speech: emptyToNull(speech),
         photo_path: photoPath,
@@ -182,12 +193,26 @@ function SpeechForm({
               help="From Management. Leave empty to hide this card."
             >
               <option value="">Nobody (hidden)</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name} · {m.role}
-                </option>
-              ))}
+              <optgroup label="Management">
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} · {m.role}
+                  </option>
+                ))}
+              </optgroup>
+              <option value={OTHER}>Someone else (type a name)…</option>
             </SelectField>
+          )}
+          {other && (
+            <Field
+              id={`${id}-person-name`}
+              label="Name"
+              name="person_name"
+              required
+              maxLength={100}
+              defaultValue={slot.person_name ?? ""}
+              placeholder="e.g. Guest speaker's name"
+            />
           )}
 
           <Field
@@ -197,7 +222,14 @@ function SpeechForm({
             maxLength={100}
             defaultValue={slot.designation ?? ""}
             placeholder={member?.role ?? "e.g. Vice President"}
-            help={member ? `Leave empty to use “${member.role}”.` : undefined}
+            required={other}
+            help={
+              member
+                ? `Leave empty to use “${member.role}”.`
+                : other
+                  ? "e.g. Sponsor, Coach, Guest"
+                  : undefined
+            }
           />
 
           <div className="space-y-1.5">
@@ -213,14 +245,16 @@ function SpeechForm({
               <p className="text-xs text-muted-foreground">
                 {picture
                   ? "A picture just for this speech."
-                  : "Their Management photo, or player photo. Upload one to use another."}
+                  : other
+                    ? "Upload their picture. Without one, their initials show."
+                    : "Their Management photo, or player photo. Upload one to use another."}
               </p>
             </div>
             <CroppedPhotoInput id={`${id}-photo`} name="photo" />
             {picture && (
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="remove_photo" className="size-4" />
-                Use their Management photo instead
+                {other ? "Remove the picture" : "Use their Management photo instead"}
               </label>
             )}
           </div>
