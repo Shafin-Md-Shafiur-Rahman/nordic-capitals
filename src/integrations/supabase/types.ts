@@ -667,8 +667,6 @@ export type Database = {
           bowled: boolean;
           catches: number;
           caught_behind: number;
-          dots_bowled: number | null;
-          dots_faced: number | null;
           fours: number;
           id: string;
           is_captain: boolean;
@@ -694,8 +692,6 @@ export type Database = {
           bowled?: boolean;
           catches?: number;
           caught_behind?: number;
-          dots_bowled?: number | null;
-          dots_faced?: number | null;
           fours?: number;
           id?: string;
           is_captain?: boolean;
@@ -720,8 +716,6 @@ export type Database = {
           bowled?: boolean;
           catches?: number;
           caught_behind?: number;
-          dots_bowled?: number | null;
-          dots_faced?: number | null;
           fours?: number;
           id?: string;
           is_captain?: boolean;
