@@ -22,6 +22,7 @@ import {
   assigneeName,
   DueText,
   ReviewButtons,
+  ReworkHistory,
   MyWorkToDo,
   TaskStatusBadge,
   TaskTypeBadge,
@@ -263,7 +264,8 @@ function TaskItem({ task: t }: { task: AdminWorkTask }) {
     <li
       className={cn(
         "flex flex-col rounded-xl border border-t-4 border-border bg-card shadow-sm",
-        t.status === "open" && "border-t-gold",
+        t.status === "open" &&
+          (t.work_task_reworks.length ? "border-t-orange-500" : "border-t-gold"),
         t.status === "done" && "border-t-sky-600",
         (t.status === "received" || t.status === "finished") && "border-t-emerald-500",
       )}
@@ -273,7 +275,7 @@ function TaskItem({ task: t }: { task: AdminWorkTask }) {
           <p className="font-semibold text-navy">{t.title}</p>
           <div className="flex flex-wrap gap-1.5">
             <TaskTypeBadge group={t.is_group} />
-            <TaskStatusBadge status={t.status} />
+            <TaskStatusBadge status={t.status} rework={t.work_task_reworks.length > 0} />
           </div>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -291,6 +293,7 @@ function TaskItem({ task: t }: { task: AdminWorkTask }) {
           <span>Given {formatDate(t.created_at.slice(0, 10))}</span>
           <DueText task={t} />
         </p>
+        <ReworkHistory reworks={t.work_task_reworks} open={t.status === "open"} />
         {t.status !== "open" && (
           <div className="mt-3 rounded-lg border border-border bg-secondary/50 px-3 py-2 text-sm">
             <p className="text-xs font-semibold text-muted-foreground">
