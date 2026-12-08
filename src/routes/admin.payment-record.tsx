@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, HandCoins, Search, X } from "lucide-react";
+import { ArrowRight, HandCoins, Receipt, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { AddChargeButton } from "@/components/admin/AddChargeButton";
 import { RecordPaymentButton } from "@/components/admin/RecordPaymentButton";
 import {
   DataTable,
@@ -101,6 +102,28 @@ function PaymentRecordPage() {
       <PageHeader
         title="Payment record"
         description="Find a player and record a payment they made. Their balance updates straight away."
+        actions={
+          data && (
+            <>
+              <RecordPaymentButton
+                players={data}
+                trigger={
+                  <Button>
+                    <HandCoins aria-hidden /> Record payment
+                  </Button>
+                }
+              />
+              <AddChargeButton
+                players={data}
+                trigger={
+                  <Button variant="secondary">
+                    <Receipt aria-hidden /> Add charge
+                  </Button>
+                }
+              />
+            </>
+          )
+        }
       />
 
       {isPending ? (

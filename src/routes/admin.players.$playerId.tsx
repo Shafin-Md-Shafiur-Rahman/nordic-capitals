@@ -25,6 +25,7 @@ import {
   tdNum,
   th,
 } from "@/components/admin/ui";
+import { AddChargeButton } from "@/components/admin/AddChargeButton";
 import { RecordPaymentButton } from "@/components/admin/RecordPaymentButton";
 import { PaymentSummary, paymentTotals } from "@/components/PaymentSummary";
 import { Button } from "@/components/ui/button";
@@ -538,34 +539,6 @@ function SignedAmount({ amount }: { amount: number }) {
       {value < 0 ? "−" : "+"}
       {formatMoney(Math.abs(value))}
     </span>
-  );
-}
-
-function AddChargeButton({ playerId }: { playerId: string }) {
-  const queryClient = useQueryClient();
-  return (
-    <FormDialog
-      title="Add charge"
-      description="Something the player has to pay that isn't a monthly fee, e.g. a kit or tournament fee."
-      submitLabel="Add charge"
-      trigger={<Button variant="secondary">Add charge</Button>}
-      onSubmit={async (form) => {
-        const amount = parseAmount(String(form.get("amount") ?? ""));
-        if (!amount) return "Enter an amount above zero.";
-        const description = emptyToNull(form.get("description"));
-        if (!description) return "Add a description.";
-        const { error } = await supabase
-          .from("player_charges")
-          .insert({ player_id: playerId, amount, description });
-        if (error) return describeError(error);
-        await queryClient.invalidateQueries();
-        toast.success("Charge added");
-        return null;
-      }}
-    >
-      <Field label="Description" name="description" required autoComplete="off" />
-      <Field label="Amount (€)" name="amount" inputMode="decimal" required autoComplete="off" />
-    </FormDialog>
   );
 }
 

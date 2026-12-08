@@ -1,8 +1,9 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { PlayerPicker, type PickablePlayer } from "@/components/admin/PlayerPicker";
 import { Field, FormDialog, SelectField } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,25 +17,57 @@ import {
   thisMonth,
   today,
   transactionKindLabels,
+  unwrap,
 } from "@/lib/admin";
-import type { Carryover } from "@/lib/carryovers";
+import { withRemaining, type Carryover } from "@/lib/carryovers";
 
 type Kind = Enums<"player_transaction_kind">;
 
-/** Records a payment, loan or loan repayment for one player. */
+/** Open balances carried from earlier years, for a player picked in the dialog. */
+function useCarryovers(playerId: string) {
+  return useQuery({
+    queryKey: ["carryovers-for", playerId],
+    enabled: !!playerId,
+    queryFn: async () => {
+      const [carryovers, transactions] = await Promise.all([
+        supabase
+          .from("balance_carryovers")
+          .select("id, from_year, amount")
+          .eq("player_id", playerId)
+          .order("from_year"),
+        supabase
+          .from("player_transactions")
+          .select("carryover_id, kind, amount")
+          .eq("player_id", playerId)
+          .not("carryover_id", "is", null),
+      ]);
+      return withRemaining(unwrap(carryovers), unwrap(transactions));
+    },
+  });
+}
+
+/**
+ * Records a payment, loan or loan repayment. Give `playerId` for one known
+ * player, or `players` to search and pick the player inside the dialog.
+ */
 export function RecordPaymentButton({
-  playerId,
-  carryovers,
+  playerId: fixedId,
+  carryovers: fixedCarryovers = [],
+  players,
   trigger,
   description,
 }: {
-  playerId: string;
-  carryovers: Carryover[];
+  playerId?: string;
+  carryovers?: Carryover[];
+  players?: PickablePlayer[];
   trigger?: ReactNode;
   description?: string;
 }) {
   const queryClient = useQueryClient();
   const [kind, setKind] = useState<Kind>("monthly_payment");
+  const [pickedId, setPickedId] = useState("");
+  const picked = useCarryovers(fixedId ? "" : pickedId);
+  const carryovers = fixedId ? fixedCarryovers : (picked.data ?? []);
   const openCarryovers = carryovers.filter((c) => Math.abs(c.remaining) >= 0.005);
 
   return (
@@ -51,6 +84,8 @@ export function RecordPaymentButton({
       }
       onSubmit={async (form) => {
         const amount = parseAmount(String(form.get("amount") ?? ""));
+        const playerId = fixedId ?? String(form.get("player_id") ?? "");
+        if (!playerId) return "Search for the player and pick them first.";
         if (!amount) return "Enter an amount above zero, e.g. 40 or 12,50.";
         const forMonth = emptyToNull(form.get("for_month"));
         const { error } = await supabase.from("player_transactions").insert({
@@ -65,9 +100,20 @@ export function RecordPaymentButton({
         if (error) return describeError(error);
         await queryClient.invalidateQueries();
         toast.success("Saved");
+        setPickedId("");
         return null;
       }}
     >
+      {!fixedId && players && (
+        <PlayerPicker
+          label="Player"
+          name="player_id"
+          players={players}
+          placeholder="Name, reference number, phone or email"
+          autoFocus
+          onChange={(id) => setPickedId(id)}
+        />
+      )}
       <SelectField
         label="Type"
         name="kind"
