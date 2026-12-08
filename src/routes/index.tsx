@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Quote } from "lucide-react";
+import { ArrowRight, Medal, Quote, Trophy } from "lucide-react";
 
 import { HomeHero } from "@/components/site/HomeHero";
 import { Initials } from "@/components/site/Initials";
@@ -58,6 +58,7 @@ export const Route = createFileRoute("/")({
       sponsors,
       upcoming: upcomingEvents(events),
       best: achievements.find((a) => a.is_best) ?? achievements[0] ?? null,
+      achievements,
       news: news.slice(0, 3),
       pictures,
       speeches: homeSpeeches(speeches, management),
@@ -67,13 +68,18 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const { squad, partners, sponsors, upcoming, best, news, pictures, speeches } =
+  const { squad, partners, sponsors, upcoming, best, news, pictures, speeches, achievements } =
     Route.useLoaderData();
   const next = upcoming[0];
   const leaders = squad
     .filter((player) => player.leadership)
     .sort((a, b) => (a.leadership === "captain" ? 0 : 1) - (b.leadership === "captain" ? 0 : 1));
   const profile = useClubProfile();
+  // This season's top three achievements, in the order set in the admin.
+  const season = profile?.activeSeason ?? new Date().getFullYear();
+  const seasonAchievements = achievements
+    .filter((a) => a.achieved_on.startsWith(String(season)))
+    .slice(0, 3);
 
   // The scoreboard under the hero: three facts about the club, read left to right.
   const scoreboard = [
@@ -128,6 +134,42 @@ function Index() {
         </section>
       )}
 
+      {seasonAchievements.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 pt-24">
+          <SectionHeading
+            title={`${season} achievements`}
+            action={
+              <Link to="/achievements" className={textLink}>
+                All achievements
+              </Link>
+            }
+          />
+          <ul className="mt-8 grid gap-5 md:grid-cols-3">
+            {seasonAchievements.map((a, i) => (
+              <li
+                key={a.id}
+                className="flex flex-col rounded-2xl border border-border border-t-4 border-t-gold bg-card p-6 shadow-card"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="grid size-12 place-items-center rounded-xl bg-gold/15 text-gold">
+                    {i === 0 ? (
+                      <Trophy className="size-6" aria-hidden />
+                    ) : (
+                      <Medal className="size-6" aria-hidden />
+                    )}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {a.season ?? a.achieved_on.slice(0, 4)}
+                  </span>
+                </div>
+                <p className="mt-4 font-display text-2xl font-semibold text-navy">{a.title}</p>
+                <p className="mt-1 font-medium">{a.competition}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="mx-auto max-w-6xl px-4 pt-24">
         <SectionHeading
           title="Club news"
@@ -160,7 +202,7 @@ function Index() {
       {leaders.length > 0 && (
         <section className="mx-auto max-w-6xl px-4 pt-24">
           <SectionHeading
-            title="Leading the side"
+            title="Leading the Team"
             action={
               <Link to="/teams" className={textLink}>
                 Full squad
