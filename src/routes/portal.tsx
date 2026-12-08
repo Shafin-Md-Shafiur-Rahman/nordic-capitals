@@ -1,10 +1,14 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+
+import { useMyTasks } from "@/components/work-tasks";
 import {
+  BarChart3,
   CalendarDays,
   Home,
   KeyRound,
   LayoutDashboard,
+  ListTodo,
   Receipt,
   UserRound,
   Wallet,
@@ -139,6 +143,13 @@ function PortalLayout() {
             <Link to="/portal/matches" className={tab}>
               <CalendarDays className="size-4" aria-hidden /> Matches
             </Link>
+            <Link to="/portal/todo" className={tab}>
+              <ListTodo className="size-4" aria-hidden /> To do
+              <OpenTaskCount playerId={account.playerId} />
+            </Link>
+            <Link to="/portal/performance" className={tab}>
+              <BarChart3 className="size-4" aria-hidden /> Performance
+            </Link>
             {canUse(account, "my_profile") && (
               <Link to="/portal/profile" className={tab}>
                 <UserRound className="size-4" aria-hidden /> Profile
@@ -173,5 +184,20 @@ function PortalLayout() {
         </>
       )}
     </div>
+  );
+}
+
+/** Number of open tasks, shown on the To do tab. */
+function OpenTaskCount({ playerId }: { playerId: string | null }) {
+  const { data } = useMyTasks(playerId);
+  const open = data?.filter((t) => t.status === "open").length ?? 0;
+  if (!open) return null;
+  return (
+    <span
+      aria-label={`${open} open`}
+      className="rounded-full bg-gold px-1.5 text-xs leading-5 font-bold text-navy"
+    >
+      {open}
+    </span>
   );
 }

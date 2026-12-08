@@ -3,7 +3,7 @@ import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
 
 import { BirthdayCard } from "@/components/admin/birthdays";
 import { PushPrompt } from "@/components/PushNotifications";
-import { DoneTasksCard } from "@/components/work-tasks";
+import { AssignedToMeCard, DoneTasksCard } from "@/components/work-tasks";
 import { categoryColors, DonutChart } from "@/components/admin/DonutChart";
 import {
   DataTable,
@@ -106,6 +106,18 @@ function DashboardPage() {
       <div className="mt-8">
         <BirthdayCard linkToPage={canUse(account, "birthdays")} />
         {canUse(account, "tasks") && <DoneTasksCard />}
+        <AssignedToMeCard
+          playerId={account.playerId}
+          allLink={
+            <Link
+              to="/admin/tasks"
+              search={{ view: "mine" }}
+              className="text-sm text-muted-foreground underline-offset-4 hover:text-navy hover:underline"
+            >
+              All my work
+            </Link>
+          }
+        />
       </div>
 
       {isPending ? (

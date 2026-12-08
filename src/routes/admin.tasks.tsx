@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { Check, Pencil, Plus, Search, Trash2, User, UsersRound, X } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -22,6 +22,7 @@ import {
   assigneeName,
   DueText,
   ReviewButtons,
+  MyWorkToDo,
   TaskStatusBadge,
   TaskTypeBadge,
   useInvalidateTasks,
@@ -29,16 +30,70 @@ import {
   type TaskStatus,
 } from "@/components/work-tasks";
 import { supabase } from "@/integrations/supabase/client";
+import { canUse } from "@/lib/account";
 import { callFunction, describeError, formatDate, unwrap } from "@/lib/admin";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/tasks")({
-  component: () => (
-    <ModuleOnly module="tasks">
-      <TasksPage />
-    </ModuleOnly>
-  ),
+  validateSearch: (search: Record<string, unknown>): { view?: "mine" } =>
+    search.view === "mine" ? { view: "mine" } : {},
+  component: WorkPage,
 });
+
+/** Task admins see everyone's work and their own; anyone else linked to a player sees their own. */
+function WorkPage() {
+  const { account } = useRouteContext({ from: "/admin" });
+  const { view } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const manage = canUse(account, "tasks");
+  if (!manage && !account.playerId)
+    return (
+      <ModuleOnly module="tasks">
+        <TasksPage />
+      </ModuleOnly>
+    );
+  const mine = view === "mine" || !manage;
+
+  return (
+    <div className="max-w-5xl">
+      {manage && (
+        <div className="mb-6 inline-flex gap-1 rounded-lg border border-border bg-card p-1">
+          {(
+            [
+              [false, "Everyone's work"],
+              [true, "My work"],
+            ] as const
+          ).map(([m, label]) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => void navigate({ search: m ? { view: "mine" } : {} })}
+              className={cn(
+                "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                mine === m ? "bg-navy text-white" : "text-muted-foreground hover:text-navy",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {mine ? (
+        <>
+          <PageHeader
+            title="My work"
+            description="Work given to you, and everything you've done before. Mark it done when it's finished and add a note for the board."
+          />
+          <div className="mt-6">
+            <MyWorkToDo playerId={account.playerId} readOnly={false} heading={false} />
+          </div>
+        </>
+      ) : (
+        <TasksPage />
+      )}
+    </div>
+  );
+}
 
 type Filter = "active" | TaskStatus | "all";
 const filters: [Filter, string][] = [

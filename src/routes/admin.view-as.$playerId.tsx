@@ -1,6 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, CalendarDays, Eye, Home, Receipt, UserRound, Wallet } from "lucide-react";
+import {
+  ArrowLeft,
+  BarChart3,
+  CalendarDays,
+  Eye,
+  Home,
+  ListTodo,
+  Receipt,
+  UserRound,
+  Wallet,
+} from "lucide-react";
 import { useState } from "react";
 
 import { LoadError, Loading, ModuleOnly } from "@/components/admin/ui";
@@ -9,9 +19,11 @@ import { Initials } from "@/components/site/Initials";
 import { leadershipLabels, playingRoleLabels, squadPhotoUrl } from "@/lib/players";
 import { myPlayerQuery } from "@/lib/portal";
 import { PortalSubjectProvider } from "@/lib/portal-subject";
+import { PlayerPerformance } from "@/components/performance";
 import { PortalExpenses } from "@/routes/portal.expenses";
 import { PortalHome } from "@/routes/portal.index";
 import { MatchesPage } from "@/routes/portal.matches";
+import { TodoPage } from "@/routes/portal.todo";
 import { PaymentsPage } from "@/routes/portal.payments";
 import { ProfilePage } from "@/routes/portal.profile";
 
@@ -28,6 +40,8 @@ export const Route = createFileRoute("/admin/view-as/$playerId")({
 const tabs = [
   { key: "home", label: "Home", icon: Home },
   { key: "matches", label: "Matches", icon: CalendarDays },
+  { key: "todo", label: "To do", icon: ListTodo },
+  { key: "performance", label: "Performance", icon: BarChart3 },
   { key: "profile", label: "Profile", icon: UserRound },
   { key: "payments", label: "Payments", icon: Wallet },
   { key: "expenses", label: "Expenses", icon: Receipt },
@@ -115,6 +129,8 @@ function ViewAsPlayer() {
         <PortalSubjectProvider value={{ playerId, userId: null, readOnly: true, can: () => true }}>
           {tab === "home" && <PortalHome />}
           {tab === "matches" && <MatchesPage />}
+          {tab === "todo" && <TodoPage />}
+          {tab === "performance" && <PlayerPerformance playerId={playerId} />}
           {tab === "profile" && <ProfilePage />}
           {tab === "payments" && <PaymentsPage />}
           {tab === "expenses" && <PortalExpenses />}

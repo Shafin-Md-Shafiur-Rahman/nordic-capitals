@@ -1,0 +1,772 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
+import { FileUp, Pencil, Trash2, Upload } from "lucide-react";
+import { useMemo, useState, type FormEvent } from "react";
+import { toast } from "sonner";
+
+import {
+  Badge,
+  DataTable,
+  Empty,
+  FormDialog,
+  Loading,
+  LoadError,
+  ModuleOnly,
+  PageHeader,
+  td,
+  th,
+} from "@/components/admin/ui";
+import { Leaderboards, ResultBadge, Scorecard } from "@/components/performance";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { supabase } from "@/integrations/supabase/client";
+import { describeError } from "@/lib/admin";
+import {
+  ballsToOvers,
+  clubPlayersQuery,
+  cricketMatchesQuery,
+  cricketStatsQuery,
+  csvKind,
+  fmt,
+  formatDate,
+  guessResult,
+  matchName,
+  nameLinksQuery,
+  oversToBalls,
+  OUR_TEAM,
+  parseCsv,
+  playersOf,
+  resultLabels,
+  scoreOf,
+  teamsIn,
+  type ClubPlayer,
+  type CricketMatch,
+  type CsvKind,
+  type ImportedPlayer,
+  type MatchResult,
+  type MatchStatus,
+  type ParsedFiles,
+} from "@/lib/performance";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/admin/performance")({
+  head: () => ({ meta: [{ title: "Performance — Nordic Capitals" }] }),
+  component: () => (
+    <ModuleOnly module="performance">
+      <PerformancePage />
+    </ModuleOnly>
+  ),
+});
+
+type Tab = "leaders" | "matches" | "import" | "names";
+const tabs: [Tab, string][] = [
+  ["leaders", "Leaderboards"],
+  ["matches", "Matches"],
+  ["import", "Import a match"],
+  ["names", "Linked names"],
+];
+
+function PerformancePage() {
+  const [tab, setTab] = useState<Tab>("leaders");
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  return (
+    <div className="max-w-5xl">
+      <PageHeader
+        title="Performance"
+        description={`Match stats for ${OUR_TEAM} players from CricHeroes. Download the batting, bowling and fielding leaderboard CSVs for a match and import them here; players see their own stats on their player page.`}
+        actions={
+          tab !== "import" && (
+            <Button onClick={() => setTab("import")}>
+              <Upload aria-hidden /> Import a match
+            </Button>
+          )
+        }
+      />
+      <div className="mt-6 inline-flex flex-wrap gap-1 rounded-lg border border-border bg-card p-1">
+        {tabs.map(([t, label]) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => {
+              setTab(t);
+              setOpenId(null);
+            }}
+            className={cn(
+              "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+              tab === t ? "bg-navy text-white" : "text-muted-foreground hover:text-navy",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="mt-6">
+        {tab === "leaders" && <Leaderboards />}
+        {tab === "matches" && <MatchesTab openId={openId} setOpenId={setOpenId} />}
+        {tab === "import" && (
+          <ImportMatch
+            onSaved={(id) => {
+              setOpenId(id);
+              setTab("matches");
+            }}
+          />
+        )}
+        {tab === "names" && <LinkedNames />}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Matches
+// ---------------------------------------------------------------------------
+
+function MatchesTab({
+  openId,
+  setOpenId,
+}: {
+  openId: string | null;
+  setOpenId: (id: string | null) => void;
+}) {
+  const queryClient = useQueryClient();
+  const matches = useQuery(cricketMatchesQuery);
+  const stats = useQuery(cricketStatsQuery);
+
+  if (matches.isPending || stats.isPending) return <Loading />;
+  if (matches.error || stats.error) return <LoadError error={matches.error ?? stats.error} />;
+
+  const open = openId ? matches.data.find((m) => m.id === openId) : null;
+
+  async function remove(m: CricketMatch) {
+    if (!window.confirm(`Delete the match against ${m.opponent} and all its stats?`)) return;
+    const { error } = await supabase.from("cricket_matches").delete().eq("id", m.id);
+    if (error) return toast.error(describeError(error));
+    toast.success("Match deleted");
+    setOpenId(null);
+    void queryClient.invalidateQueries({ queryKey: ["cricket"] });
+  }
+
+  if (open)
+    return (
+      <Scorecard
+        match={open}
+        stats={stats.data.filter((s) => s.match_id === open.id)}
+        onBack={() => setOpenId(null)}
+        actions={
+          <>
+            <EditMatchDialog match={open} />
+            <Button variant="outline" onClick={() => remove(open)} className="text-ball">
+              <Trash2 aria-hidden /> Delete
+            </Button>
+          </>
+        }
+      />
+    );
+
+  if (!matches.data.length) return <Empty>No matches yet. Use “Import a match” to add one.</Empty>;
+
+  const players = new Map<string, number>();
+  for (const s of stats.data) players.set(s.match_id, (players.get(s.match_id) ?? 0) + 1);
+
+  return (
+    <DataTable caption="Matches">
+      <thead>
+        <tr>
+          <th className={th}>Date</th>
+          <th className={th}>Match</th>
+          <th className={cn(th, "text-right")}>Score</th>
+          <th className={th}>Result</th>
+        </tr>
+      </thead>
+      <tbody>
+        {matches.data.map((m) => (
+          <tr key={m.id} className="group cursor-pointer" onClick={() => setOpenId(m.id)}>
+            <td className={cn(td, "whitespace-nowrap")}>{formatDate(m.match_date)}</td>
+            <td className={td}>
+              <button type="button" className="text-left font-medium text-navy hover:underline">
+                vs {m.opponent}
+              </button>
+              <span className="block text-xs text-muted-foreground">
+                {m.tournament} · {players.get(m.id) ?? 0} players
+              </span>
+            </td>
+            <td className={cn(td, "text-right whitespace-nowrap tabular-nums")}>
+              {fmt.score(m.our_runs, m.our_wickets)}
+              <span className="text-muted-foreground">
+                {" "}
+                v {fmt.score(m.opp_runs, m.opp_wickets)}
+              </span>
+            </td>
+            <td className={td}>
+              <ResultBadge match={m} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </DataTable>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Match details form (shared by import and edit)
+// ---------------------------------------------------------------------------
+
+type Details = {
+  tournament: string;
+  match_date: string;
+  opponent: string;
+  source_reference: string;
+  our_runs: string;
+  our_wickets: string;
+  our_overs: string;
+  opp_runs: string;
+  opp_wickets: string;
+  opp_overs: string;
+  result: MatchResult;
+  result_text: string;
+};
+
+function detailsToRow(d: Details) {
+  const num = (v: string) => (v.trim() === "" ? null : Number.parseInt(v, 10));
+  const balls = (v: string) => (v.trim() === "" ? null : oversToBalls(v.trim()));
+  return {
+    tournament: d.tournament.trim(),
+    match_date: d.match_date || null,
+    opponent: d.opponent.trim(),
+    source_reference: d.source_reference.trim() || null,
+    our_runs: num(d.our_runs),
+    our_wickets: num(d.our_wickets),
+    our_balls: balls(d.our_overs),
+    opp_runs: num(d.opp_runs),
+    opp_wickets: num(d.opp_wickets),
+    opp_balls: balls(d.opp_overs),
+    result: d.result,
+    result_text: d.result_text.trim() || null,
+  };
+}
+
+function DetailsFields({
+  d,
+  set,
+  tournaments,
+}: {
+  d: Details;
+  set: (patch: Partial<Details>) => void;
+  tournaments: string[];
+}) {
+  const input = (key: keyof Details, label: string, props: Record<string, unknown> = {}) => (
+    <div className="space-y-1.5">
+      <Label htmlFor={`m-${key}`} className="text-sm font-semibold">
+        {label}
+      </Label>
+      <Input
+        id={`m-${key}`}
+        value={d[key]}
+        onChange={(e) => set({ [key]: e.target.value } as Partial<Details>)}
+        {...props}
+      />
+    </div>
+  );
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        {input("tournament", "Tournament", { required: true, list: "tournaments" })}
+        <datalist id="tournaments">
+          {tournaments.map((t) => (
+            <option key={t} value={t} />
+          ))}
+        </datalist>
+        {input("match_date", "Date", { type: "date" })}
+        {input("opponent", "Opponent", { required: true })}
+        {input("source_reference", "CricHeroes match link (optional)", {
+          placeholder: "https://cricheroes.com/scorecard/…",
+        })}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <fieldset className="rounded-lg border border-border p-3">
+          <legend className="px-1 text-sm font-semibold">{OUR_TEAM} score</legend>
+          <div className="grid grid-cols-3 gap-2">
+            {input("our_runs", "Runs", { inputMode: "numeric" })}
+            {input("our_wickets", "Wickets", { inputMode: "numeric" })}
+            {input("our_overs", "Overs", { inputMode: "decimal" })}
+          </div>
+        </fieldset>
+        <fieldset className="rounded-lg border border-border p-3">
+          <legend className="px-1 text-sm font-semibold">Opponent score</legend>
+          <div className="grid grid-cols-3 gap-2">
+            {input("opp_runs", "Runs", { inputMode: "numeric" })}
+            {input("opp_wickets", "Wickets", { inputMode: "numeric" })}
+            {input("opp_overs", "Overs", { inputMode: "decimal" })}
+          </div>
+        </fieldset>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="m-result" className="text-sm font-semibold">
+            Result
+          </Label>
+          <select
+            id="m-result"
+            value={d.result}
+            onChange={(e) => set({ result: e.target.value as MatchResult })}
+            className="field-control"
+          >
+            {Object.entries(resultLabels).map(([v, l]) => (
+              <option key={v} value={v}>
+                {v === "unknown" ? "Not set" : l}
+              </option>
+            ))}
+          </select>
+        </div>
+        {input("result_text", "Result text", { placeholder: "Lost by 5 wickets" })}
+      </div>
+    </div>
+  );
+}
+
+function EditMatchDialog({ match }: { match: CricketMatch }) {
+  const queryClient = useQueryClient();
+  const { data: matches } = useQuery(cricketMatchesQuery);
+  const initial = (): Details => ({
+    tournament: match.tournament,
+    match_date: match.match_date ?? "",
+    opponent: match.opponent,
+    source_reference: match.source_reference ?? "",
+    our_runs: match.our_runs?.toString() ?? "",
+    our_wickets: match.our_wickets?.toString() ?? "",
+    our_overs: match.our_balls != null ? ballsToOvers(match.our_balls) : "",
+    opp_runs: match.opp_runs?.toString() ?? "",
+    opp_wickets: match.opp_wickets?.toString() ?? "",
+    opp_overs: match.opp_balls != null ? ballsToOvers(match.opp_balls) : "",
+    result: match.result,
+    result_text: match.result_text ?? "",
+  });
+  const [d, setD] = useState<Details>(initial);
+
+  return (
+    <FormDialog
+      title="Edit match details"
+      trigger={
+        <Button variant="outline" onClick={() => setD(initial())}>
+          <Pencil aria-hidden /> Edit details
+        </Button>
+      }
+      submitLabel="Save"
+      onSubmit={async () => {
+        const { error } = await supabase
+          .from("cricket_matches")
+          .update(detailsToRow(d))
+          .eq("id", match.id);
+        if (error) throw new Error(describeError(error));
+        toast.success("Match updated");
+        void queryClient.invalidateQueries({ queryKey: ["cricket"] });
+        return null;
+      }}
+    >
+      <DetailsFields
+        d={d}
+        set={(p) => setD((x) => ({ ...x, ...p }))}
+        tournaments={[...new Set((matches ?? []).map((m) => m.tournament))]}
+      />
+    </FormDialog>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Import
+// ---------------------------------------------------------------------------
+
+const kindLabels: Record<CsvKind, string> = {
+  batting: "Batting",
+  bowling: "Bowling",
+  fielding: "Fielding",
+};
+
+type Choice = { playerId: string | null; status: MatchStatus };
+
+const statusBadge: Record<
+  MatchStatus,
+  { tone: "good" | "warn" | "bad" | "neutral"; label: string }
+> = {
+  linked: { tone: "good", label: "Remembered" },
+  matched: { tone: "good", label: "Matched" },
+  similar: { tone: "warn", label: "Check: similar name" },
+  guest: { tone: "neutral", label: "Guest (remembered)" },
+  not_found: { tone: "bad", label: "Not found – guest?" },
+};
+
+function ImportMatch({ onSaved }: { onSaved: (id: string) => void }) {
+  const queryClient = useQueryClient();
+  const club = useQuery(clubPlayersQuery);
+  const links = useQuery(nameLinksQuery);
+  const { data: matches } = useQuery(cricketMatchesQuery);
+  const [files, setFiles] = useState<ParsedFiles>({});
+  const [fileNames, setFileNames] = useState<Partial<Record<CsvKind, string>>>({});
+  const [teamId, setTeamId] = useState("");
+  const [d, setD] = useState<Details | null>(null);
+  const [choices, setChoices] = useState<Record<number, Choice>>({});
+  const [saving, setSaving] = useState(false);
+
+  const teams = useMemo(() => teamsIn(files), [files]);
+  const ours = useMemo(() => (teamId ? playersOf(files, teamId) : []), [files, teamId]);
+
+  function prepare(next: ParsedFiles, team: string) {
+    const all = teamsIn(next);
+    const other = all.find((t) => t.id !== team);
+    const us = scoreOf(next, team);
+    const them = other ? scoreOf(next, other.id) : { runs: 0, wickets: 0, balls: 0 };
+    const guess = other ? guessResult(us, them) : { result: "unknown" as const, text: "" };
+    setD((prev) => ({
+      tournament: prev?.tournament ?? matches?.[0]?.tournament ?? "",
+      match_date: prev?.match_date ?? "",
+      source_reference: prev?.source_reference ?? "",
+      opponent: other?.name ?? "",
+      our_runs: String(us.runs),
+      our_wickets: String(us.wickets),
+      our_overs: ballsToOvers(us.balls),
+      opp_runs: other ? String(them.runs) : "",
+      opp_wickets: other ? String(them.wickets) : "",
+      opp_overs: other ? ballsToOvers(them.balls) : "",
+      result: guess.result,
+      result_text: guess.text,
+    }));
+    const known = new Map((links.data ?? []).map((l) => [Number(l.source_player_id), l]));
+    const picks: Record<number, Choice> = {};
+    for (const p of playersOf(next, team)) {
+      const link = known.get(p.source_player_id);
+      picks[p.source_player_id] = link
+        ? { playerId: link.player_id, status: link.is_guest ? "guest" : "linked" }
+        : matchName(p.name, club.data ?? []);
+    }
+    setChoices(picks);
+  }
+
+  async function addFiles(list: FileList | null) {
+    if (!list) return;
+    const next: ParsedFiles = { ...files };
+    const names = { ...fileNames };
+    for (const file of Array.from(list)) {
+      const rows = parseCsv(await file.text());
+      const kind = csvKind(rows);
+      if (!kind) {
+        toast.error(`${file.name} doesn't look like a CricHeroes leaderboard CSV.`);
+        continue;
+      }
+      next[kind] = rows;
+      names[kind] = file.name;
+    }
+    setFiles(next);
+    setFileNames(names);
+    const all = teamsIn(next);
+    const team =
+      (teamId && all.some((t) => t.id === teamId) && teamId) ||
+      all.find((t) => t.name.trim().toLowerCase() === OUR_TEAM.toLowerCase())?.id ||
+      all.find((t) => /nordic/i.test(t.name))?.id ||
+      "";
+    setTeamId(team);
+    if (team) prepare(next, team);
+  }
+
+  function reset() {
+    setFiles({});
+    setFileNames({});
+    setTeamId("");
+    setD(null);
+    setChoices({});
+  }
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!d) return;
+    const row = detailsToRow(d);
+    if (!row.tournament || !row.opponent) return toast.error("Add the tournament and opponent.");
+    const dup = (matches ?? []).find(
+      (m) =>
+        (row.source_reference && m.source_reference === row.source_reference) ||
+        (row.match_date &&
+          m.match_date === row.match_date &&
+          m.opponent.toLowerCase() === row.opponent.toLowerCase()),
+    );
+    if (
+      dup &&
+      !window.confirm(
+        `A match against ${dup.opponent} on ${formatDate(dup.match_date)} is already saved. Save this one too?`,
+      )
+    )
+      return;
+    setSaving(true);
+    const players = ours.map((p: ImportedPlayer) => ({
+      ...p,
+      player_id: choices[p.source_player_id]?.playerId ?? null,
+    }));
+    const { data, error } = await supabase.rpc("import_cricket_match", {
+      p_match: row,
+      p_players: players,
+    });
+    setSaving(false);
+    if (error) return toast.error(describeError(error));
+    toast.success(`Match saved with ${players.length} ${OUR_TEAM} players`);
+    void queryClient.invalidateQueries({ queryKey: ["cricket"] });
+    reset();
+    onSaved(data);
+  }
+
+  if (club.isPending || links.isPending) return <Loading />;
+  if (club.error || links.error) return <LoadError error={club.error ?? links.error} />;
+
+  const counts = { linked: 0, matched: 0, similar: 0, guest: 0, not_found: 0 };
+  for (const c of Object.values(choices)) counts[c.status]++;
+  const kinds: CsvKind[] = ["batting", "bowling", "fielding"];
+
+  return (
+    <form onSubmit={save} className="space-y-6">
+      <section className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
+        <div className="h-1 bg-gold" aria-hidden />
+        <div className="space-y-4 p-5">
+          <div>
+            <h2 className="text-lg font-semibold text-navy">1. Choose the three CSV files</h2>
+            <p className="text-sm text-muted-foreground">
+              In CricHeroes, open the match, then Leaderboard, and download Batting, Bowling and
+              Fielding. You can choose all three at once.
+            </p>
+          </div>
+          <label className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-input bg-muted/40 px-4 py-6 text-center hover:bg-muted">
+            <FileUp className="size-6 text-muted-foreground" aria-hidden />
+            <span className="text-sm font-medium text-navy">Choose CSV files</span>
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              multiple
+              className="sr-only"
+              onChange={(e) => {
+                void addFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          <ul className="grid gap-2 sm:grid-cols-3">
+            {kinds.map((k) => {
+              const n = teamId
+                ? new Set(
+                    (files[k] ?? []).filter((r) => r.team_id === teamId).map((r) => r.player_id),
+                  ).size
+                : 0;
+              return (
+                <li
+                  key={k}
+                  className={cn(
+                    "rounded-lg border px-3 py-2 text-sm",
+                    files[k] ? "border-emerald-200 bg-emerald-50/60" : "border-border",
+                  )}
+                >
+                  <p className="font-semibold text-navy">{kindLabels[k]}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {files[k]
+                      ? `${fileNames[k]} · ${n} ${OUR_TEAM} players`
+                      : "Not chosen yet (optional)"}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+          {teams.length > 0 && (
+            <div className="max-w-sm space-y-1.5">
+              <Label htmlFor="team" className="text-sm font-semibold">
+                Our team in these files
+              </Label>
+              <select
+                id="team"
+                value={teamId}
+                onChange={(e) => {
+                  setTeamId(e.target.value);
+                  if (e.target.value) prepare(files, e.target.value);
+                }}
+                className="field-control"
+              >
+                <option value="">Choose…</option>
+                {teams.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-muted-foreground">
+                Only this team's players are saved. Other teams in the files are skipped.
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {d && teamId && (
+        <>
+          <section className="rounded-xl border border-border bg-card p-5 shadow-card">
+            <h2 className="text-lg font-semibold text-navy">2. Match details</h2>
+            <p className="mb-4 text-sm text-muted-foreground">
+              Scores and the result are worked out from the files. Check them; extras such as byes
+              aren't in the CSVs, so you may need to adjust the runs.
+            </p>
+            <DetailsFields
+              d={d}
+              set={(p) => setD((x) => (x ? { ...x, ...p } : x))}
+              tournaments={[...new Set((matches ?? []).map((m) => m.tournament))]}
+            />
+          </section>
+
+          <section className="rounded-xl border border-border bg-card p-5 shadow-card">
+            <h2 className="text-lg font-semibold text-navy">3. Match {OUR_TEAM} players</h2>
+            <p className="mb-4 text-sm text-muted-foreground">
+              {ours.length} players: {counts.matched + counts.linked} matched, {counts.similar} to
+              check, {counts.not_found} not found
+              {counts.guest ? `, ${counts.guest} guests` : ""}. Your choices are remembered for the
+              next import.
+            </p>
+            <DataTable caption="Name matching">
+              <thead>
+                <tr>
+                  <th className={th}>Name in CricHeroes</th>
+                  <th className={th}>Club player</th>
+                  <th className={th}>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ours.map((p) => {
+                  const c = choices[p.source_player_id] ?? { playerId: null, status: "not_found" };
+                  return (
+                    <tr key={p.source_player_id} className="group">
+                      <td className={td}>
+                        {p.name}
+                        {p.is_captain && (
+                          <span className="ml-1 text-xs text-muted-foreground">(c)</span>
+                        )}
+                        {p.is_keeper && (
+                          <span className="ml-1 text-xs text-muted-foreground">(wk)</span>
+                        )}
+                      </td>
+                      <td className={td}>
+                        <PlayerSelect
+                          label={`Club player for ${p.name}`}
+                          club={club.data}
+                          value={c.playerId}
+                          onChange={(playerId) =>
+                            setChoices((x) => ({
+                              ...x,
+                              [p.source_player_id]: {
+                                playerId,
+                                status: playerId ? "matched" : "guest",
+                              },
+                            }))
+                          }
+                        />
+                      </td>
+                      <td className={td}>
+                        <Badge tone={statusBadge[c.status].tone}>
+                          {statusBadge[c.status].label}
+                        </Badge>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </DataTable>
+          </section>
+
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={reset}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={saving || !ours.length}>
+              {saving ? "Saving…" : "Save match"}
+            </Button>
+          </div>
+        </>
+      )}
+    </form>
+  );
+}
+
+function PlayerSelect({
+  label,
+  club,
+  value,
+  onChange,
+}: {
+  label: string;
+  club: ClubPlayer[];
+  value: string | null;
+  onChange: (id: string | null) => void;
+}) {
+  return (
+    <select
+      aria-label={label}
+      value={value ?? ""}
+      onChange={(e) => onChange(e.target.value || null)}
+      className="field-control h-9 w-auto max-w-full px-2 text-sm"
+    >
+      <option value="">— Guest player (not a club member) —</option>
+      {club.map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Linked names
+// ---------------------------------------------------------------------------
+
+function LinkedNames() {
+  const queryClient = useQueryClient();
+  const club = useQuery(clubPlayersQuery);
+  const links = useQuery(nameLinksQuery);
+
+  if (club.isPending || links.isPending) return <Loading />;
+  if (club.error || links.error) return <LoadError error={club.error ?? links.error} />;
+  if (!links.data.length) return <Empty>Names are remembered here after the first import.</Empty>;
+
+  async function change(sourceId: number, playerId: string | null) {
+    const { error } = await supabase.rpc("set_cricket_name_link", {
+      p_source_player_id: sourceId,
+      p_player_id: playerId as string,
+    });
+    if (error) return toast.error(describeError(error));
+    toast.success("Updated in every match");
+    void queryClient.invalidateQueries({ queryKey: ["cricket"] });
+  }
+
+  const rows = [...links.data].sort((a, b) => a.source_name.localeCompare(b.source_name));
+  return (
+    <div>
+      <p className="mb-4 text-sm text-muted-foreground">
+        Who each CricHeroes player is. Changing one here also fixes the matches already imported.
+      </p>
+      <DataTable caption="Linked names">
+        <thead>
+          <tr>
+            <th className={th}>Name in CricHeroes</th>
+            <th className={th}>Club player</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((l) => (
+            <tr key={l.source_player_id} className="group">
+              <td className={td}>{l.source_name}</td>
+              <td className={td}>
+                <PlayerSelect
+                  label={`Club player for ${l.source_name}`}
+                  club={club.data}
+                  value={l.player_id}
+                  onChange={(id) => void change(Number(l.source_player_id), id)}
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </DataTable>
+    </div>
+  );
+}
