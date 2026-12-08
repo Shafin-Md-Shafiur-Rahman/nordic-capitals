@@ -2489,6 +2489,7 @@ export type Database = {
         Args: { p_match: Json; p_players: Json };
         Returns: string;
       };
+      jersey_number_status: { Args: { p_number: number }; Returns: Json };
       my_modules: { Args: Record<PropertyKey, never>; Returns: string[] };
       my_player_id: { Args: Record<PropertyKey, never>; Returns: string };
       pay_expense_claim: {
@@ -2604,6 +2605,7 @@ export type Database = {
           p_address: string;
           p_city: string;
           p_is_wicketkeeper: boolean;
+          p_jersey_number?: number;
           p_phone: string;
           p_playing_role: Database["public"]["Enums"]["playing_role"];
           p_playing_style: string;

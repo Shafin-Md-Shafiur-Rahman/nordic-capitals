@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+import { checkJerseyNumber, JerseyNumberField, parseJersey } from "@/components/JerseyNumberField";
 import { hetuBirthDate, isValidHetu } from "@/components/admin/player-form";
 import { PlayingStyleFields, readPlayingStyle } from "@/components/PlayingStyleFields";
 import { CroppedPhotoInput } from "@/components/PhotoCropper";
@@ -92,6 +93,10 @@ function RegisterPage() {
     if (!(photo instanceof File) || photo.size === 0) return setError("Add a profile photo.");
     const photoProblem = checkImage(photo);
     if (photoProblem) return setError(photoProblem);
+    const jersey = parseJersey(String(form.get("jersey_number") ?? ""));
+    if (Number.isNaN(jersey)) return setError("The jersey number should be 0 to 999.");
+    if (jersey !== null && (await checkJerseyNumber(jersey))?.taken)
+      return setError(`Jersey number ${jersey} is already taken. Choose another number.`);
     if (form.get("consent") !== "on")
       return setError("Please accept how the club uses your details.");
 
@@ -106,6 +111,7 @@ function RegisterPage() {
         whatsapp,
         ssn,
         suomi_sports_id: text(form, "suomi_sports_id"),
+        jersey_number: jersey,
         address: text(form, "address"),
         postal_code: postalCode,
         city: text(form, "city"),
@@ -117,11 +123,13 @@ function RegisterPage() {
       if (insertError) {
         console.error(insertError);
         throw new Error(
-          insertError.code === "23505"
-            ? "This personal identity code is already registered. Contact the club if you need help."
-            : insertError.code === "23514"
-              ? "Some details aren't valid. Check your email, phone numbers, identity code and postal code."
-              : "Your registration couldn't be sent. Try again in a moment.",
+          insertError.code === "23505" && insertError.hint === "jersey_taken"
+            ? `Jersey number ${jersey} was just taken. Choose another number.`
+            : insertError.code === "23505"
+              ? "This personal identity code is already registered. Contact the club if you need help."
+              : insertError.code === "23514"
+                ? "Some details aren't valid. Check your email, phone numbers, identity code and postal code."
+                : "Your registration couldn't be sent. Try again in a moment.",
         );
       }
       // "Registration received" email. Best effort: the registration is saved either way.
@@ -232,6 +240,7 @@ function RegisterPage() {
               placeholder="Optional"
               help="If you have one"
             />
+            <JerseyNumberField id="register-jersey" label="Jersey number you'd like" />
             <TextField
               label="Address"
               name="address"

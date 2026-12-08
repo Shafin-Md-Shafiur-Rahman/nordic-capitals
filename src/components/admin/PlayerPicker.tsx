@@ -10,6 +10,8 @@ export type PickablePlayer = {
   last_name: string;
   email?: string | null;
   is_active?: boolean;
+  reference_number?: number | string | null;
+  phone?: string | null;
 };
 
 /**
@@ -25,6 +27,8 @@ export function PlayerPicker({
   onChange,
   help,
   noneLabel,
+  placeholder = "Search by name or email",
+  autoFocus,
 }: {
   label: string;
   name: string;
@@ -35,6 +39,8 @@ export function PlayerPicker({
   help?: string;
   /** Offer a "nobody" choice with this label, e.g. "Not a player". */
   noneLabel?: string;
+  placeholder?: string;
+  autoFocus?: boolean;
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -50,7 +56,8 @@ export function PlayerPicker({
     );
     if (words.length === 0) return sorted;
     return sorted.filter((p) => {
-      const text = `${p.first_name} ${p.last_name} ${p.email ?? ""}`.toLowerCase();
+      const text =
+        `${p.first_name} ${p.last_name} ${p.email ?? ""} ${p.reference_number ?? ""} ${(p.phone ?? "").replace(/\s/g, "")}`.toLowerCase();
       return words.every((w) => text.includes(w));
     });
   }, [players, query]);
@@ -103,7 +110,8 @@ export function PlayerPicker({
               id={`${id}-search`}
               type="search"
               autoComplete="off"
-              placeholder="Search by name or email"
+              placeholder={placeholder}
+              autoFocus={autoFocus}
               className="field-control h-10 pl-9"
               value={query}
               role="combobox"
