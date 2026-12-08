@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables, TablesUpdate } from "@/integrations/supabase/types";
+import { FacebookFeedForm } from "@/components/admin/FacebookFeedForm";
 import { describeError, unwrap } from "@/lib/admin";
 import { assetUrl, CLUB_ASSETS_BUCKET } from "@/lib/club-profile";
 
@@ -73,7 +74,7 @@ function ClubPage() {
     <div className="max-w-3xl">
       <PageHeader
         title="Club"
-        description="The club's name, active season, contact details and images. They're used everywhere on the public website: the footer, the contact, club and home pages."
+        description="The club's name, active season, contact details, images and Facebook posts. They're used everywhere on the public website: the footer, the contact, club and home pages."
       />
       {isPending ? (
         <Loading />
@@ -87,6 +88,7 @@ function ClubPage() {
           {images.map((image) => (
             <ImageUpload key={image.kind} {...image} path={data[column[image.kind]]} />
           ))}
+          <FacebookFeedForm />
         </>
       )}
     </div>

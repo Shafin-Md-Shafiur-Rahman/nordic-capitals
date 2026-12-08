@@ -2481,6 +2481,23 @@ export type Database = {
         Args: { p_provider: Database["public"]["Enums"]["email_provider"] };
         Returns: string;
       };
+      facebook_feed_disconnect: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
+      facebook_feed_get: { Args: Record<PropertyKey, never>; Returns: Json };
+      facebook_feed_save: {
+        Args: {
+          p_connect?: boolean;
+          p_error?: string;
+          p_page_id?: string;
+          p_page_name?: string;
+          p_page_token?: string;
+          p_posts?: Json;
+        };
+        Returns: undefined;
+      };
+      facebook_feed_status: { Args: Record<PropertyKey, never>; Returns: Json };
       generate_subscription_charges: {
         Args: { p_month?: string };
         Returns: number;
