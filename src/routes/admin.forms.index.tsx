@@ -280,7 +280,7 @@ function NewSquadFormButton() {
   return (
     <FormDialog
       title="New squad form"
-      description="A form where a team sends its name, email and squad: each player's name, role (Player, Captain, Vice-Captain, Wicket Keeper) and jersey number. You can change it before opening it."
+      description="A form where a team sends its name, email and squad: each player's name and jersey number. Row 1 is the captain, row 2 the vice-captain, and any player can be ticked as wicket keeper. Set the maximum number of players next (15 to start with)."
       submitLabel="Create and edit"
       trigger={
         <Button variant="secondary">
@@ -304,7 +304,8 @@ function NewSquadFormButton() {
                 type: "squad",
                 label: "Squad",
                 required: true,
-                help: "One row per player. Use “Add player” for more rows.",
+                max: 15,
+                help: "Row 1 is the captain and row 2 the vice-captain. Tick the wicket keeper.",
               },
             ],
           })

@@ -46,8 +46,12 @@ import {
   formatFileSize,
   formFields,
   formFileUrl,
+  DEFAULT_SQUAD_MAX,
   formLink,
   isFileValue,
+  MAX_SQUAD_ROWS,
+  squadMax,
+  squadRoleText,
   isSquad,
   newFieldId,
   savedAnswers,
@@ -267,7 +271,7 @@ function Builder({ form }: { form: ClubForm }) {
           required: false,
           ...(type === "select" ? { options: ["Option 1", "Option 2"] } : {}),
           ...(type === "file" ? { accept: "both" as FileAccept } : {}),
-          ...(type === "squad" ? { label: "Squad", required: true } : {}),
+          ...(type === "squad" ? { label: "Squad", required: true, max: DEFAULT_SQUAD_MAX } : {}),
         },
       ],
     }));
@@ -301,6 +305,7 @@ function Builder({ form }: { form: ClubForm }) {
           ? { options: [...new Set((f.options ?? []).map((o) => o.trim()).filter(Boolean))] }
           : {}),
         ...(f.type === "file" ? { accept: f.accept ?? "both" } : {}),
+        ...(f.type === "squad" ? { max: squadMax(f) } : {}),
       }));
       const { error } = await supabase
         .from("forms")
@@ -752,6 +757,24 @@ function FieldEditor({
             />
           </label>
         )}
+        {field.type === "squad" && (
+          <label className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-semibold text-muted-foreground">Maximum players</span>
+            <input
+              type="number"
+              min={2}
+              max={MAX_SQUAD_ROWS}
+              value={field.max ?? MAX_SQUAD_ROWS}
+              onChange={(e) =>
+                onChange({ max: e.target.value === "" ? undefined : Number(e.target.value) })
+              }
+              className="field-control h-8 w-20 py-0 text-sm"
+            />
+            <span className="text-xs text-muted-foreground">
+              2–{MAX_SQUAD_ROWS}. Row 1 is the captain, row 2 the vice-captain.
+            </span>
+          </label>
+        )}
         {field.type === "file" && (
           <label className="flex flex-wrap items-center gap-2 text-sm">
             <span className="font-semibold text-muted-foreground">Accept</span>
@@ -1013,7 +1036,7 @@ function SquadAnswer({ rows }: { rows: SquadRow[] }) {
             <tr key={i} className="border-t border-border">
               <td className="px-3 py-1.5 text-muted-foreground">{i + 1}</td>
               <td className="px-3 py-1.5 font-medium">{r.name}</td>
-              <td className="px-3 py-1.5">{r.role}</td>
+              <td className="px-3 py-1.5">{squadRoleText(r)}</td>
               <td className="px-3 py-1.5 text-right tabular-nums">{r.jersey ?? "–"}</td>
             </tr>
           ))}

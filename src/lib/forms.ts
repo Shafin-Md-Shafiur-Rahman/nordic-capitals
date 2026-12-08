@@ -41,11 +41,35 @@ export const fieldTypeLabels: Record<FieldType, string> = {
   squad: "Squad list",
 };
 
-/** Roles a player can have in a squad list. */
-export const squadRoles = ["Player", "Captain", "Vice-Captain", "Wicket Keeper"] as const;
-export type SquadRole = (typeof squadRoles)[number];
-export type SquadRow = { name: string; role: SquadRole; jersey: string | null };
+/**
+ * A squad list: the first player is the captain, the second the vice-captain and
+ * the rest players. Anyone can also be the wicket keeper.
+ * ("Wicket Keeper" as a role is from responses sent before the tick existed.)
+ */
+export type SquadRole = "Captain" | "Vice-Captain" | "Player" | "Wicket Keeper";
+export type SquadRow = { name: string; role: SquadRole; keeper?: boolean; jersey: string | null };
 export const MAX_SQUAD_ROWS = 40;
+export const DEFAULT_SQUAD_MAX = 15;
+
+export function squadRoleAt(index: number): SquadRole {
+  return index === 0 ? "Captain" : index === 1 ? "Vice-Captain" : "Player";
+}
+
+/** The maximum number of players for a squad question (2 to 40). */
+export function squadMax(field: Pick<FormField, "max">) {
+  return Math.min(MAX_SQUAD_ROWS, Math.max(2, field.max ?? MAX_SQUAD_ROWS));
+}
+
+export function isKeeper(r: SquadRow) {
+  return r.keeper === true || r.role === "Wicket Keeper";
+}
+
+/** "Captain", "Vice-Captain, Wicket Keeper", "Wicket Keeper", "Player" */
+export function squadRoleText(r: SquadRow) {
+  const role = r.role === "Wicket Keeper" ? "Player" : r.role;
+  if (!isKeeper(r)) return role;
+  return role === "Player" ? "Wicket Keeper" : `${role}, Wicket Keeper`;
+}
 
 export type FileAccept = "image" | "pdf" | "both";
 
@@ -76,6 +100,8 @@ export type FormField = {
   help?: string;
   options?: string[];
   accept?: FileAccept;
+  /** Squad list: the most players a team may add. */
+  max?: number;
 };
 
 export type FileValue = { path: string; name: string; type: string; size: number };
@@ -96,7 +122,8 @@ export function isFileValue(value: SavedAnswer["value"]): value is FileValue {
 
 /** "7 Rakib Hasan (Captain)" */
 export function squadRowText(r: SquadRow) {
-  return `${r.jersey ? `#${r.jersey} ` : ""}${r.name}${r.role !== "Player" ? ` (${r.role})` : ""}`;
+  const role = squadRoleText(r);
+  return `${r.jersey ? `#${r.jersey} ` : ""}${r.name}${role !== "Player" ? ` (${role})` : ""}`;
 }
 
 export function newFieldId() {
@@ -123,6 +150,7 @@ export function formFields(form: Pick<ClubForm, "fields">): FormField[] {
         accept: ["image", "pdf", "both"].includes(f.accept as string)
           ? (f.accept as FileAccept)
           : undefined,
+        max: typeof f.max === "number" && Number.isFinite(f.max) ? Math.round(f.max) : undefined,
       },
     ];
   });

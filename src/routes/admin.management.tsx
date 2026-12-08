@@ -69,7 +69,7 @@ function ManagementPage() {
     <div className="max-w-5xl">
       <PageHeader
         title="Management"
-        description="The managing board on the club page. They are listed by role, President first, then vice presidents, team leadership, managers and advisers."
+        description="The managing board on the club page. They are listed by role, President first, then vice presidents, team leadership, managers and advisers. The Captain and Vice-captain here are linked to the squad page: change either one and the other follows."
         actions={<MemberDialog nextOrder={(data?.length ?? 0) + 1} players={players} />}
       />
       <div className="mt-8">

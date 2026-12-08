@@ -131,7 +131,12 @@ export function PlayerFields({ player }: { player?: Player }) {
         defaultValue={player?.jersey_number ?? ""}
       />
       <PlayingStyleFields idPrefix="player" defaultValue={player?.playing_style} />
-      <SelectField label="Leadership" name="leadership" defaultValue={player?.leadership ?? ""}>
+      <SelectField
+        label="Leadership"
+        name="leadership"
+        defaultValue={player?.leadership ?? ""}
+        help="Linked to Team leadership on the club page: changing it here changes it there too."
+      >
         <option value="">None</option>
         {Object.entries(leadershipLabels).map(([value, label]) => (
           <option key={value} value={value}>
