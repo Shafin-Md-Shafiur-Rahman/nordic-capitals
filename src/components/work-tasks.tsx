@@ -268,11 +268,18 @@ export function ReworkButton({ task }: { task: Pick<TaskBase, "id" | "title"> })
 }
 
 /** Admin buttons for a task the person has marked done. */
-export function ReviewButtons({ task }: { task: Pick<TaskBase, "id" | "status" | "title"> }) {
+export function ReviewButtons({
+  task,
+}: {
+  task: Pick<AdminWorkTask, "id" | "status" | "title" | "work_task_assignees">;
+}) {
   const invalidate = useInvalidateTasks();
   const { account } = useRouteContext({ from: "/admin" });
   // Anyone with Work to do marks work received; only a super admin finishes it.
   const superAdmin = isSuperAdmin(account);
+  // Someone on the task only submits it; another admin reviews it.
+  const onTask =
+    !!account.playerId && task.work_task_assignees.some((a) => a.player_id === account.playerId);
   const [busy, setBusy] = useState(false);
 
   async function review(status: "received" | "finished" | "open") {
@@ -294,6 +301,12 @@ export function ReviewButtons({ task }: { task: Pick<TaskBase, "id" | "status" |
   }
 
   if (task.status === "open") return null;
+  if (onTask)
+    return (
+      <span className="text-xs text-muted-foreground">
+        You're on this task, so another admin reviews it.
+      </span>
+    );
   if (task.status === "finished")
     return superAdmin ? (
       <div className="flex flex-wrap gap-2">
