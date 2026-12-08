@@ -12,7 +12,6 @@ import {
   clubPlayersQuery,
   cricketMatchesQuery,
   cricketStatsQuery,
-  dotsFaced,
   fmt,
   formatDate,
   OUR_TEAM,
@@ -31,11 +30,6 @@ import { myPlayerQuery } from "@/lib/portal";
 import { cn } from "@/lib/utils";
 
 /** The tournament's name, linking to its page when a link is saved. */
-const DOTS_FACED_NOTE =
-  "Dot balls faced are worked out from the scorecard: balls not hit for 4 or 6, minus the runs scored off them, counting each run as a single. Twos and threes make the real number a little higher.";
-const DOTS_BOWLED_NOTE =
-  "Bowlers' dot balls come from CricClubs scorecards. CricHeroes files don't include them, so those matches aren't counted.";
-
 export function TournamentLink({ name, className }: { name: string; className?: string }) {
   const { data } = useQuery(tournamentsQuery);
   const link = safeLink(data?.find((t) => t.name === name)?.link);
@@ -245,9 +239,6 @@ export function Scorecard({
                 <th className={cn(th, "text-right")}>B</th>
                 <th className={cn(th, "text-right")}>4s</th>
                 <th className={cn(th, "text-right")}>6s</th>
-                <th className={cn(th, "text-right")} title={DOTS_FACED_NOTE}>
-                  0s
-                </th>
                 <th className={cn(th, "text-right")}>SR</th>
               </tr>
             </thead>
@@ -262,7 +253,6 @@ export function Scorecard({
                   <td className={tdNum}>{s.balls_faced}</td>
                   <td className={tdNum}>{s.fours}</td>
                   <td className={tdNum}>{s.sixes}</td>
-                  <td className={tdNum}>{dotsFaced(s)}</td>
                   <td className={tdNum}>{fmt.sr(s.runs, s.balls_faced)}</td>
                 </tr>
               ))}
@@ -288,9 +278,6 @@ export function Scorecard({
                 <th className={cn(th, "text-right")}>M</th>
                 <th className={cn(th, "text-right")}>R</th>
                 <th className={cn(th, "text-right")}>W</th>
-                <th className={cn(th, "text-right")} title="Dot balls bowled">
-                  0s
-                </th>
                 <th className={cn(th, "text-right")}>Econ</th>
               </tr>
             </thead>
@@ -302,7 +289,6 @@ export function Scorecard({
                   <td className={tdNum}>{s.maidens}</td>
                   <td className={tdNum}>{s.runs_conceded}</td>
                   <td className={cn(tdNum, "font-semibold")}>{s.wickets}</td>
-                  <td className={tdNum}>{s.dots_bowled ?? "–"}</td>
                   <td className={tdNum}>{fmt.econ(s.runs_conceded, s.balls_bowled)}</td>
                 </tr>
               ))}
@@ -452,8 +438,6 @@ export function Leaderboards({ onOpenPlayer }: { onOpenPlayer?: (playerId: strin
               <th className={cn(th, "text-right")}>Avg</th>
               <th className={cn(th, "text-right")}>SR</th>
               <th className={cn(th, "text-right")}>4s/6s</th>
-              <th className={cn(th, "text-right")}>Dot balls</th>
-              <th className={cn(th, "text-right")}>Dot %</th>
             </tr>
           </thead>
           <tbody>
@@ -472,50 +456,40 @@ export function Leaderboards({ onOpenPlayer }: { onOpenPlayer?: (playerId: strin
                 <td className={tdNum}>
                   {t.fours}/{t.sixes}
                 </td>
-                <td className={tdNum}>{t.dotsFacedOf ? t.dotsFaced : "–"}</td>
-                <td className={tdNum}>{fmt.dotPct(t.dotsFaced, t.dotsFacedOf)}</td>
               </tr>
             ))}
           </tbody>
         </DataTable>
-        <p className="mt-2 text-xs text-muted-foreground">{DOTS_FACED_NOTE}</p>
       </Card>
 
       <Card title="Bowling">
         {bowling.length ? (
-          <>
-            <DataTable caption="Bowling leaderboard">
-              <thead>
-                <tr>
-                  <th className={cn(th, "w-10")}>#</th>
-                  <th className={th}>Player</th>
-                  <th className={cn(th, "text-right")}>Overs</th>
-                  <th className={cn(th, "text-right")}>Wkts</th>
-                  <th className={cn(th, "text-right")}>Runs given</th>
-                  <th className={cn(th, "text-right")}>Best</th>
-                  <th className={cn(th, "text-right")}>Econ</th>
-                  <th className={cn(th, "text-right")}>Dot balls</th>
-                  <th className={cn(th, "text-right")}>Dot %</th>
+          <DataTable caption="Bowling leaderboard">
+            <thead>
+              <tr>
+                <th className={cn(th, "w-10")}>#</th>
+                <th className={th}>Player</th>
+                <th className={cn(th, "text-right")}>Overs</th>
+                <th className={cn(th, "text-right")}>Wkts</th>
+                <th className={cn(th, "text-right")}>Runs given</th>
+                <th className={cn(th, "text-right")}>Best</th>
+                <th className={cn(th, "text-right")}>Econ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bowling.map((t, i) => (
+                <tr key={t.key} className="group">
+                  <td className={cn(td, "text-muted-foreground")}>{i + 1}</td>
+                  <PlayerCell t={t} onOpen={onOpenPlayer} />
+                  <td className={tdNum}>{ballsToOvers(t.ballsBowled)}</td>
+                  <td className={cn(tdNum, "font-semibold")}>{t.wickets}</td>
+                  <td className={tdNum}>{t.runsConceded}</td>
+                  <td className={tdNum}>{t.best ? `${t.best.w}/${t.best.r}` : "–"}</td>
+                  <td className={tdNum}>{fmt.econ(t.runsConceded, t.ballsBowled)}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {bowling.map((t, i) => (
-                  <tr key={t.key} className="group">
-                    <td className={cn(td, "text-muted-foreground")}>{i + 1}</td>
-                    <PlayerCell t={t} onOpen={onOpenPlayer} />
-                    <td className={tdNum}>{ballsToOvers(t.ballsBowled)}</td>
-                    <td className={cn(tdNum, "font-semibold")}>{t.wickets}</td>
-                    <td className={tdNum}>{t.runsConceded}</td>
-                    <td className={tdNum}>{t.best ? `${t.best.w}/${t.best.r}` : "–"}</td>
-                    <td className={tdNum}>{fmt.econ(t.runsConceded, t.ballsBowled)}</td>
-                    <td className={tdNum}>{t.dotsBowledOf ? t.dotsBowled : "–"}</td>
-                    <td className={tdNum}>{fmt.dotPct(t.dotsBowled, t.dotsBowledOf)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
-            <p className="mt-2 text-xs text-muted-foreground">{DOTS_BOWLED_NOTE}</p>
-          </>
+              ))}
+            </tbody>
+          </DataTable>
         ) : (
           <Empty>No bowling yet.</Empty>
         )}
@@ -582,7 +556,6 @@ function battingRows(t: Totals): [string, string][] {
     ["Average", fmt.avg(t.runs, t.innings - t.notOuts)],
     ["Strike rate", fmt.sr(t.runs, t.ballsFaced)],
     ["4s / 6s", `${t.fours} / ${t.sixes}`],
-    ["Dot balls faced", fmt.dots(t.dotsFaced, t.dotsFacedOf)],
     ["50s / 100s", `${t.fifties} / ${t.hundreds}`],
     ["Not outs", String(t.notOuts)],
   ];
@@ -593,7 +566,6 @@ function bowlingRows(t: Totals): [string, string][] {
     ["Overs", ballsToOvers(t.ballsBowled)],
     ["Wickets", String(t.wickets)],
     ["Runs given", String(t.runsConceded)],
-    ["Dot balls bowled", fmt.dots(t.dotsBowled, t.dotsBowledOf)],
     ["Best", t.best ? `${t.best.w}/${t.best.r}` : "–"],
     ["Economy", fmt.econ(t.runsConceded, t.ballsBowled)],
     ["Average", t.wickets ? (t.runsConceded / t.wickets).toFixed(2) : "–"],

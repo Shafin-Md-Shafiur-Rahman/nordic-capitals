@@ -77,13 +77,6 @@ const int = (v: string | undefined) => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 
-/** A count that may be missing: "" or absent → null. */
-const optInt = (v: string | undefined) => {
-  if (v == null || v.trim() === "") return null;
-  const n = Number.parseInt(v, 10);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-};
-
 /** "2.3" overs → 15 balls. */
 export function oversToBalls(overs: string | number | undefined) {
   const [whole, part] = String(overs ?? "0").split(".");
@@ -127,9 +120,6 @@ export type ImportedPlayer = {
   caught_behind: number;
   run_outs: number;
   stumpings: number;
-  /** Null when the file doesn't give dot balls. */
-  dots_faced: number | null;
-  dots_bowled: number | null;
 };
 
 export type Team = { id: string; name: string };
@@ -167,8 +157,6 @@ function blankPlayer(id: number, raw: string): ImportedPlayer {
     caught_behind: 0,
     run_outs: 0,
     stumpings: 0,
-    dots_faced: null,
-    dots_bowled: null,
   };
 }
 
@@ -197,7 +185,6 @@ export function playersOf(files: ParsedFiles, teamId: string): ImportedPlayer[] 
     p.fours = int(r["4s"]);
     p.sixes = int(r["6s"]);
     p.not_out = int(r.not_out) > 0;
-    p.dots_faced = optInt(r.dot_balls ?? r.dots ?? r["0s"]);
   }
   for (const r of files.bowling ?? []) {
     if (r.team_id !== teamId) continue;
@@ -207,7 +194,6 @@ export function playersOf(files: ParsedFiles, teamId: string): ImportedPlayer[] 
     p.maidens = int(r.maidens);
     p.runs_conceded = int(r.runs);
     p.wickets = int(r.total_wickets);
-    p.dots_bowled = optInt(r.dot_balls ?? r.dots ?? r["0s"]);
   }
   for (const r of files.fielding ?? []) {
     if (r.team_id !== teamId) continue;
@@ -395,26 +381,7 @@ export type Totals = {
   runOuts: number;
   stumpings: number;
   dismissals: number;
-  /** Dot balls, and the balls they come from (only matches where dots are known). */
-  dotsFaced: number;
-  dotsFacedOf: number;
-  dotsBowled: number;
-  dotsBowledOf: number;
 };
-
-/**
- * Dot balls a batsman faced. From the file when it gives them; otherwise worked
- * out: balls not hit for 4 or 6, minus the runs scored off them, counting each
- * of those runs as a single. Twos and threes make the real number a little higher.
- */
-export function dotsFaced(
-  s: Pick<PlayerStat, "dots_faced" | "balls_faced" | "runs" | "fours" | "sixes">,
-) {
-  if (s.dots_faced != null) return s.dots_faced;
-  const otherBalls = s.balls_faced - s.fours - s.sixes;
-  const otherRuns = Math.max(0, s.runs - 4 * s.fours - 6 * s.sixes);
-  return Math.max(0, otherBalls - otherRuns);
-}
 
 /** Adds up stats per player (guests by name). */
 export function totalsByPlayer(stats: PlayerStat[], names: Map<string, string>): Totals[] {
@@ -448,10 +415,6 @@ export function totalsByPlayer(stats: PlayerStat[], names: Map<string, string>):
         runOuts: 0,
         stumpings: 0,
         dismissals: 0,
-        dotsFaced: 0,
-        dotsFacedOf: 0,
-        dotsBowled: 0,
-        dotsBowledOf: 0,
       };
       out.set(key, t);
     }
@@ -465,8 +428,6 @@ export function totalsByPlayer(stats: PlayerStat[], names: Map<string, string>):
         t.highest = s.runs;
         t.highestNotOut = s.not_out;
       }
-      t.dotsFaced += dotsFaced(s);
-      t.dotsFacedOf += s.balls_faced;
       if (s.runs >= 100) t.hundreds++;
       else if (s.runs >= 50) t.fifties++;
     }
@@ -477,10 +438,6 @@ export function totalsByPlayer(stats: PlayerStat[], names: Map<string, string>):
       t.runsConceded += s.runs_conceded;
       t.wickets += s.wickets;
       t.maidens += s.maidens;
-      if (s.dots_bowled != null) {
-        t.dotsBowled += s.dots_bowled;
-        t.dotsBowledOf += s.balls_bowled;
-      }
       if (!t.best || s.wickets > t.best.w || (s.wickets === t.best.w && s.runs_conceded < t.best.r))
         t.best = { w: s.wickets, r: s.runs_conceded };
     }
@@ -495,11 +452,6 @@ export function totalsByPlayer(stats: PlayerStat[], names: Map<string, string>):
 export const fmt = {
   avg: (runs: number, outs: number) => (outs > 0 ? (runs / outs).toFixed(2) : runs ? "–" : "–"),
   sr: (runs: number, balls: number) => (balls > 0 ? ((runs * 100) / balls).toFixed(2) : "–"),
-  /** "12 (35.3%)"; "–" when no dot balls are known. */
-  dots: (dots: number, balls: number) =>
-    balls > 0 ? `${dots} (${((dots * 100) / balls).toFixed(1)}%)` : "–",
-  dotPct: (dots: number, balls: number) =>
-    balls > 0 ? `${((dots * 100) / balls).toFixed(1)}%` : "–",
   econ: (runs: number, balls: number) => (balls > 0 ? ((runs * 6) / balls).toFixed(2) : "–"),
   score: (runs: number | null, wickets: number | null) =>
     runs == null ? "–" : wickets == null || wickets >= 10 ? `${runs}` : `${runs}/${wickets}`,
