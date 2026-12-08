@@ -41,6 +41,7 @@ export const adminModules = [
   "logistics",
   "management",
   "matches",
+  "performance",
   "news",
   "achievements",
   "home_pictures",
@@ -76,6 +77,7 @@ export const moduleLabels: Record<Module, string> = {
   logistics: "Logistics",
   management: "Management",
   matches: "Matches",
+  performance: "Performance",
   news: "Club news",
   achievements: "Achievements",
   home_pictures: "Home pictures",
@@ -126,6 +128,7 @@ export const adminModuleGroups: { label: string; modules: (typeof adminModules)[
     modules: [
       "management",
       "matches",
+      "performance",
       "news",
       "achievements",
       "home_pictures",

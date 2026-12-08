@@ -505,6 +505,202 @@ export type Database = {
           },
         ];
       };
+      cricket_matches: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          match_date: string | null;
+          opp_balls: number | null;
+          opp_runs: number | null;
+          opp_wickets: number | null;
+          opponent: string;
+          our_balls: number | null;
+          our_runs: number | null;
+          our_wickets: number | null;
+          result: string;
+          result_text: string | null;
+          source_reference: string | null;
+          tournament: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          match_date?: string | null;
+          opp_balls?: number | null;
+          opp_runs?: number | null;
+          opp_wickets?: number | null;
+          opponent: string;
+          our_balls?: number | null;
+          our_runs?: number | null;
+          our_wickets?: number | null;
+          result?: string;
+          result_text?: string | null;
+          source_reference?: string | null;
+          tournament: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          match_date?: string | null;
+          opp_balls?: number | null;
+          opp_runs?: number | null;
+          opp_wickets?: number | null;
+          opponent?: string;
+          our_balls?: number | null;
+          our_runs?: number | null;
+          our_wickets?: number | null;
+          result?: string;
+          result_text?: string | null;
+          source_reference?: string | null;
+          tournament?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      cricket_name_links: {
+        Row: {
+          is_guest: boolean;
+          player_id: string | null;
+          source_name: string;
+          source_player_id: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          is_guest?: boolean;
+          player_id?: string | null;
+          source_name: string;
+          source_player_id: number;
+          updated_at?: string;
+        };
+        Update: {
+          is_guest?: boolean;
+          player_id?: string | null;
+          source_name?: string;
+          source_player_id?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "cricket_name_links_player_id_fkey";
+            columns: ["player_id"];
+            isOneToOne: false;
+            referencedRelation: "player_balances";
+            referencedColumns: ["player_id"];
+          },
+          {
+            foreignKeyName: "cricket_name_links_player_id_fkey";
+            columns: ["player_id"];
+            isOneToOne: false;
+            referencedRelation: "players";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      cricket_player_stats: {
+        Row: {
+          balls_bowled: number;
+          balls_faced: number;
+          batted: boolean;
+          bowled: boolean;
+          catches: number;
+          caught_behind: number;
+          fours: number;
+          id: string;
+          is_captain: boolean;
+          is_keeper: boolean;
+          maidens: number;
+          match_id: string;
+          name: string;
+          not_out: boolean;
+          player_id: string | null;
+          run_outs: number;
+          runs: number;
+          runs_conceded: number;
+          sixes: number;
+          source_player_id: number | null;
+          stumpings: number;
+          wickets: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          balls_bowled?: number;
+          balls_faced?: number;
+          batted?: boolean;
+          bowled?: boolean;
+          catches?: number;
+          caught_behind?: number;
+          fours?: number;
+          id?: string;
+          is_captain?: boolean;
+          is_keeper?: boolean;
+          maidens?: number;
+          match_id: string;
+          name: string;
+          not_out?: boolean;
+          player_id?: string | null;
+          run_outs?: number;
+          runs?: number;
+          runs_conceded?: number;
+          sixes?: number;
+          source_player_id?: number | null;
+          stumpings?: number;
+          wickets?: number;
+        };
+        Update: {
+          balls_bowled?: number;
+          balls_faced?: number;
+          batted?: boolean;
+          bowled?: boolean;
+          catches?: number;
+          caught_behind?: number;
+          fours?: number;
+          id?: string;
+          is_captain?: boolean;
+          is_keeper?: boolean;
+          maidens?: number;
+          match_id?: string;
+          name?: string;
+          not_out?: boolean;
+          player_id?: string | null;
+          run_outs?: number;
+          runs?: number;
+          runs_conceded?: number;
+          sixes?: number;
+          source_player_id?: number | null;
+          stumpings?: number;
+          wickets?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "cricket_player_stats_match_id_fkey";
+            columns: ["match_id"];
+            isOneToOne: false;
+            referencedRelation: "cricket_matches";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "cricket_player_stats_player_id_fkey";
+            columns: ["player_id"];
+            isOneToOne: false;
+            referencedRelation: "player_balances";
+            referencedColumns: ["player_id"];
+          },
+          {
+            foreignKeyName: "cricket_player_stats_player_id_fkey";
+            columns: ["player_id"];
+            isOneToOne: false;
+            referencedRelation: "players";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       email_settings: {
         Row: {
           from_email: string | null;
@@ -2095,6 +2291,10 @@ export type Database = {
         Args: { p_month?: string };
         Returns: number;
       };
+      import_cricket_match: {
+        Args: { p_match: Json; p_players: Json };
+        Returns: string;
+      };
       my_modules: { Args: Record<PropertyKey, never>; Returns: string[] };
       my_player_id: { Args: Record<PropertyKey, never>; Returns: string };
       pay_expense_claim: {
@@ -2145,6 +2345,10 @@ export type Database = {
       };
       set_best_achievement: {
         Args: { p_achievement_id: string };
+        Returns: undefined;
+      };
+      set_cricket_name_link: {
+        Args: { p_player_id: string; p_source_player_id: number };
         Returns: undefined;
       };
       set_email_secret: {

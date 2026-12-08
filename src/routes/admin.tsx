@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  BarChart3,
   Bell,
   MailPlus,
   Inbox,
@@ -225,6 +226,13 @@ const nav = [
     label: "Matches",
     icon: CalendarDays,
     access: "matches",
+    group: "Website",
+  },
+  {
+    to: "/admin/performance",
+    label: "Performance",
+    icon: BarChart3,
+    access: "performance",
     group: "Website",
   },
   {

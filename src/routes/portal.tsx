@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
+  BarChart3,
   CalendarDays,
   Home,
   KeyRound,
@@ -138,6 +139,9 @@ function PortalLayout() {
             </Link>
             <Link to="/portal/matches" className={tab}>
               <CalendarDays className="size-4" aria-hidden /> Matches
+            </Link>
+            <Link to="/portal/performance" className={tab}>
+              <BarChart3 className="size-4" aria-hidden /> Performance
             </Link>
             {canUse(account, "my_profile") && (
               <Link to="/portal/profile" className={tab}>
