@@ -561,7 +561,15 @@ export type Database = {
           tournament?: string;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "cricket_matches_tournament_fkey";
+            columns: ["tournament"];
+            isOneToOne: false;
+            referencedRelation: "cricket_tournaments";
+            referencedColumns: ["name"];
+          },
+        ];
       };
       cricket_name_links: {
         Row: {
@@ -700,6 +708,25 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      cricket_tournaments: {
+        Row: {
+          created_at: string;
+          link: string | null;
+          name: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          link?: string | null;
+          name: string;
+        };
+        Update: {
+          created_at?: string;
+          link?: string | null;
+          name?: string;
+        };
+        Relationships: [];
       };
       email_settings: {
         Row: {

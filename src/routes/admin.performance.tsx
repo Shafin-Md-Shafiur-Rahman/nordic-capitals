@@ -16,7 +16,15 @@ import {
   td,
   th,
 } from "@/components/admin/ui";
-import { Leaderboards, PlayerPerformance, ResultBadge, Scorecard } from "@/components/performance";
+import {
+  Leaderboards,
+  MatchLink,
+  PlayerPerformance,
+  ResultBadge,
+  Scorecard,
+  TournamentFilter,
+  TournamentLink,
+} from "@/components/performance";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,6 +46,8 @@ import {
   parseCsv,
   playersOf,
   resultLabels,
+  safeLink,
+  tournamentsQuery,
   scoreOf,
   teamsIn,
   type ClubPlayer,
@@ -47,6 +57,7 @@ import {
   type MatchResult,
   type MatchStatus,
   type PlayerStat,
+  type Tournament,
   type ParsedFiles,
 } from "@/lib/performance";
 import { cn } from "@/lib/utils";
@@ -60,11 +71,12 @@ export const Route = createFileRoute("/admin/performance")({
   ),
 });
 
-type Tab = "leaders" | "matches" | "import" | "names";
+type Tab = "leaders" | "matches" | "import" | "tournaments" | "names";
 const tabs: [Tab, string][] = [
   ["leaders", "Leaderboards"],
   ["matches", "Matches"],
   ["import", "Import a match"],
+  ["tournaments", "Tournaments"],
   ["names", "Linked names"],
 ];
 
@@ -135,6 +147,7 @@ function PerformancePage() {
             }}
           />
         )}
+        {tab === "tournaments" && <TournamentsTab />}
         {tab === "names" && <LinkedNames />}
       </div>
     </div>
@@ -157,11 +170,13 @@ function MatchesTab({
   const queryClient = useQueryClient();
   const matches = useQuery(cricketMatchesQuery);
   const stats = useQuery(cricketStatsQuery);
+  const [tournament, setTournament] = useState("");
 
   if (matches.isPending || stats.isPending) return <Loading />;
   if (matches.error || stats.error) return <LoadError error={matches.error ?? stats.error} />;
 
   const open = openId ? matches.data.find((m) => m.id === openId) : null;
+  const shown = matches.data.filter((m) => !tournament || m.tournament === tournament);
 
   async function remove(m: CricketMatch) {
     if (!window.confirm(`Delete the match against ${m.opponent} and all its stats?`)) return;
@@ -195,42 +210,59 @@ function MatchesTab({
   const players = new Map<string, number>();
   for (const s of stats.data) players.set(s.match_id, (players.get(s.match_id) ?? 0) + 1);
 
+  const won = shown.filter((m) => m.result === "won").length;
+  const lost = shown.filter((m) => m.result === "lost").length;
+
   return (
-    <DataTable caption="Matches">
-      <thead>
-        <tr>
-          <th className={th}>Date</th>
-          <th className={th}>Match</th>
-          <th className={cn(th, "text-right")}>Score</th>
-          <th className={th}>Result</th>
-        </tr>
-      </thead>
-      <tbody>
-        {matches.data.map((m) => (
-          <tr key={m.id} className="group cursor-pointer" onClick={() => setOpenId(m.id)}>
-            <td className={cn(td, "whitespace-nowrap")}>{formatDate(m.match_date)}</td>
-            <td className={td}>
-              <button type="button" className="text-left font-medium text-navy hover:underline">
-                vs {m.opponent}
-              </button>
-              <span className="block text-xs text-muted-foreground">
-                {m.tournament} · {players.get(m.id) ?? 0} players
-              </span>
-            </td>
-            <td className={cn(td, "text-right whitespace-nowrap tabular-nums")}>
-              {fmt.score(m.our_runs, m.our_wickets)}
-              <span className="text-muted-foreground">
-                {" "}
-                v {fmt.score(m.opp_runs, m.opp_wickets)}
-              </span>
-            </td>
-            <td className={td}>
-              <ResultBadge match={m} />
-            </td>
+    <div>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <TournamentFilter matches={matches.data} value={tournament} onChange={setTournament} />
+        <p className="text-sm text-muted-foreground">
+          {shown.length} {shown.length === 1 ? "match" : "matches"} · {won} won · {lost} lost
+        </p>
+      </div>
+      <DataTable caption="Matches">
+        <thead>
+          <tr>
+            <th className={th}>Date</th>
+            <th className={th}>Match</th>
+            <th className={cn(th, "text-right")}>Score</th>
+            <th className={th}>Result</th>
+            <th className={th}>
+              <span className="sr-only">CricHeroes</span>
+            </th>
           </tr>
-        ))}
-      </tbody>
-    </DataTable>
+        </thead>
+        <tbody>
+          {shown.map((m) => (
+            <tr key={m.id} className="group cursor-pointer" onClick={() => setOpenId(m.id)}>
+              <td className={cn(td, "whitespace-nowrap")}>{formatDate(m.match_date)}</td>
+              <td className={td}>
+                <button type="button" className="text-left font-medium text-navy hover:underline">
+                  vs {m.opponent}
+                </button>
+                <span className="block text-xs text-muted-foreground">
+                  <TournamentLink name={m.tournament} /> · {players.get(m.id) ?? 0} players
+                </span>
+              </td>
+              <td className={cn(td, "text-right whitespace-nowrap tabular-nums")}>
+                {fmt.score(m.our_runs, m.our_wickets)}
+                <span className="text-muted-foreground">
+                  {" "}
+                  v {fmt.score(m.opp_runs, m.opp_wickets)}
+                </span>
+              </td>
+              <td className={td}>
+                <ResultBadge match={m} />
+              </td>
+              <td className={td}>
+                <MatchLink url={m.source_reference} compact />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </DataTable>
+    </div>
   );
 }
 
@@ -240,6 +272,8 @@ function MatchesTab({
 
 type Details = {
   tournament: string;
+  /** Link for a tournament added while importing. */
+  tournament_link: string;
   match_date: string;
   opponent: string;
   source_reference: string;
@@ -272,15 +306,90 @@ function detailsToRow(d: Details) {
   };
 }
 
-function DetailsFields({
-  d,
-  set,
-  tournaments,
-}: {
-  d: Details;
-  set: (patch: Partial<Details>) => void;
-  tournaments: string[];
-}) {
+/** Choose a saved tournament, or add a new one with its link. */
+function TournamentPicker({ d, set }: { d: Details; set: (patch: Partial<Details>) => void }) {
+  const { data: tournaments = [] } = useQuery(tournamentsQuery);
+  const known = tournaments.some((t) => t.name === d.tournament);
+  const [adding, setAdding] = useState(false);
+  const isNew = adding || (!known && d.tournament !== "" && tournaments.length > 0);
+  const showInputs = isNew || tournaments.length === 0;
+
+  return (
+    <div className="space-y-2 sm:col-span-2">
+      <Label htmlFor="m-tournament" className="text-sm font-semibold">
+        Tournament
+      </Label>
+      {tournaments.length > 0 && (
+        <select
+          id="m-tournament"
+          value={showInputs ? "__new" : d.tournament}
+          onChange={(e) => {
+            if (e.target.value === "__new") {
+              setAdding(true);
+              set({ tournament: "", tournament_link: "" });
+            } else {
+              setAdding(false);
+              set({ tournament: e.target.value, tournament_link: "" });
+            }
+          }}
+          className="field-control"
+        >
+          {!d.tournament && !showInputs && <option value="">Choose a tournament…</option>}
+          {tournaments.map((t) => (
+            <option key={t.name} value={t.name}>
+              {t.name}
+            </option>
+          ))}
+          <option value="__new">+ New tournament…</option>
+        </select>
+      )}
+      {showInputs && (
+        <div className="grid gap-3 rounded-lg border border-border bg-muted/30 p-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="m-tournament-name" className="text-xs font-semibold">
+              New tournament name
+            </Label>
+            <Input
+              id="m-tournament-name"
+              required
+              value={d.tournament}
+              onChange={(e) => set({ tournament: e.target.value })}
+              placeholder="e.g. Finn-Bangla Cricket Tournament 2027"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="m-tournament-link" className="text-xs font-semibold">
+              Tournament link (optional)
+            </Label>
+            <Input
+              id="m-tournament-link"
+              type="url"
+              value={d.tournament_link}
+              onChange={(e) => set({ tournament_link: e.target.value })}
+              placeholder="https://cricheroes.com/tournament/…"
+            />
+          </div>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">
+        The tournament link opens the tournament's page; change links in the Tournaments tab.
+      </p>
+    </div>
+  );
+}
+
+/** Saves the link of a tournament added in the match form. */
+async function saveTournamentLink(d: Details) {
+  const link = d.tournament_link.trim();
+  if (!link || !d.tournament.trim()) return null;
+  if (!safeLink(link)) return "The tournament link should start with https://";
+  const { error } = await supabase
+    .from("cricket_tournaments")
+    .upsert({ name: d.tournament.trim(), link });
+  return error ? describeError(error) : null;
+}
+
+function DetailsFields({ d, set }: { d: Details; set: (patch: Partial<Details>) => void }) {
   const input = (key: keyof Details, label: string, props: Record<string, unknown> = {}) => (
     <div className="space-y-1.5">
       <Label htmlFor={`m-${key}`} className="text-sm font-semibold">
@@ -297,15 +406,11 @@ function DetailsFields({
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        {input("tournament", "Tournament", { required: true, list: "tournaments" })}
-        <datalist id="tournaments">
-          {tournaments.map((t) => (
-            <option key={t} value={t} />
-          ))}
-        </datalist>
+        <TournamentPicker d={d} set={set} />
         {input("match_date", "Date", { type: "date" })}
         {input("opponent", "Opponent", { required: true })}
         {input("source_reference", "CricHeroes match link (optional)", {
+          type: "url",
           placeholder: "https://cricheroes.com/scorecard/…",
         })}
       </div>
@@ -356,6 +461,7 @@ function EditMatchDialog({ match }: { match: CricketMatch }) {
   const { data: matches } = useQuery(cricketMatchesQuery);
   const initial = (): Details => ({
     tournament: match.tournament,
+    tournament_link: "",
     match_date: match.match_date ?? "",
     opponent: match.opponent,
     source_reference: match.source_reference ?? "",
@@ -380,6 +486,8 @@ function EditMatchDialog({ match }: { match: CricketMatch }) {
       }
       submitLabel="Save"
       onSubmit={async () => {
+        const linkProblem = await saveTournamentLink(d);
+        if (linkProblem) return linkProblem;
         const { error } = await supabase
           .from("cricket_matches")
           .update(detailsToRow(d))
@@ -390,11 +498,7 @@ function EditMatchDialog({ match }: { match: CricketMatch }) {
         return null;
       }}
     >
-      <DetailsFields
-        d={d}
-        set={(p) => setD((x) => ({ ...x, ...p }))}
-        tournaments={[...new Set((matches ?? []).map((m) => m.tournament))]}
-      />
+      <DetailsFields d={d} set={(p) => setD((x) => ({ ...x, ...p }))} />
     </FormDialog>
   );
 }
@@ -451,6 +555,7 @@ function ImportMatch({ onSaved }: { onSaved: (id: string) => void }) {
     const guess = other ? guessResult(us, them) : { result: "unknown" as const, text: "" };
     setD((prev) => ({
       tournament: prev?.tournament ?? matches?.[0]?.tournament ?? "",
+      tournament_link: prev?.tournament_link ?? "",
       match_date: prev?.match_date ?? "",
       source_reference: prev?.source_reference ?? "",
       opponent: other?.name ?? "",
@@ -517,6 +622,11 @@ function ImportMatch({ onSaved }: { onSaved: (id: string) => void }) {
     if (duplicate && !saveAnyway)
       return toast.error("This match is already saved. See the warning above.");
     setSaving(true);
+    const linkProblem = await saveTournamentLink(d);
+    if (linkProblem) {
+      setSaving(false);
+      return toast.error(linkProblem);
+    }
     const players = ours.map((p: ImportedPlayer) => ({
       ...p,
       player_id: choices[p.source_player_id]?.playerId ?? null,
@@ -652,11 +762,7 @@ function ImportMatch({ onSaved }: { onSaved: (id: string) => void }) {
               Scores and the result are worked out from the files. Check them; extras such as byes
               aren't in the CSVs, so you may need to adjust the runs.
             </p>
-            <DetailsFields
-              d={d}
-              set={(p) => setD((x) => (x ? { ...x, ...p } : x))}
-              tournaments={[...new Set((matches ?? []).map((m) => m.tournament))]}
-            />
+            <DetailsFields d={d} set={(p) => setD((x) => (x ? { ...x, ...p } : x))} />
           </section>
 
           <section className="rounded-xl border border-border bg-card p-5 shadow-card">
@@ -863,5 +969,115 @@ function LinkedNames() {
         </tbody>
       </DataTable>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Tournaments
+// ---------------------------------------------------------------------------
+
+function TournamentsTab() {
+  const tournaments = useQuery(tournamentsQuery);
+  const matches = useQuery(cricketMatchesQuery);
+  if (tournaments.isPending || matches.isPending) return <Loading />;
+  if (tournaments.error || matches.error)
+    return <LoadError error={tournaments.error ?? matches.error} />;
+  if (!tournaments.data.length)
+    return <Empty>Tournaments are added when you import a match.</Empty>;
+
+  const counts = new Map<string, number>();
+  for (const m of matches.data) counts.set(m.tournament, (counts.get(m.tournament) ?? 0) + 1);
+
+  return (
+    <div>
+      <p className="mb-4 text-sm text-muted-foreground">
+        Add each tournament's link (for example its CricHeroes page). The tournament name then links
+        to it on match scorecards and on players' Performance tab. Renaming one renames it on its
+        matches too.
+      </p>
+      <ul className="space-y-3">
+        {tournaments.data.map((t) => (
+          <TournamentRow key={t.name} tournament={t} matches={counts.get(t.name) ?? 0} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function TournamentRow({ tournament, matches }: { tournament: Tournament; matches: number }) {
+  const queryClient = useQueryClient();
+  const [name, setName] = useState(tournament.name);
+  const [link, setLink] = useState(tournament.link ?? "");
+  const [busy, setBusy] = useState(false);
+  const changed = name.trim() !== tournament.name || link.trim() !== (tournament.link ?? "");
+
+  async function save() {
+    if (!name.trim()) return toast.error("Add the tournament name.");
+    if (link.trim() && !safeLink(link)) return toast.error("The link should start with https://");
+    setBusy(true);
+    const { error } = await supabase
+      .from("cricket_tournaments")
+      .update({ name: name.trim(), link: link.trim() || null })
+      .eq("name", tournament.name);
+    setBusy(false);
+    if (error) return toast.error(describeError(error));
+    toast.success("Tournament saved");
+    void queryClient.invalidateQueries({ queryKey: ["cricket"] });
+  }
+
+  async function remove() {
+    if (!window.confirm(`Delete the tournament “${tournament.name}”?`)) return;
+    const { error } = await supabase
+      .from("cricket_tournaments")
+      .delete()
+      .eq("name", tournament.name);
+    if (error) return toast.error(describeError(error));
+    void queryClient.invalidateQueries({ queryKey: ["cricket"] });
+  }
+
+  return (
+    <li className="rounded-xl border border-border bg-card p-4 shadow-card">
+      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <div className="space-y-1.5">
+          <Label htmlFor={`t-name-${tournament.name}`} className="text-xs font-semibold">
+            Name · {matches} {matches === 1 ? "match" : "matches"}
+          </Label>
+          <Input
+            id={`t-name-${tournament.name}`}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={`t-link-${tournament.name}`} className="text-xs font-semibold">
+            Tournament link
+          </Label>
+          <Input
+            id={`t-link-${tournament.name}`}
+            type="url"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            placeholder="https://cricheroes.com/tournament/…"
+          />
+        </div>
+        <div className="flex gap-2">
+          <Button onClick={save} disabled={!changed || busy}>
+            Save
+          </Button>
+          {safeLink(tournament.link) && (
+            <Button asChild variant="outline">
+              <a href={safeLink(tournament.link)!} target="_blank" rel="noreferrer">
+                Open
+              </a>
+            </Button>
+          )}
+          {matches === 0 && (
+            <Button variant="ghost" className="text-ball" onClick={remove} aria-label="Delete">
+              <Trash2 aria-hidden />
+            </Button>
+          )}
+        </div>
+      </div>
+    </li>
   );
 }
