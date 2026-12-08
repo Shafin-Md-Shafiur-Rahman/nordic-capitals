@@ -22,6 +22,7 @@ import {
   assigneeName,
   DueText,
   ReviewButtons,
+  ReviewTrail,
   ReworkHistory,
   MyWorkToDo,
   TaskStatusBadge,
@@ -183,7 +184,7 @@ function TasksPage() {
     <div className="max-w-5xl">
       <PageHeader
         title="Work to do"
-        description="Give work to one or more players or management members, each on their own or as a group. They get an email and see it on their player page; when it's marked done, it comes back here and on the dashboard for you to mark received or finished."
+        description="Give work to one or more players or management members, each on their own or as a group. They get an email and see it on their player page; when it's marked done, it comes back here and on the dashboard. Admins mark it received; only a super admin marks it finished."
         actions={
           <TaskDialog
             trigger={
@@ -303,6 +304,7 @@ function TaskItem({ task: t }: { task: AdminWorkTask }) {
               {t.done_at && ` on ${formatDate(t.done_at.slice(0, 10))}`}
             </p>
             <p className="mt-0.5 whitespace-pre-wrap">{t.done_note || "No note."}</p>
+            <ReviewTrail task={t} />
           </div>
         )}
       </div>

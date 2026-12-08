@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouteContext } from "@tanstack/react-router";
 import {
   CheckCheck,
   CheckCircle2,
@@ -17,6 +17,7 @@ import { Badge, FormDialog, TextAreaField } from "@/components/admin/ui";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { isSuperAdmin } from "@/lib/account";
 import { callFunction, describeError, formatDate, today, unwrap } from "@/lib/admin";
 import { cn } from "@/lib/utils";
 
@@ -52,6 +53,10 @@ export type TaskAssignee = {
 
 export type AdminWorkTask = TaskBase & {
   reviewed_at: string | null;
+  received_at: string | null;
+  received_by_name: string | null;
+  finished_at: string | null;
+  finished_by_name: string | null;
   work_task_assignees: TaskAssignee[];
   work_task_reworks: TaskRework[];
   done_by_player: { first_name: string; last_name: string } | null;
@@ -265,6 +270,9 @@ export function ReworkButton({ task }: { task: Pick<TaskBase, "id" | "title"> })
 /** Admin buttons for a task the person has marked done. */
 export function ReviewButtons({ task }: { task: Pick<TaskBase, "id" | "status" | "title"> }) {
   const invalidate = useInvalidateTasks();
+  const { account } = useRouteContext({ from: "/admin" });
+  // Anyone with Work to do marks work received; only a super admin finishes it.
+  const superAdmin = isSuperAdmin(account);
   const [busy, setBusy] = useState(false);
 
   async function review(status: "received" | "finished" | "open") {
@@ -287,25 +295,63 @@ export function ReviewButtons({ task }: { task: Pick<TaskBase, "id" | "status" |
 
   if (task.status === "open") return null;
   if (task.status === "finished")
-    return (
+    return superAdmin ? (
       <div className="flex flex-wrap gap-2">
         <ReworkButton task={task} />
         <Button variant="ghost" size="sm" disabled={busy} onClick={() => review("open")}>
           Reopen
         </Button>
       </div>
-    );
+    ) : null;
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <ReworkButton task={task} />
       {task.status === "done" && (
         <Button variant="secondary" size="sm" disabled={busy} onClick={() => review("received")}>
           <PackageCheck aria-hidden /> Received
         </Button>
       )}
-      <Button size="sm" disabled={busy} onClick={() => review("finished")}>
-        <CheckCheck aria-hidden /> Finished
-      </Button>
+      {superAdmin ? (
+        <Button size="sm" disabled={busy} onClick={() => review("finished")}>
+          <CheckCheck aria-hidden /> Finished
+        </Button>
+      ) : (
+        task.status === "received" && (
+          <span className="text-xs text-muted-foreground">A super admin marks it finished.</span>
+        )
+      )}
+    </div>
+  );
+}
+
+/** Who received and who finished the work, for admins. */
+export function ReviewTrail({
+  task: t,
+}: {
+  task: Pick<
+    AdminWorkTask,
+    "status" | "received_at" | "received_by_name" | "finished_at" | "finished_by_name"
+  >;
+}) {
+  const received = (t.status === "received" || t.status === "finished") && t.received_at;
+  const finished = t.status === "finished" && t.finished_at;
+  if (!received && !finished) return null;
+  return (
+    <div className="mt-2 space-y-0.5 text-xs">
+      {received && (
+        <p className="flex items-center gap-1.5 text-emerald-800">
+          <PackageCheck className="size-3.5" aria-hidden />
+          Received by <span className="font-semibold">{t.received_by_name ?? "an admin"}</span>
+          on {formatDate(t.received_at!.slice(0, 10))}
+        </p>
+      )}
+      {finished && (
+        <p className="flex items-center gap-1.5 text-emerald-800">
+          <CheckCheck className="size-3.5" aria-hidden />
+          Finished by <span className="font-semibold">{t.finished_by_name ?? "a super admin"}</span>
+          on {formatDate(t.finished_at!.slice(0, 10))}
+        </p>
+      )}
     </div>
   );
 }
@@ -313,7 +359,11 @@ export function ReviewButtons({ task }: { task: Pick<TaskBase, "id" | "status" |
 /** Dashboard card: work people have marked done, waiting for an admin. */
 export function DoneTasksCard() {
   const { data } = useQuery(adminTasksQuery);
-  const done = data?.filter((t) => t.status === "done") ?? [];
+  const { account } = useRouteContext({ from: "/admin" });
+  const superAdmin = isSuperAdmin(account);
+  // Super admins also see received work, waiting for them to finish it.
+  const done =
+    data?.filter((t) => t.status === "done" || (superAdmin && t.status === "received")) ?? [];
   if (!done.length) return null;
 
   return (
@@ -357,6 +407,7 @@ export function DoneTasksCard() {
                   {t.done_note}
                 </p>
               )}
+              <ReviewTrail task={t} />
             </div>
             <ReviewButtons task={t} />
           </li>
