@@ -6,7 +6,7 @@ import { Package, Receipt, UserRound, Wallet } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, formatMoney, formatReference, today } from "@/lib/admin";
 import { PushPrompt } from "@/components/PushNotifications";
-import { MyWorkToDo } from "@/components/work-tasks";
+import { AssignedToMeCard } from "@/components/work-tasks";
 import { myPaymentsQuery, myPlayerQuery } from "@/lib/portal";
 import { usePortalSubject } from "@/lib/portal-subject";
 
@@ -124,7 +124,18 @@ export function PortalHome() {
         )}
       </div>
 
-      <MyWorkToDo playerId={subject.playerId} readOnly={subject.readOnly} />
+      <AssignedToMeCard
+        playerId={subject.playerId}
+        readOnly={subject.readOnly}
+        allLink={
+          <Link
+            to="/portal/todo"
+            className="text-sm text-muted-foreground underline-offset-4 hover:text-navy hover:underline"
+          >
+            All my work
+          </Link>
+        }
+      />
       <MyEquipment playerId={subject.playerId} />
     </div>
   );

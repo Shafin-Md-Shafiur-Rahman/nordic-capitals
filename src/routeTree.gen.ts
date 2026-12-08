@@ -61,6 +61,7 @@ import { Route as PortalMatchesRouteImport } from './routes/portal.matches'
 import { Route as PortalPaymentsRouteImport } from './routes/portal.payments'
 import { Route as PortalPerformanceRouteImport } from './routes/portal.performance'
 import { Route as PortalProfileRouteImport } from './routes/portal.profile'
+import { Route as PortalTodoRouteImport } from './routes/portal.todo'
 import { Route as AdminFormsIndexRouteImport } from './routes/admin.forms.index'
 import { Route as AdminFormsFormIdRouteImport } from './routes/admin.forms.$formId'
 import { Route as AdminPlayersIndexRouteImport } from './routes/admin.players.index'
@@ -327,6 +328,11 @@ const PortalProfileRoute = PortalProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => PortalRoute,
 } as any)
+const PortalTodoRoute = PortalTodoRouteImport.update({
+  id: '/todo',
+  path: '/todo',
+  getParentRoute: () => PortalRoute,
+} as any)
 const AdminFormsIndexRoute = AdminFormsIndexRouteImport.update({
   id: '/forms/',
   path: '/forms/',
@@ -404,6 +410,7 @@ export interface FileRoutesByFullPath {
   '/portal/payments': typeof PortalPaymentsRoute
   '/portal/performance': typeof PortalPerformanceRoute
   '/portal/profile': typeof PortalProfileRoute
+  '/portal/todo': typeof PortalTodoRoute
   '/admin/': typeof AdminIndexRoute
   '/portal/': typeof PortalIndexRoute
   '/admin/forms/$formId': typeof AdminFormsFormIdRoute
@@ -461,6 +468,7 @@ export interface FileRoutesByTo {
   '/portal/payments': typeof PortalPaymentsRoute
   '/portal/performance': typeof PortalPerformanceRoute
   '/portal/profile': typeof PortalProfileRoute
+  '/portal/todo': typeof PortalTodoRoute
   '/admin': typeof AdminIndexRoute
   '/portal': typeof PortalIndexRoute
   '/admin/forms/$formId': typeof AdminFormsFormIdRoute
@@ -521,6 +529,7 @@ export interface FileRoutesById {
   '/portal/payments': typeof PortalPaymentsRoute
   '/portal/performance': typeof PortalPerformanceRoute
   '/portal/profile': typeof PortalProfileRoute
+  '/portal/todo': typeof PortalTodoRoute
   '/admin/': typeof AdminIndexRoute
   '/portal/': typeof PortalIndexRoute
   '/admin/forms/$formId': typeof AdminFormsFormIdRoute
@@ -582,6 +591,7 @@ export interface FileRouteTypes {
     | '/portal/payments'
     | '/portal/performance'
     | '/portal/profile'
+    | '/portal/todo'
     | '/admin/'
     | '/portal/'
     | '/admin/forms/$formId'
@@ -639,6 +649,7 @@ export interface FileRouteTypes {
     | '/portal/payments'
     | '/portal/performance'
     | '/portal/profile'
+    | '/portal/todo'
     | '/admin'
     | '/portal'
     | '/admin/forms/$formId'
@@ -698,6 +709,7 @@ export interface FileRouteTypes {
     | '/portal/payments'
     | '/portal/performance'
     | '/portal/profile'
+    | '/portal/todo'
     | '/admin/'
     | '/portal/'
     | '/admin/forms/$formId'
@@ -1091,6 +1103,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalProfileRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/portal/todo': {
+      id: '/portal/todo'
+      path: '/todo'
+      fullPath: '/portal/todo'
+      preLoaderRoute: typeof PortalTodoRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/admin/forms/': {
       id: '/admin/forms/'
       path: '/forms'
@@ -1214,6 +1233,7 @@ interface PortalRouteChildren {
   PortalPaymentsRoute: typeof PortalPaymentsRoute
   PortalPerformanceRoute: typeof PortalPerformanceRoute
   PortalProfileRoute: typeof PortalProfileRoute
+  PortalTodoRoute: typeof PortalTodoRoute
   PortalIndexRoute: typeof PortalIndexRoute
 }
 
@@ -1224,6 +1244,7 @@ const PortalRouteChildren: PortalRouteChildren = {
   PortalPaymentsRoute: PortalPaymentsRoute,
   PortalPerformanceRoute: PortalPerformanceRoute,
   PortalProfileRoute: PortalProfileRoute,
+  PortalTodoRoute: PortalTodoRoute,
   PortalIndexRoute: PortalIndexRoute,
 }
 

@@ -9,7 +9,7 @@ import {
   User,
   UsersRound,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { Badge, FormDialog, TextAreaField } from "@/components/admin/ui";
@@ -220,9 +220,9 @@ export function DoneTasksCard() {
   );
 }
 
-/** The player's own work, on their player page. */
-export function MyWorkToDo({ playerId, readOnly }: { playerId: string | null; readOnly: boolean }) {
-  const { data } = useQuery({
+/** Tasks given to one player, newest first (the database checks who may ask). */
+export function useMyTasks(playerId: string | null) {
+  return useQuery({
     queryKey: ["my-work-tasks", playerId],
     enabled: !!playerId,
     queryFn: async () =>
@@ -230,41 +230,166 @@ export function MyWorkToDo({ playerId, readOnly }: { playerId: string | null; re
         await supabase.rpc("player_work_tasks", { p_player_id: playerId! }),
       ) as unknown as PlayerWorkTask[],
   });
-  if (!data?.length) return null;
-  const active = data.filter((t) => t.status === "open" || t.status === "done");
-  const closed = data.filter((t) => t.status === "received" || t.status === "finished");
+}
+
+const isActive = (t: { status: TaskStatus }) => t.status === "open" || t.status === "done";
+
+type MyFilter = "active" | "completed" | "all";
+const myFilters: [MyFilter, string][] = [
+  ["active", "Open"],
+  ["completed", "Completed"],
+  ["all", "All history"],
+];
+
+/** Everything given to the player: open work and the full history. */
+export function MyWorkToDo({
+  playerId,
+  readOnly,
+  heading = true,
+}: {
+  playerId: string | null;
+  readOnly: boolean;
+  heading?: boolean;
+}) {
+  const { data, isPending, error } = useMyTasks(playerId);
+  const [filter, setFilter] = useState<MyFilter>("active");
+  const tasks = data ?? [];
+  const counts: Record<MyFilter, number> = {
+    active: tasks.filter(isActive).length,
+    completed: tasks.filter((t) => !isActive(t)).length,
+    all: tasks.length,
+  };
+  const shown = tasks.filter((t) =>
+    filter === "all" ? true : filter === "active" ? isActive(t) : !isActive(t),
+  );
 
   return (
-    <section className="mt-10" aria-labelledby="work-to-do-title">
-      <h3 id="work-to-do-title" className="flex items-center gap-2 text-2xl text-navy">
-        <ListTodo className="size-6 text-primary" aria-hidden /> Work to do
-      </h3>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Work the club has asked you to do. Mark it done when it's finished and add a note for the
-        board.
-      </p>
-      {active.length === 0 ? (
-        <p className="mt-4 rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-          Nothing open right now. Thank you!
+    <section aria-labelledby="work-to-do-title">
+      {heading && (
+        <>
+          <h2 id="work-to-do-title" className="flex items-center gap-2 text-3xl text-navy">
+            <ListTodo className="size-7 text-primary" aria-hidden /> To do
+          </h2>
+          <p className="mt-1 text-muted-foreground">
+            Work the club has asked you to do, and everything you've done before. Mark it done when
+            it's finished and add a note for the board.
+          </p>
+        </>
+      )}
+      {!playerId ? (
+        <p className="mt-4 text-sm text-muted-foreground">
+          This account isn't linked to a player, so no work can be given to it.
+        </p>
+      ) : isPending ? (
+        <p className="mt-4 text-sm text-muted-foreground">Loading…</p>
+      ) : error ? (
+        <p role="alert" className="mt-4 text-sm text-ball">
+          Couldn't load your work: {error.message}
         </p>
       ) : (
-        <ul className="mt-4 grid gap-4 md:grid-cols-2">
+        <>
+          <div className="mt-5 inline-flex flex-wrap gap-1 rounded-lg border border-border bg-card p-1">
+            {myFilters.map(([f, label]) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setFilter(f)}
+                className={cn(
+                  "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                  filter === f ? "bg-navy text-white" : "text-muted-foreground hover:text-navy",
+                )}
+              >
+                {label}
+                <span className="ml-1 opacity-70">({counts[f]})</span>
+              </button>
+            ))}
+          </div>
+          {shown.length === 0 ? (
+            <p className="mt-4 rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+              {filter === "active"
+                ? "Nothing open right now. Thank you!"
+                : filter === "completed"
+                  ? "Nothing completed yet."
+                  : "No work has been given to you yet."}
+            </p>
+          ) : (
+            <ul className="mt-4 grid gap-4 md:grid-cols-2">
+              {shown.map((t) => (
+                <TaskCard
+                  key={t.id}
+                  task={t}
+                  playerId={playerId}
+                  readOnly={readOnly || !isActive(t)}
+                />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Short card of open work given to this person, for a home page or the dashboard. */
+export function AssignedToMeCard({
+  playerId,
+  readOnly = false,
+  allLink,
+}: {
+  playerId: string | null;
+  readOnly?: boolean;
+  allLink: ReactNode;
+}) {
+  const { data } = useMyTasks(playerId);
+  const active = (data ?? []).filter(isActive);
+  if (!playerId || !data) return null;
+
+  return (
+    <section
+      aria-labelledby="assigned-to-me-title"
+      className="mt-6 rounded-xl border border-t-4 border-border border-t-gold bg-card p-5 shadow-sm"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h2
+          id="assigned-to-me-title"
+          className="flex items-center gap-2 font-display text-lg font-bold text-navy"
+        >
+          <ListTodo className="size-5 text-primary" aria-hidden /> Assigned to you
+          {active.length > 0 && (
+            <span className="rounded-full bg-gold px-2 py-0.5 text-xs font-bold text-navy">
+              {active.length}
+            </span>
+          )}
+        </h2>
+        {allLink}
+      </div>
+      {active.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">Nothing open for you right now.</p>
+      ) : (
+        <ul className="mt-4 space-y-3">
           {active.map((t) => (
-            <TaskCard key={t.id} task={t} playerId={playerId} readOnly={readOnly} />
+            <li
+              key={t.id}
+              className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border bg-secondary/50 px-4 py-3"
+            >
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-center gap-2 font-semibold text-navy">
+                  {t.title} <TaskTypeBadge group={t.is_group} />
+                  <TaskStatusBadge status={t.status} />
+                </p>
+                {t.description && (
+                  <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">
+                    {t.description}
+                  </p>
+                )}
+                <p className="mt-1 text-sm">
+                  <DueText task={t} />
+                </p>
+              </div>
+              {!readOnly && <CompleteButton task={t} />}
+            </li>
           ))}
         </ul>
-      )}
-      {closed.length > 0 && (
-        <details className="mt-4">
-          <summary className="cursor-pointer text-sm font-semibold text-navy">
-            Completed ({closed.length})
-          </summary>
-          <ul className="mt-3 grid gap-4 md:grid-cols-2">
-            {closed.map((t) => (
-              <TaskCard key={t.id} task={t} playerId={playerId} readOnly />
-            ))}
-          </ul>
-        </details>
       )}
     </section>
   );
@@ -305,8 +430,10 @@ function TaskCard({
       {t.description && (
         <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap">{t.description}</p>
       )}
-      <p className="mt-2 text-sm">
+      <p className="mt-2 flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+        <span>Given {formatDate(t.created_at.slice(0, 10))}</span>
         <DueText task={t} />
+        {t.done_at && !isActive(t) && <span>Done {formatDate(t.done_at.slice(0, 10))}</span>}
       </p>
       {t.done_note && (
         <p className="mt-2 rounded-md bg-secondary/60 px-3 py-2 text-sm whitespace-pre-wrap">

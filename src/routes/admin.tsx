@@ -108,7 +108,7 @@ type NavItem = {
   to: string;
   label: string;
   icon: typeof Users;
-  access: Module | "super" | "all";
+  access: Module | "super" | "all" | "tasks_or_mine";
   group: "Overview" | "People" | "Money" | "Website" | "Settings";
 };
 const nav = [
@@ -160,7 +160,7 @@ const nav = [
     to: "/admin/tasks",
     label: "Work to do",
     icon: ListTodo,
-    access: "tasks",
+    access: "tasks_or_mine",
     group: "People",
   },
   {
@@ -298,6 +298,8 @@ const nav = [
 
 function canSee(account: Account, access: NavItem["access"]) {
   if (access === "all") return true;
+  // Anyone linked to a player sees their own work there; task admins see everyone's.
+  if (access === "tasks_or_mine") return canUse(account, "tasks") || !!account.playerId;
   if (access === "super") return isSuperAdmin(account);
   return canUse(account, access);
 }
@@ -568,11 +570,12 @@ function usePendingCounts(account: Account) {
   const claims = canUse(account, "expense_claims");
   const inbox = canUse(account, "inbox");
   const tasks = canUse(account, "tasks");
+  const playerId = account.playerId;
   return useQuery({
-    queryKey: ["pending-counts", registrations, claims, inbox, tasks],
+    queryKey: ["pending-counts", registrations, claims, inbox, tasks, playerId],
     refetchInterval: 60 * 1000,
     queryFn: async () => {
-      const [r, c, m, t] = await Promise.all([
+      const [r, c, m, t, mine] = await Promise.all([
         registrations
           ? supabase
               .from("players")
@@ -597,12 +600,15 @@ function usePendingCounts(account: Account) {
               .select("id", { count: "exact", head: true })
               .eq("status", "done")
           : null,
+        playerId ? supabase.rpc("player_work_tasks", { p_player_id: playerId }) : null,
       ]);
       const counts: Record<string, number> = {};
       if (r?.count) counts["/admin/registrations"] = r.count;
       if (c?.count) counts["/admin/claims"] = c.count;
       if (m?.count) counts["/admin/inbox"] = m.count;
-      if (t?.count) counts["/admin/tasks"] = t.count;
+      // Work waiting for review plus work given to me that I haven't done yet.
+      const myOpen = (mine?.data ?? []).filter((x) => x.status === "open").length;
+      if ((t?.count ?? 0) + myOpen) counts["/admin/tasks"] = (t?.count ?? 0) + myOpen;
       return counts;
     },
   });

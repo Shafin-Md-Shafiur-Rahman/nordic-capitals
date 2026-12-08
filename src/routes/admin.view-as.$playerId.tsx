@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Eye,
   Home,
+  ListTodo,
   Receipt,
   UserRound,
   Wallet,
@@ -22,6 +23,7 @@ import { PlayerPerformance } from "@/components/performance";
 import { PortalExpenses } from "@/routes/portal.expenses";
 import { PortalHome } from "@/routes/portal.index";
 import { MatchesPage } from "@/routes/portal.matches";
+import { TodoPage } from "@/routes/portal.todo";
 import { PaymentsPage } from "@/routes/portal.payments";
 import { ProfilePage } from "@/routes/portal.profile";
 
@@ -38,6 +40,7 @@ export const Route = createFileRoute("/admin/view-as/$playerId")({
 const tabs = [
   { key: "home", label: "Home", icon: Home },
   { key: "matches", label: "Matches", icon: CalendarDays },
+  { key: "todo", label: "To do", icon: ListTodo },
   { key: "performance", label: "Performance", icon: BarChart3 },
   { key: "profile", label: "Profile", icon: UserRound },
   { key: "payments", label: "Payments", icon: Wallet },
@@ -126,6 +129,7 @@ function ViewAsPlayer() {
         <PortalSubjectProvider value={{ playerId, userId: null, readOnly: true, can: () => true }}>
           {tab === "home" && <PortalHome />}
           {tab === "matches" && <MatchesPage />}
+          {tab === "todo" && <TodoPage />}
           {tab === "performance" && <PlayerPerformance playerId={playerId} />}
           {tab === "profile" && <ProfilePage />}
           {tab === "payments" && <PaymentsPage />}
