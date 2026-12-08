@@ -7,7 +7,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { checkImage, IMAGE_TYPES } from "@/lib/players";
+import { checkImage, IMAGE_TYPES, squadPhotoUrl } from "@/lib/players";
 
 export const SITE_MEDIA_BUCKET = "site-media";
 
@@ -18,7 +18,7 @@ export function siteMediaUrl(path: string | null | undefined) {
 
 /** Uploads a management photo or partner logo and returns its path. */
 export async function uploadSiteMedia(
-  folder: "management" | "partners" | "sponsors" | "home" | "news" | "forms",
+  folder: "management" | "partners" | "sponsors" | "home" | "news" | "forms" | "speeches",
   file: File,
 ) {
   const problem = checkImage(file);
@@ -72,6 +72,59 @@ export function achievementYears(list: Achievement[], activeSeason?: number) {
 export type NewsPost = Tables<"news_posts">;
 export type HomePicture = Tables<"home_pictures">;
 export type MenuLink = Tables<"site_menu_links">;
+export type PublicSpeech = Tables<"public_speeches">;
+
+export const speechesQuery = queryOptions({
+  queryKey: ["site", "speeches"],
+  staleTime: 60 * 1000,
+  queryFn: () =>
+    list<PublicSpeech>("speeches", () =>
+      supabase.from("public_speeches").select("*").order("slot"),
+    ),
+});
+
+/** The President in Management: the first member whose role is "President". */
+export function findPresident(members: ManagementMember[]) {
+  return members.find((m) => m.role.trim().toLowerCase() === "president") ?? null;
+}
+
+/** A speech as shown on the home page. */
+export type ShownSpeech = {
+  slot: number;
+  name: string;
+  designation: string;
+  speech: string;
+  photoUrl: string | null;
+};
+
+/**
+ * The home page speeches: slot 1 is always the President; slots 2-4 show the
+ * member chosen for them. A slot without a person or a speech is left out.
+ */
+export function homeSpeeches(speeches: PublicSpeech[], members: ManagementMember[]) {
+  const byId = new Map(members.map((m) => [m.id, m]));
+  const president = findPresident(members);
+  const shown = speeches
+    .map((s): ShownSpeech | null => {
+      const member = s.slot === 1 ? president : byId.get(s.management_member_id ?? "");
+      if (!member || !s.speech?.trim()) return null;
+      return {
+        slot: s.slot,
+        name: member.name,
+        designation: s.designation?.trim() || member.role,
+        speech: s.speech.trim(),
+        photoUrl:
+          siteMediaUrl(s.photo_path) ??
+          siteMediaUrl(member.photo_path) ??
+          squadPhotoUrl(member.player_photo_path),
+      };
+    })
+    .filter((s): s is ShownSpeech => s !== null);
+  return {
+    president: shown.find((s) => s.slot === 1) ?? null,
+    others: shown.filter((s) => s.slot !== 1),
+  };
+}
 
 export const achievementsQuery = queryOptions({
   queryKey: ["site", "achievements"],

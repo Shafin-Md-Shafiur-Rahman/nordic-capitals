@@ -1831,6 +1831,42 @@ export type Database = {
         };
         Relationships: [];
       };
+      public_speeches: {
+        Row: {
+          designation: string | null;
+          management_member_id: string | null;
+          photo_path: string | null;
+          slot: number;
+          speech: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          designation?: string | null;
+          management_member_id?: string | null;
+          photo_path?: string | null;
+          slot: number;
+          speech?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          designation?: string | null;
+          management_member_id?: string | null;
+          photo_path?: string | null;
+          slot?: number;
+          speech?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "public_speeches_management_member_id_fkey";
+            columns: ["management_member_id"];
+            isOneToOne: false;
+            referencedRelation: "management_members";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       public_squad: {
         Row: {
           display_name: string;
