@@ -62,6 +62,7 @@ import {
   type Tournament,
   type ParsedFiles,
 } from "@/lib/performance";
+import { parseCricClubs, type CricClubsMatch } from "@/lib/cricclubs";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/performance")({
@@ -91,7 +92,7 @@ function PerformancePage() {
     <div className="max-w-5xl">
       <PageHeader
         title="Performance"
-        description={`Match stats for ${OUR_TEAM} players from CricHeroes. Download the batting, bowling and fielding leaderboard CSVs for a match and import them here; players see their own stats on their player page.`}
+        description={`Match stats for ${OUR_TEAM} players from CricHeroes or CricClubs. Import the CricHeroes batting, bowling and fielding leaderboard CSVs, or a CricClubs scorecard CSV, for a match; players see their own stats on their player page.`}
         actions={
           tab !== "import" && (
             <Button onClick={() => setTab("import")}>
@@ -589,13 +590,25 @@ function ImportMatch({ onSaved }: { onSaved: (id: string) => void }) {
 
   async function addFiles(list: FileList | null) {
     if (!list) return;
-    const next: ParsedFiles = { ...files };
-    const names = { ...fileNames };
+    let next: ParsedFiles = { ...files };
+    let names = { ...fileNames };
+    let scorecard: CricClubsMatch | null = null;
     for (const file of Array.from(list)) {
-      const rows = parseCsv(await file.text());
+      const text = await file.text();
+      // A CricClubs scorecard holds the whole match, so it replaces any other files.
+      const cc = parseCricClubs(text);
+      if (cc) {
+        scorecard = cc;
+        next = cc.files;
+        names = { batting: file.name, bowling: file.name, fielding: file.name };
+        continue;
+      }
+      const rows = parseCsv(text);
       const kind = csvKind(rows);
       if (!kind) {
-        toast.error(`${file.name} doesn't look like a CricHeroes leaderboard CSV.`);
+        toast.error(
+          `${file.name} doesn't look like a CricHeroes leaderboard CSV or a CricClubs scorecard.`,
+        );
         continue;
       }
       next[kind] = rows;
@@ -610,7 +623,51 @@ function ImportMatch({ onSaved }: { onSaved: (id: string) => void }) {
       all.find((t) => /nordic/i.test(t.name))?.id ||
       "";
     setTeamId(team);
-    if (team) prepare(next, team);
+    if (!team) return;
+    prepare(next, team);
+    if (scorecard) applyScorecard(scorecard, team);
+  }
+
+  /** Fills the match details from a CricClubs scorecard: exact totals, date and result. */
+  function applyScorecard(m: CricClubsMatch, team: string) {
+    const opponent = m.teams.find((t) => t !== team) ?? "";
+    const us = m.totals[team];
+    const them = m.totals[opponent];
+    const result: MatchResult = m.result.noResult
+      ? "no_result"
+      : m.result.tied
+        ? "tied"
+        : m.result.winner === team
+          ? "won"
+          : m.result.winner
+            ? "lost"
+            : "unknown";
+    const margin = m.result.margin.toLowerCase();
+    const text =
+      (result === "won" ? `Won by ${margin}` : result === "lost" ? `Lost by ${margin}` : "") +
+      (m.stage ? `${result === "won" || result === "lost" ? " " : ""}(${m.stage})` : "");
+    setD((prev) =>
+      prev
+        ? {
+            ...prev,
+            tournament: m.tournament || prev.tournament,
+            match_date: m.date ?? prev.match_date,
+            opponent,
+            ...(us && {
+              our_runs: String(us.runs),
+              our_wickets: String(us.wickets),
+              our_overs: ballsToOvers(us.balls),
+            }),
+            ...(them && {
+              opp_runs: String(them.runs),
+              opp_wickets: String(them.wickets),
+              opp_overs: ballsToOvers(them.balls),
+            }),
+            result,
+            result_text: text.trim() || prev.result_text,
+          }
+        : prev,
+    );
   }
 
   function reset() {
@@ -664,10 +721,11 @@ function ImportMatch({ onSaved }: { onSaved: (id: string) => void }) {
         <div className="h-1 bg-gold" aria-hidden />
         <div className="space-y-4 p-5">
           <div>
-            <h2 className="text-lg font-semibold text-navy">1. Choose the three CSV files</h2>
+            <h2 className="text-lg font-semibold text-navy">1. Choose the CSV files</h2>
             <p className="text-sm text-muted-foreground">
-              In CricHeroes, open the match, then Leaderboard, and download Batting, Bowling and
-              Fielding. You can choose all three at once.
+              <strong>CricHeroes:</strong> open the match, then Leaderboard, and download Batting,
+              Bowling and Fielding. You can choose all three at once. <strong>CricClubs:</strong>{" "}
+              open the match scorecard and download it as CSV (one file with both innings).
             </p>
           </div>
           <label className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-input bg-muted/40 px-4 py-6 text-center hover:bg-muted">
