@@ -35,7 +35,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { callFunction, describeError, formatMoney, formatReference, unwrap } from "@/lib/admin";
+import { callFunction, describeError, formatReference, unwrap } from "@/lib/admin";
 import { downloadTableExcel, downloadTablePdf, type ExportTable } from "@/lib/table-export";
 
 export const Route = createFileRoute("/admin/players/")({
@@ -49,36 +49,18 @@ export const Route = createFileRoute("/admin/players/")({
 function usePlayers() {
   return useQuery({
     queryKey: ["players"],
-    queryFn: async () => {
-      // The list never loads the SSN.
-      const [players, balances] = await Promise.all([
-        supabase
+    // The list never loads the SSN.
+    queryFn: async () =>
+      unwrap(
+        await supabase
           .from("players")
           .select(
-            "id, reference_number, first_name, last_name, email, phone, suomi_sports_id, is_active, user_id, subscription_members(subscriptions(name, amount, status))",
+            "id, reference_number, first_name, last_name, email, phone, suomi_sports_id, jersey_number, is_active, user_id",
           )
           .eq("status", "approved")
           .order("last_name")
           .order("first_name"),
-        supabase.from("player_balances").select("player_id, owes"),
-      ]);
-      const owes = new Map(unwrap(balances).map((b) => [b.player_id, Number(b.owes ?? 0)]));
-      return unwrap(players).map(({ subscription_members, ...p }) => {
-        // A player is on one plan at most; paused or ended plans aren't charged.
-        // One plan per player, so this comes back as a single row (or null).
-        const membership = Array.isArray(subscription_members)
-          ? subscription_members[0]
-          : subscription_members;
-        const plan = membership?.subscriptions ?? null;
-        return {
-          ...p,
-          owes: owes.get(p.id) ?? 0,
-          planName: plan?.name ?? null,
-          planStatus: plan?.status ?? null,
-          monthly: plan && plan.status === "active" ? Number(plan.amount) : 0,
-        };
-      });
-    },
+      ),
   });
 }
 
@@ -97,15 +79,15 @@ function PlayersPage() {
       !q ||
       `${p.first_name} ${p.last_name}`.toLowerCase().includes(q) ||
       p.reference_number.includes(q.replace(/\s/g, "")) ||
-      (p.phone ?? "").replace(/\s/g, "").includes(q.replace(/\s/g, "")),
+      (p.phone ?? "").replace(/\s/g, "").includes(q.replace(/\s/g, "")) ||
+      (p.suomi_sports_id ?? "").toLowerCase().includes(q) ||
+      String(p.jersey_number ?? "") === q.replace(/^#/, ""),
   );
   const selection = useSelection(visible.map((p) => p.id));
   const chosen = visible.filter((p) => selection.has(p.id));
 
-  const monthlyTotal = active.reduce((sum, p) => sum + p.monthly, 0);
-  const owedTotal = active.reduce((sum, p) => sum + Math.max(p.owes, 0), 0);
-  const owingCount = active.filter((p) => p.owes > 0).length;
-  const noPlan = active.filter((p) => !p.planName).length;
+  const withJersey = active.filter((p) => p.jersey_number != null).length;
+  const withSuomi = active.filter((p) => p.suomi_sports_id).length;
 
   async function download(format: "pdf" | "excel") {
     const list = chosen.length > 0 ? chosen : visible;
@@ -119,14 +101,15 @@ function PlayersPage() {
     const table: ExportTable = {
       title,
       summary: `${list.length} ${list.length === 1 ? "player" : "players"}`,
-      head: ["Player ID", "Player name", "Suomi ID", "Phone number"],
+      head: ["Player ID", "Player name", "Jersey", "Suomi ID", "Phone number"],
       rows: list.map((p) => [
         formatReference(p.reference_number),
         `${p.first_name} ${p.last_name}`,
+        p.jersey_number != null ? String(p.jersey_number) : "",
         p.suomi_sports_id ?? "",
         p.phone ?? "",
       ]),
-      widths: [16, 30, 16, 20],
+      widths: [16, 30, 10, 16, 20],
     };
     setDownloading(format);
     try {
@@ -145,7 +128,7 @@ function PlayersPage() {
     <div className="max-w-6xl">
       <PageHeader
         title="Players"
-        description="Every player gets a reference number for their bank payments."
+        description="Every player in the club, with their jersey number and Suomi ID. Fees and what players owe are in the Due report."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button
@@ -172,24 +155,25 @@ function PlayersPage() {
       />
 
       {data && (
-        <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid gap-3 sm:grid-cols-3">
           <Stat label="Active players" value={active.length} hint={`${inactive.length} inactive`} />
           <Stat
-            label="Monthly fees"
-            value={formatMoney(monthlyTotal)}
-            hint={noPlan ? `${noPlan} active without a plan` : "Every active player has a plan"}
+            label="Jersey numbers"
+            value={`${withJersey} of ${active.length}`}
+            hint={
+              active.length - withJersey
+                ? `${active.length - withJersey} active without a number`
+                : "Every active player has one"
+            }
           />
           <Stat
-            label="Owed to the club"
-            value={formatMoney(owedTotal)}
-            tone={owedTotal > 0 ? "bad" : "good"}
-            hint={`${owingCount} ${owingCount === 1 ? "player owes" : "players owe"}`}
-          />
-          <Stat
-            label="Paid up"
-            value={active.length - owingCount}
-            tone="good"
-            hint="Active players who owe nothing"
+            label="Suomi ID"
+            value={`${withSuomi} of ${active.length}`}
+            hint={
+              active.length - withSuomi
+                ? `${active.length - withSuomi} active without a Suomi ID`
+                : "Every active player has one"
+            }
           />
         </div>
       )}
@@ -227,7 +211,7 @@ function PlayersPage() {
           <Input
             type="search"
             aria-label="Search players"
-            placeholder="Search name, phone or reference"
+            placeholder="Search name, jersey, Suomi ID, phone"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="pl-9"
@@ -267,17 +251,17 @@ function PlayersPage() {
                 <th scope="col" className={th}>
                   Name
                 </th>
+                <th scope="col" className={`${th} text-right`}>
+                  Jersey
+                </th>
                 <th scope="col" className={th}>
-                  Reference
+                  Suomi ID
+                </th>
+                <th scope="col" className={`${th} hidden md:table-cell`}>
+                  Player ID
                 </th>
                 <th scope="col" className={`${th} hidden lg:table-cell`}>
                   Phone
-                </th>
-                <th scope="col" className={`${th} text-right`}>
-                  Monthly
-                </th>
-                <th scope="col" className={`${th} text-right`}>
-                  Owes
                 </th>
               </tr>
             </thead>
@@ -300,22 +284,20 @@ function PlayersPage() {
                       {p.last_name}, {p.first_name}
                     </Link>
                   </th>
+                  <td className={`${tdNum} font-semibold`}>
+                    {p.jersey_number != null ? (
+                      `#${p.jersey_number}`
+                    ) : (
+                      <span className="font-normal text-muted-foreground">—</span>
+                    )}
+                  </td>
                   <td className={`${td} tabular-nums whitespace-nowrap`}>
+                    {p.suomi_sports_id ?? <span className="text-muted-foreground">—</span>}
+                  </td>
+                  <td className={`${td} hidden tabular-nums whitespace-nowrap md:table-cell`}>
                     {formatReference(p.reference_number)}
                   </td>
                   <td className={`${td} hidden lg:table-cell whitespace-nowrap`}>{p.phone}</td>
-                  <td className={tdNum}>
-                    {p.planName ? (
-                      <span title={p.planName}>
-                        {p.monthly ? formatMoney(p.monthly) : `0 € (${p.planStatus})`}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">No plan</span>
-                    )}
-                  </td>
-                  <td className={`${tdNum} ${p.owes > 0 ? "font-semibold text-ball" : ""}`}>
-                    {p.owes < 0 ? `${formatMoney(-p.owes)} credit` : formatMoney(p.owes)}
-                  </td>
                 </tr>
               ))}
             </tbody>

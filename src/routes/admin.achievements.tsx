@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -14,8 +15,10 @@ import {
   PageHeader,
 } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { describeError, emptyToNull, today } from "@/lib/admin";
+import { tournamentsQuery, tournamentValues } from "@/lib/performance";
 import { achievementsQuery, type Achievement } from "@/lib/site-content";
 
 export const Route = createFileRoute("/admin/achievements")({
@@ -110,9 +113,23 @@ function AchievementDialog({ achievement }: { achievement?: Achievement }) {
       }
       onSubmit={async (form) => {
         const title = emptyToNull(form.get("title"));
-        const competition = emptyToNull(form.get("competition"));
+        let competition = emptyToNull(form.get("competition"));
+        if (form.get("competition_choice") === NEW) {
+          // A tournament that isn't in the list yet: add it there first.
+          const v = tournamentValues(
+            String(form.get("new_tournament") ?? ""),
+            String(form.get("t_start") ?? ""),
+            String(form.get("t_end") ?? ""),
+            String(form.get("t_link") ?? ""),
+          );
+          if ("error" in v) return v.error ?? null;
+          const { error: tError } = await supabase.from("cricket_tournaments").insert(v.values);
+          if (tError && tError.code !== "23505") return describeError(tError);
+          competition = v.values.name;
+          void queryClient.invalidateQueries({ queryKey: ["cricket"] });
+        }
         const achievedOn = String(form.get("achieved_on") ?? "");
-        if (!title || !competition) return "Add the placing and the competition.";
+        if (!title || !competition) return "Add the placing and choose the tournament.";
         if (!/^\d{4}-\d{2}-\d{2}$/.test(achievedOn)) return "Pick the date.";
         const values = {
           title,
@@ -158,14 +175,7 @@ function AchievementDialog({ achievement }: { achievement?: Achievement }) {
           defaultValue={achievement?.season ?? ""}
         />
       </div>
-      <Field
-        label="Competition"
-        name="competition"
-        required
-        maxLength={150}
-        placeholder="e.g. Finn-Bangla Cricket Tournament 2026"
-        defaultValue={achievement?.competition}
-      />
+      <TournamentChoice current={achievement?.competition} />
       <Field
         label="Date"
         name="achieved_on"
@@ -187,6 +197,74 @@ function AchievementDialog({ achievement }: { achievement?: Achievement }) {
         </label>
       )}
     </FormDialog>
+  );
+}
+
+const NEW = "__new";
+
+/** The tournament, picked from the tournament list, or a new one added to it. */
+function TournamentChoice({ current }: { current?: string }) {
+  const { data: tournaments = [], isPending } = useQuery(tournamentsQuery);
+  const known = !current || tournaments.some((t) => t.name === current);
+  const [choice, setChoice] = useState<string | null>(null);
+  const value =
+    choice ?? (isPending ? (current ?? "") : tournaments.length ? (current ?? "") : NEW);
+
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="a-tournament" className="text-sm font-semibold">
+        Tournament
+      </Label>
+      <select
+        id="a-tournament"
+        name="competition_choice"
+        required
+        value={value}
+        onChange={(e) => setChoice(e.target.value)}
+        className="field-control"
+      >
+        <option value="" disabled>
+          {isPending ? "Loading tournaments…" : "Choose a tournament…"}
+        </option>
+        {current && !known && (
+          <option value={current}>{current} (not in the tournament list)</option>
+        )}
+        {tournaments.map((t) => (
+          <option key={t.name} value={t.name}>
+            {t.name}
+          </option>
+        ))}
+        <option value={NEW}>+ New tournament…</option>
+      </select>
+      {value === NEW ? (
+        <div className="grid gap-3 rounded-lg border border-border bg-muted/30 p-3 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <Field
+              label="New tournament name"
+              name="new_tournament"
+              required
+              maxLength={150}
+              placeholder="e.g. Finn-Bangla Cricket Tournament 2027"
+            />
+          </div>
+          <Field label="Start date (optional)" name="t_start" type="date" />
+          <Field label="End date (optional)" name="t_end" type="date" />
+          <div className="sm:col-span-2">
+            <Field
+              label="Tournament link (optional)"
+              name="t_link"
+              type="url"
+              placeholder="https://cricheroes.com/tournament/…"
+            />
+          </div>
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            It's added to the tournament list in Performance too.
+          </p>
+        </div>
+      ) : (
+        <input type="hidden" name="competition" value={value} />
+      )}
+    </div>
   );
 }
 

@@ -19,6 +19,7 @@ import {
   th,
 } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import {
   callFunction,
@@ -101,15 +102,210 @@ function fill(template: string, values: Record<string, string>) {
 
 function ReportsPage() {
   const { data, isPending, error } = useDueList();
+  const [tab, setTab] = useState<"due" | "all">("due");
+  const tabClass = (on: boolean) =>
+    `rounded-md px-4 py-2 text-sm font-semibold transition-colors ${on ? "bg-card text-navy shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-navy"}`;
 
   return (
     <div className="max-w-6xl">
       <PageHeader
         title="Due report"
-        description={`Active players who owe the club, as of ${formatDate(today())}. "Due" is everything charged up to today minus everything paid.`}
+        description={
+          tab === "due"
+            ? `Active players who owe the club, as of ${formatDate(today())}. "Due" is everything charged up to today minus everything paid.`
+            : "Every active player's plan, monthly fee and balance."
+        }
       />
-      {isPending ? <Loading /> : error ? <LoadError error={error} /> : <DueList {...data} />}
+      <div
+        role="tablist"
+        aria-label="Due report"
+        className="mt-6 inline-flex gap-1 rounded-lg bg-muted p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "due"}
+          className={tabClass(tab === "due")}
+          onClick={() => setTab("due")}
+        >
+          Who owes
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "all"}
+          className={tabClass(tab === "all")}
+          onClick={() => setTab("all")}
+        >
+          All players' payments
+        </button>
+      </div>
+      {tab === "all" ? (
+        <PaymentsList />
+      ) : isPending ? (
+        <Loading />
+      ) : error ? (
+        <LoadError error={error} />
+      ) : (
+        <DueList {...data} />
+      )}
     </div>
+  );
+}
+
+/** Every active player with their plan, monthly fee and balance (moved from Players). */
+function usePaymentsList() {
+  return useQuery({
+    queryKey: ["due-report", "all"],
+    queryFn: async () => {
+      const [players, balances] = await Promise.all([
+        supabase
+          .from("players")
+          .select(
+            "id, reference_number, first_name, last_name, phone, subscription_members(subscriptions(name, amount, status))",
+          )
+          .eq("status", "approved")
+          .eq("is_active", true)
+          .order("last_name")
+          .order("first_name"),
+        supabase.from("player_balances").select("player_id, owes"),
+      ]);
+      const owes = new Map(unwrap(balances).map((b) => [b.player_id, Number(b.owes ?? 0)]));
+      return unwrap(players).map(({ subscription_members, ...p }) => {
+        // One plan per player, so this comes back as a single row (or null).
+        const membership = Array.isArray(subscription_members)
+          ? subscription_members[0]
+          : subscription_members;
+        const plan = membership?.subscriptions ?? null;
+        return {
+          ...p,
+          owes: owes.get(p.id) ?? 0,
+          planName: plan?.name ?? null,
+          planStatus: plan?.status ?? null,
+          monthly: plan && plan.status === "active" ? Number(plan.amount) : 0,
+        };
+      });
+    },
+  });
+}
+
+function PaymentsList() {
+  const { data, isPending, error } = usePaymentsList();
+  const [query, setQuery] = useState("");
+  if (isPending) return <Loading />;
+  if (error) return <LoadError error={error} />;
+
+  const monthlyTotal = data.reduce((sum, p) => sum + p.monthly, 0);
+  const owedTotal = data.reduce((sum, p) => sum + Math.max(p.owes, 0), 0);
+  const owingCount = data.filter((p) => p.owes > 0).length;
+  const noPlan = data.filter((p) => !p.planName).length;
+  const q = query.trim().toLowerCase();
+  const shown = data.filter(
+    (p) =>
+      !q ||
+      `${p.first_name} ${p.last_name}`.toLowerCase().includes(q) ||
+      p.reference_number.includes(q.replace(/\s/g, "")),
+  );
+
+  return (
+    <>
+      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        <Stat
+          label="Monthly fees"
+          value={formatMoney(monthlyTotal)}
+          hint={noPlan ? `${noPlan} active without a plan` : "Every active player has a plan"}
+        />
+        <Stat
+          label="Owed to the club"
+          value={formatMoney(owedTotal)}
+          tone={owedTotal > 0 ? "bad" : "good"}
+          hint={`${owingCount} ${owingCount === 1 ? "player owes" : "players owe"}`}
+        />
+        <Stat
+          label="Paid up"
+          value={data.length - owingCount}
+          tone="good"
+          hint="Active players who owe nothing"
+        />
+      </div>
+      <div className="mt-6 max-w-xs">
+        <Input
+          type="search"
+          aria-label="Search players"
+          placeholder="Search name or reference"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+      <div className="mt-4">
+        {shown.length === 0 ? (
+          <Empty>{q ? "No players match." : "No active players."}</Empty>
+        ) : (
+          <DataTable caption="Active players' payments">
+            <thead>
+              <tr>
+                <th scope="col" className={th}>
+                  Player
+                </th>
+                <th scope="col" className={th}>
+                  Reference
+                </th>
+                <th scope="col" className={`${th} hidden md:table-cell`}>
+                  Plan
+                </th>
+                <th scope="col" className={`${th} text-right`}>
+                  Monthly
+                </th>
+                <th scope="col" className={`${th} text-right`}>
+                  Balance
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((p) => (
+                <tr key={p.id}>
+                  <th scope="row" className={`${td} font-semibold`}>
+                    <Link
+                      to="/admin/players/$playerId"
+                      params={{ playerId: p.id }}
+                      className="underline decoration-border underline-offset-4 hover:decoration-accent"
+                    >
+                      {p.last_name}, {p.first_name}
+                    </Link>
+                  </th>
+                  <td className={`${td} tabular-nums whitespace-nowrap`}>
+                    {formatReference(p.reference_number)}
+                  </td>
+                  <td className={`${td} hidden md:table-cell`}>
+                    {p.planName ?? <span className="text-muted-foreground">No plan</span>}
+                  </td>
+                  <td className={tdNum}>
+                    {p.planName ? (
+                      p.monthly ? (
+                        formatMoney(p.monthly)
+                      ) : (
+                        `0 € (${p.planStatus})`
+                      )
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </td>
+                  <td
+                    className={`${tdNum} font-semibold ${p.owes > 0 ? "text-ball" : p.owes < 0 ? "text-emerald-700" : ""}`}
+                  >
+                    {p.owes > 0
+                      ? `−${formatMoney(p.owes)}`
+                      : p.owes < 0
+                        ? `+${formatMoney(-p.owes)} credit`
+                        : formatMoney(0)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        )}
+      </div>
+    </>
   );
 }
 
