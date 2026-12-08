@@ -1,6 +1,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ClipboardList, Copy, ExternalLink, Inbox, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  ClipboardList,
+  Copy,
+  ExternalLink,
+  Inbox,
+  Pencil,
+  Plus,
+  Trash2,
+  UsersRound,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -60,7 +69,12 @@ function FormsPage() {
       <PageHeader
         title="Forms"
         description="Build registration forms with a banner, title and questions: text, dates, dropdowns, tick boxes and photo or PDF uploads. Open a form to get its link, then read the responses here."
-        actions={<NewFormButton />}
+        actions={
+          <>
+            <NewSquadFormButton />
+            <NewFormButton />
+          </>
+        }
       />
       <div className="mt-8">
         {isPending ? (
@@ -254,6 +268,61 @@ function NewFormButton() {
         required
         maxLength={150}
         placeholder="e.g. Winter camp 2027"
+      />
+    </FormDialog>
+  );
+}
+
+/** A ready-made form for a team to send its squad: team name, email and the players. */
+function NewSquadFormButton() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  return (
+    <FormDialog
+      title="New squad form"
+      description="A form where a team sends its name, email and squad: each player's name, role (Player, Captain, Vice-Captain, Wicket Keeper) and jersey number. You can change it before opening it."
+      submitLabel="Create and edit"
+      trigger={
+        <Button variant="secondary">
+          <UsersRound aria-hidden /> New squad form
+        </Button>
+      }
+      onSubmit={async (data) => {
+        const title = String(data.get("title") ?? "").trim();
+        if (!title) return "Add a title.";
+        const { data: form, error } = await supabase
+          .from("forms")
+          .insert({
+            title,
+            slug: "",
+            subtitle: "Send your team's squad: player names, roles and jersey numbers.",
+            fields: [
+              { id: "team_name", type: "text", label: "Team name", required: true },
+              { id: "email", type: "email", label: "Email", required: true },
+              {
+                id: "squad",
+                type: "squad",
+                label: "Squad",
+                required: true,
+                help: "One row per player. Use “Add player” for more rows.",
+              },
+            ],
+          })
+          .select("id")
+          .single();
+        if (error) return describeError(error);
+        await queryClient.invalidateQueries({ queryKey: ["forms"] });
+        await navigate({ to: "/admin/forms/$formId", params: { formId: form.id } });
+        return null;
+      }}
+    >
+      <Field
+        label="Title"
+        name="title"
+        required
+        maxLength={150}
+        defaultValue="Squad registration"
+        placeholder="e.g. Squad for Finn-Bangla Cup 2027"
       />
     </FormDialog>
   );

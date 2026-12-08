@@ -1,4 +1,4 @@
-import { CheckCircle2, FileUp, Paperclip, X } from "lucide-react";
+import { CheckCircle2, FileUp, Paperclip, Plus, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { InlineText, StoryText } from "@/components/site/StoryText";
@@ -16,6 +16,10 @@ import {
   type ClubForm,
   type FileValue,
   type FormField,
+  MAX_SQUAD_ROWS,
+  squadRoles,
+  type SquadRole,
+  type SquadRow,
 } from "@/lib/forms";
 import { siteMediaUrl } from "@/lib/site-content";
 import { cn } from "@/lib/utils";
@@ -49,6 +53,15 @@ export function FormView({
     const data = new FormData(event.currentTarget);
     setError(null);
 
+    for (const field of fields) {
+      if (field.type !== "squad") continue;
+      const rows = readSquad(data, field.id);
+      if (field.required && !rows.length)
+        return setError(`Add at least one player to “${field.label}”.`);
+      const problem = squadProblem(rows);
+      if (problem) return setError(`${field.label}: ${problem}`);
+    }
+
     // Check every file first, so nothing is uploaded for a form that can't be sent.
     for (const field of fields) {
       if (field.type !== "file") continue;
@@ -63,10 +76,11 @@ export function FormView({
 
     setStatus("sending");
     try {
-      const answers: Record<string, string | boolean | FileValue | null> = {};
+      const answers: Record<string, string | boolean | FileValue | SquadRow[] | null> = {};
       for (const field of fields) {
         if (field.type === "heading") continue;
-        if (field.type === "checkbox") answers[field.id] = data.get(field.id) === "on";
+        if (field.type === "squad") answers[field.id] = readSquad(data, field.id);
+        else if (field.type === "checkbox") answers[field.id] = data.get(field.id) === "on";
         else if (field.type === "file") {
           const file = data.get(field.id);
           answers[field.id] =
@@ -221,6 +235,7 @@ function FieldInput({ field, preview }: { field: FormField; preview: boolean }) 
     );
 
   if (field.type === "file") return <FileInput field={field} preview={preview} />;
+  if (field.type === "squad") return <SquadInput field={field} />;
 
   const common = {
     id,
@@ -324,5 +339,140 @@ function FileInput({ field, preview }: { field: FormField; preview: boolean }) {
       />
       <Help id={`${id}-help`} text={field.help} />
     </div>
+  );
+}
+
+/** Squad rows from the form, in order; rows without a name are left out. */
+function readSquad(data: FormData, id: string): SquadRow[] {
+  const names = data.getAll(`${id}__name`);
+  const roles = data.getAll(`${id}__role`);
+  const jerseys = data.getAll(`${id}__jersey`);
+  return names.flatMap((n, i) => {
+    const name = String(n).trim();
+    if (!name) return [];
+    const role = String(roles[i] ?? "Player") as SquadRole;
+    const jersey = String(jerseys[i] ?? "").trim();
+    return [{ name, role: squadRoles.includes(role) ? role : "Player", jersey: jersey || null }];
+  });
+}
+
+/** The same checks the database makes, so people see them before sending. */
+function squadProblem(rows: SquadRow[]) {
+  if (rows.filter((r) => r.role === "Captain").length > 1) return "Choose only one captain.";
+  if (rows.filter((r) => r.role === "Vice-Captain").length > 1)
+    return "Choose only one vice-captain.";
+  const bad = rows.find((r) => r.jersey && !/^\d{1,3}$/.test(r.jersey));
+  if (bad) return `The jersey number for ${bad.name} should be a number up to 999.`;
+  const seen = new Set<string>();
+  for (const r of rows) {
+    if (!r.jersey) continue;
+    if (seen.has(r.jersey)) return `Two players have jersey number ${r.jersey}.`;
+    seen.add(r.jersey);
+  }
+  return null;
+}
+
+/** A list of players: name, role and jersey number, with rows added as needed. */
+function SquadInput({ field }: { field: FormField }) {
+  const id = `q-${field.id}`;
+  const [keys, setKeys] = useState(() => Array.from({ length: 11 }, (_, i) => i));
+  const [next, setNext] = useState(11);
+
+  return (
+    <fieldset className="space-y-2" aria-describedby={field.help ? `${id}-help` : undefined}>
+      <legend className="text-sm font-semibold">
+        {field.label || "Squad list"}
+        {field.required && (
+          <span className="ml-0.5 text-red-600" aria-hidden>
+            *
+          </span>
+        )}
+      </legend>
+      <Help id={`${id}-help`} text={field.help} />
+      <div className="overflow-x-auto rounded-xl border border-border">
+        <table className="w-full min-w-[34rem] text-left text-sm">
+          <thead className="bg-muted/70 text-xs font-semibold text-muted-foreground uppercase">
+            <tr>
+              <th className="w-10 px-3 py-2">#</th>
+              <th className="px-2 py-2">Player name</th>
+              <th className="w-44 px-2 py-2">Role</th>
+              <th className="w-24 px-2 py-2">Jersey no.</th>
+              <th className="w-10 px-2 py-2">
+                <span className="sr-only">Remove</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {keys.map((k, i) => (
+              <tr key={k} className="border-t border-border">
+                <td className="px-3 py-1.5 text-muted-foreground tabular-nums">{i + 1}</td>
+                <td className="px-2 py-1.5">
+                  <Input
+                    name={`${field.id}__name`}
+                    aria-label={`Player ${i + 1} name`}
+                    maxLength={120}
+                    autoComplete="off"
+                    className="h-9"
+                  />
+                </td>
+                <td className="px-2 py-1.5">
+                  <select
+                    name={`${field.id}__role`}
+                    aria-label={`Player ${i + 1} role`}
+                    defaultValue="Player"
+                    className="field-control h-9 px-2"
+                  >
+                    {squadRoles.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td className="px-2 py-1.5">
+                  <Input
+                    name={`${field.id}__jersey`}
+                    aria-label={`Player ${i + 1} jersey number`}
+                    inputMode="numeric"
+                    pattern="[0-9]{1,3}"
+                    maxLength={3}
+                    autoComplete="off"
+                    className="h-9"
+                  />
+                </td>
+                <td className="px-2 py-1.5">
+                  <button
+                    type="button"
+                    aria-label={`Remove player ${i + 1}`}
+                    disabled={keys.length === 1}
+                    onClick={() => setKeys((ks) => ks.filter((x) => x !== k))}
+                    className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-30"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={keys.length >= MAX_SQUAD_ROWS}
+          onClick={() => {
+            setKeys((ks) => [...ks, next]);
+            setNext((n) => n + 1);
+          }}
+        >
+          <Plus aria-hidden /> Add player
+        </Button>
+        <p className="text-xs text-muted-foreground">
+          Empty rows are skipped. One captain and one vice-captain; jersey numbers can't repeat.
+        </p>
+      </div>
+    </fieldset>
   );
 }

@@ -12,7 +12,12 @@ import {
   useSelection,
 } from "@/components/admin/bulk";
 import { callPlayerAccounts } from "@/components/admin/player-extras";
-import { PlayerFields, playerSaveError, readPlayerForm } from "@/components/admin/player-form";
+import {
+  jerseyTakenBy,
+  PlayerFields,
+  playerSaveError,
+  readPlayerForm,
+} from "@/components/admin/player-form";
 import {
   DataTable,
   Empty,
@@ -339,6 +344,8 @@ function AddPlayerButton() {
       onSubmit={async (data) => {
         const parsed = readPlayerForm(data);
         if ("error" in parsed) return parsed.error ?? null;
+        const taken = await jerseyTakenBy(parsed.values.jersey_number);
+        if (taken) return taken;
         const { data: player, error } = await supabase
           .from("players")
           // The database replaces this placeholder with the next reference number.
