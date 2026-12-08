@@ -16,9 +16,8 @@ import {
   type ClubForm,
   type FileValue,
   type FormField,
-  MAX_SQUAD_ROWS,
-  squadRoles,
-  type SquadRole,
+  squadMax,
+  squadRoleAt,
   type SquadRow,
 } from "@/lib/forms";
 import { siteMediaUrl } from "@/lib/site-content";
@@ -58,7 +57,7 @@ export function FormView({
       const rows = readSquad(data, field.id);
       if (field.required && !rows.length)
         return setError(`Add at least one player to “${field.label}”.`);
-      const problem = squadProblem(rows);
+      const problem = squadProblem(data, field, rows);
       if (problem) return setError(`${field.label}: ${problem}`);
     }
 
@@ -345,22 +344,23 @@ function FileInput({ field, preview }: { field: FormField; preview: boolean }) {
 /** Squad rows from the form, in order; rows without a name are left out. */
 function readSquad(data: FormData, id: string): SquadRow[] {
   const names = data.getAll(`${id}__name`);
-  const roles = data.getAll(`${id}__role`);
+  const keepers = data.getAll(`${id}__keeper`);
   const jerseys = data.getAll(`${id}__jersey`);
-  return names.flatMap((n, i) => {
+  const rows = names.flatMap((n, i) => {
     const name = String(n).trim();
     if (!name) return [];
-    const role = String(roles[i] ?? "Player") as SquadRole;
     const jersey = String(jerseys[i] ?? "").trim();
-    return [{ name, role: squadRoles.includes(role) ? role : "Player", jersey: jersey || null }];
+    return [{ name, keeper: keepers[i] === "1", jersey: jersey || null }];
   });
+  return rows.map((r, i) => ({ ...r, role: squadRoleAt(i) }));
 }
 
 /** The same checks the database makes, so people see them before sending. */
-function squadProblem(rows: SquadRow[]) {
-  if (rows.filter((r) => r.role === "Captain").length > 1) return "Choose only one captain.";
-  if (rows.filter((r) => r.role === "Vice-Captain").length > 1)
-    return "Choose only one vice-captain.";
+function squadProblem(data: FormData, field: FormField, rows: SquadRow[]) {
+  const names = data.getAll(`${field.id}__name`).map((n) => String(n).trim());
+  if (rows.length && (!names[0] || !names[1]))
+    return "Fill in the captain (row 1) and the vice-captain (row 2).";
+  if (rows.length > squadMax(field)) return `Add at most ${squadMax(field)} players.`;
   const bad = rows.find((r) => r.jersey && !/^\d{1,3}$/.test(r.jersey));
   if (bad) return `The jersey number for ${bad.name} should be a number up to 999.`;
   const seen = new Set<string>();
@@ -372,11 +372,17 @@ function squadProblem(rows: SquadRow[]) {
   return null;
 }
 
-/** A list of players: name, role and jersey number, with rows added as needed. */
+/**
+ * A list of players. Row 1 is the captain and row 2 the vice-captain (fixed);
+ * the rest are players. Anyone can be ticked as wicket keeper.
+ */
 function SquadInput({ field }: { field: FormField }) {
   const id = `q-${field.id}`;
-  const [keys, setKeys] = useState(() => Array.from({ length: 11 }, (_, i) => i));
-  const [next, setNext] = useState(11);
+  const max = squadMax(field);
+  const start = Math.min(11, max);
+  const [keys, setKeys] = useState(() => Array.from({ length: start }, (_, i) => i));
+  const [next, setNext] = useState(start);
+  const [keepers, setKeepers] = useState<Set<number>>(new Set());
 
   return (
     <fieldset className="space-y-2" aria-describedby={field.help ? `${id}-help` : undefined}>
@@ -395,7 +401,8 @@ function SquadInput({ field }: { field: FormField }) {
             <tr>
               <th className="w-10 px-3 py-2">#</th>
               <th className="px-2 py-2">Player name</th>
-              <th className="w-44 px-2 py-2">Role</th>
+              <th className="w-32 px-2 py-2">Role</th>
+              <th className="w-28 px-2 py-2 text-center">Wicket keeper</th>
               <th className="w-24 px-2 py-2">Jersey no.</th>
               <th className="w-10 px-2 py-2">
                 <span className="sr-only">Remove</span>
@@ -403,56 +410,79 @@ function SquadInput({ field }: { field: FormField }) {
             </tr>
           </thead>
           <tbody>
-            {keys.map((k, i) => (
-              <tr key={k} className="border-t border-border">
-                <td className="px-3 py-1.5 text-muted-foreground tabular-nums">{i + 1}</td>
-                <td className="px-2 py-1.5">
-                  <Input
-                    name={`${field.id}__name`}
-                    aria-label={`Player ${i + 1} name`}
-                    maxLength={120}
-                    autoComplete="off"
-                    className="h-9"
-                  />
-                </td>
-                <td className="px-2 py-1.5">
-                  <select
-                    name={`${field.id}__role`}
-                    aria-label={`Player ${i + 1} role`}
-                    defaultValue="Player"
-                    className="field-control h-9 px-2"
-                  >
-                    {squadRoles.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td className="px-2 py-1.5">
-                  <Input
-                    name={`${field.id}__jersey`}
-                    aria-label={`Player ${i + 1} jersey number`}
-                    inputMode="numeric"
-                    pattern="[0-9]{1,3}"
-                    maxLength={3}
-                    autoComplete="off"
-                    className="h-9"
-                  />
-                </td>
-                <td className="px-2 py-1.5">
-                  <button
-                    type="button"
-                    aria-label={`Remove player ${i + 1}`}
-                    disabled={keys.length === 1}
-                    onClick={() => setKeys((ks) => ks.filter((x) => x !== k))}
-                    className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-30"
-                  >
-                    <X className="size-4" />
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {keys.map((k, i) => {
+              const role = squadRoleAt(i);
+              const leader = i < 2;
+              return (
+                <tr key={k} className={cn("border-t border-border", leader && "bg-gold/10")}>
+                  <td className="px-3 py-1.5 text-muted-foreground tabular-nums">{i + 1}</td>
+                  <td className="px-2 py-1.5">
+                    <Input
+                      name={`${field.id}__name`}
+                      aria-label={`${leader ? role : `Player ${i + 1}`} name`}
+                      placeholder={leader ? `${role}'s name` : undefined}
+                      maxLength={120}
+                      autoComplete="off"
+                      className="h-9"
+                    />
+                  </td>
+                  <td className="px-2 py-1.5">
+                    <span
+                      className={cn(
+                        "inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                        leader ? "bg-navy text-white" : "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {role}
+                    </span>
+                  </td>
+                  <td className="px-2 py-1.5 text-center">
+                    <input
+                      type="checkbox"
+                      aria-label={`Player ${i + 1} is wicket keeper`}
+                      checked={keepers.has(k)}
+                      onChange={(e) =>
+                        setKeepers((s) => {
+                          const n = new Set(s);
+                          if (e.target.checked) n.add(k);
+                          else n.delete(k);
+                          return n;
+                        })
+                      }
+                      className="size-4 accent-primary"
+                    />
+                    <input
+                      type="hidden"
+                      name={`${field.id}__keeper`}
+                      value={keepers.has(k) ? "1" : "0"}
+                    />
+                  </td>
+                  <td className="px-2 py-1.5">
+                    <Input
+                      name={`${field.id}__jersey`}
+                      aria-label={`Player ${i + 1} jersey number`}
+                      inputMode="numeric"
+                      pattern="[0-9]{1,3}"
+                      maxLength={3}
+                      autoComplete="off"
+                      className="h-9"
+                    />
+                  </td>
+                  <td className="px-2 py-1.5">
+                    {!leader && (
+                      <button
+                        type="button"
+                        aria-label={`Remove player ${i + 1}`}
+                        onClick={() => setKeys((ks) => ks.filter((x) => x !== k))}
+                        className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -461,7 +491,7 @@ function SquadInput({ field }: { field: FormField }) {
           type="button"
           variant="secondary"
           size="sm"
-          disabled={keys.length >= MAX_SQUAD_ROWS}
+          disabled={keys.length >= max}
           onClick={() => {
             setKeys((ks) => [...ks, next]);
             setNext((n) => n + 1);
@@ -470,7 +500,8 @@ function SquadInput({ field }: { field: FormField }) {
           <Plus aria-hidden /> Add player
         </Button>
         <p className="text-xs text-muted-foreground">
-          Empty rows are skipped. One captain and one vice-captain; jersey numbers can't repeat.
+          Up to {max} players. Row 1 is the captain, row 2 the vice-captain. Empty rows are skipped;
+          jersey numbers can't repeat.
         </p>
       </div>
     </fieldset>
