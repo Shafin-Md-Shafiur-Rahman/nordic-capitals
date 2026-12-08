@@ -17,6 +17,7 @@ export type Database = {
           is_best: boolean;
           notes: string | null;
           season: string | null;
+          sort_order: number;
           title: string;
           updated_at: string;
         };
@@ -29,6 +30,7 @@ export type Database = {
           is_best?: boolean;
           notes?: string | null;
           season?: string | null;
+          sort_order?: number;
           title: string;
           updated_at?: string;
         };
@@ -40,6 +42,7 @@ export type Database = {
           is_best?: boolean;
           notes?: string | null;
           season?: string | null;
+          sort_order?: number;
           title?: string;
           updated_at?: string;
         };
@@ -260,6 +263,7 @@ export type Database = {
       club_contacts: {
         Row: {
           club_facebook: string | null;
+          club_id: string | null;
           club_name: string | null;
           club_website: string | null;
           created_at: string;
@@ -277,6 +281,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           club_facebook?: string | null;
+          club_id?: string | null;
           club_name?: string | null;
           club_website?: string | null;
           created_at?: string;
@@ -293,6 +298,7 @@ export type Database = {
         };
         Update: {
           club_facebook?: string | null;
+          club_id?: string | null;
           club_name?: string | null;
           club_website?: string | null;
           created_at?: string;
@@ -307,10 +313,19 @@ export type Database = {
           whatsapp?: string | null;
           whatsapp_same_as_phone?: boolean;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "club_contacts_club_id_fkey";
+            columns: ["club_id"];
+            isOneToOne: false;
+            referencedRelation: "clubs";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       club_profile: {
         Row: {
+          active_season: number;
           banner_path: string | null;
           business_id: string | null;
           club_name: string;
@@ -327,6 +342,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          active_season?: number;
           banner_path?: string | null;
           business_id?: string | null;
           club_name?: string;
@@ -342,6 +358,7 @@ export type Database = {
           website_url?: string | null;
         };
         Update: {
+          active_season?: number;
           banner_path?: string | null;
           business_id?: string | null;
           club_name?: string;
@@ -389,6 +406,37 @@ export type Database = {
           reminder_day?: number;
           updated_at?: string;
           whatsapp_notifications_enabled?: boolean;
+        };
+        Relationships: [];
+      };
+      clubs: {
+        Row: {
+          created_at: string;
+          facebook_url: string | null;
+          id: string;
+          name: string;
+          notes: string | null;
+          updated_at: string;
+          website_url: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          facebook_url?: string | null;
+          id?: string;
+          name: string;
+          notes?: string | null;
+          updated_at?: string;
+          website_url?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          facebook_url?: string | null;
+          id?: string;
+          name?: string;
+          notes?: string | null;
+          updated_at?: string;
+          website_url?: string | null;
         };
         Relationships: [];
       };
@@ -2423,6 +2471,7 @@ export type Database = {
       };
       push_public_key: { Args: Record<PropertyKey, never>; Returns: string };
       reject_registration: { Args: { p_player_id: string }; Returns: undefined };
+      reorder_achievements: { Args: { p_ids: string[] }; Returns: undefined };
       request_work_task_rework: {
         Args: { p_note: string; p_task_id: string };
         Returns: undefined;

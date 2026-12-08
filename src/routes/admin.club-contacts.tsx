@@ -26,6 +26,7 @@ import {
   Loading,
   ModuleOnly,
   PageHeader,
+  SelectField,
   TextAreaField,
 } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,10 @@ import { describeError, emptyToNull, unwrap } from "@/lib/admin";
 import { whatsappUrl } from "@/lib/site-content";
 import { copyText } from "@/lib/utils";
 
-type ClubContact = Tables<"club_contacts">;
+type Club = Tables<"clubs">;
+type ClubContact = Tables<"club_contacts"> & {
+  clubs: Pick<Club, "name" | "facebook_url" | "website_url"> | null;
+};
 
 export const Route = createFileRoute("/admin/club-contacts")({
   component: () => (
@@ -53,10 +57,17 @@ function useContacts() {
       unwrap(
         await supabase
           .from("club_contacts")
-          .select("*")
+          .select("*, clubs(name, facebook_url, website_url)")
           .order("club_name", { nullsFirst: false })
           .order("person_name"),
       ),
+  });
+}
+
+function useClubs() {
+  return useQuery({
+    queryKey: ["club-contacts", "clubs"],
+    queryFn: async () => unwrap(await supabase.from("clubs").select("*").order("name")),
   });
 }
 
@@ -79,6 +90,48 @@ function whatsappOf(c: ClubContact) {
 }
 
 function ClubContactsPage() {
+  const [tab, setTab] = useState<"contacts" | "clubs">("contacts");
+  const clubs = useClubs();
+  const tabClass = (on: boolean) =>
+    `rounded-md px-4 py-2 text-sm font-semibold transition-colors ${on ? "bg-card text-navy shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-navy"}`;
+
+  return (
+    <div className="max-w-6xl">
+      <PageHeader
+        title="Club communication"
+        description="Other clubs, and contact details of people at clubs, leagues and venues. Only admins can see this page."
+        actions={tab === "contacts" ? <ContactDialog /> : <ClubDialog />}
+      />
+      <div
+        role="tablist"
+        aria-label="Club communication"
+        className="mt-6 inline-flex gap-1 rounded-lg bg-muted p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "contacts"}
+          className={tabClass(tab === "contacts")}
+          onClick={() => setTab("contacts")}
+        >
+          Contacts
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "clubs"}
+          className={tabClass(tab === "clubs")}
+          onClick={() => setTab("clubs")}
+        >
+          Club list{clubs.data ? ` (${clubs.data.length})` : ""}
+        </button>
+      </div>
+      {tab === "contacts" ? <ContactsTab /> : <ClubsTab />}
+    </div>
+  );
+}
+
+function ContactsTab() {
   const { data, isPending, error } = useContacts();
   const [query, setQuery] = useState("");
 
@@ -93,13 +146,7 @@ function ClubContactsPage() {
   const clubs = new Set((data ?? []).map((c) => c.club_name?.trim().toLowerCase()).filter(Boolean));
 
   return (
-    <div className="max-w-6xl">
-      <PageHeader
-        title="Club communication"
-        description="Contact details of people at other clubs, leagues and venues. Only admins can see this page."
-        actions={<ContactDialog />}
-      />
-
+    <div>
       {isPending ? (
         <Loading />
       ) : error ? (
@@ -160,6 +207,8 @@ function ClubContactsPage() {
 function ContactCard({ contact: c }: { contact: ClubContact }) {
   const queryClient = useQueryClient();
   const whatsapp = whatsappOf(c);
+  const clubFacebook = c.clubs?.facebook_url ?? c.club_facebook;
+  const clubWebsite = c.clubs?.website_url ?? c.club_website;
 
   return (
     <li className="flex flex-col rounded-xl border border-border bg-card shadow-sm">
@@ -169,7 +218,18 @@ function ContactCard({ contact: c }: { contact: ClubContact }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate font-display text-lg font-semibold text-navy">
-            {c.club_name || "No club name"}
+            {clubFacebook && (c.clubs?.name ?? c.club_name) ? (
+              <a
+                href={webUrl(clubFacebook, true)}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:underline"
+              >
+                {c.clubs?.name ?? c.club_name}
+              </a>
+            ) : (
+              c.clubs?.name || c.club_name || "No club name"
+            )}
           </p>
           {(c.person_name || c.role) && (
             <p className="flex items-center gap-1.5 text-sm">
@@ -247,11 +307,11 @@ function ContactCard({ contact: c }: { contact: ClubContact }) {
             </a>
           </Row>
         )}
-        {(c.club_facebook || c.club_website) && (
+        {(clubFacebook || clubWebsite) && (
           <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
-            {c.club_facebook && (
+            {clubFacebook && (
               <a
-                href={webUrl(c.club_facebook, true)}
+                href={webUrl(clubFacebook, true)}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs font-semibold hover:bg-secondary/70"
@@ -259,15 +319,15 @@ function ContactCard({ contact: c }: { contact: ClubContact }) {
                 <Facebook className="size-3.5" aria-hidden /> Club Facebook page
               </a>
             )}
-            {c.club_website && (
+            {clubWebsite && (
               <a
-                href={webUrl(c.club_website)}
+                href={webUrl(clubWebsite)}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs font-semibold hover:bg-secondary/70"
               >
                 <Globe className="size-3.5 shrink-0" aria-hidden />
-                <span className="truncate">{displayUrl(c.club_website)}</span>
+                <span className="truncate">{displayUrl(clubWebsite)}</span>
               </a>
             )}
           </div>
@@ -318,8 +378,12 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   );
 }
 
+const NEW_CLUB = "__new";
+
 function ContactDialog({ contact }: { contact?: ClubContact }) {
   const queryClient = useQueryClient();
+  const clubs = useClubs();
+  const [clubChoice, setClubChoice] = useState(contact?.club_id ?? "");
   const [same, setSame] = useState(contact?.whatsapp_same_as_phone ?? false);
   const [phone, setPhone] = useState(contact?.phone ?? "");
   const [whatsapp, setWhatsapp] = useState(contact?.whatsapp ?? "");
@@ -344,8 +408,25 @@ function ContactDialog({ contact }: { contact?: ClubContact }) {
       onSubmit={async (data) => {
         const email = emptyToNull(data.get("email"));
         if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return "Check the email address.";
+        let clubId = clubChoice && clubChoice !== NEW_CLUB ? clubChoice : null;
+        if (clubChoice === NEW_CLUB) {
+          const name = emptyToNull(data.get("new_club_name"));
+          if (!name) return "Add the new club's name.";
+          const { data: club, error: clubError } = await supabase
+            .from("clubs")
+            .insert({ name, facebook_url: emptyToNull(data.get("new_club_facebook")) })
+            .select("id")
+            .single();
+          if (clubError)
+            return clubError.code === "23505"
+              ? "That club is already in the club list. Choose it from the list."
+              : describeError(clubError);
+          clubId = club.id;
+        }
         const values = {
-          club_name: emptyToNull(data.get("club_name")),
+          club_id: clubId,
+          // Kept for contacts saved before the club list; a chosen club replaces it.
+          club_name: clubId ? null : contact?.club_id ? null : (contact?.club_name ?? null),
           role: emptyToNull(data.get("role")),
           person_name: emptyToNull(data.get("person_name")),
           phone: emptyToNull(phone),
@@ -353,8 +434,8 @@ function ContactDialog({ contact }: { contact?: ClubContact }) {
           whatsapp: same ? null : emptyToNull(whatsapp),
           email,
           facebook_id: emptyToNull(data.get("facebook_id")),
-          club_facebook: emptyToNull(data.get("club_facebook")),
-          club_website: emptyToNull(data.get("club_website")),
+          club_facebook: clubId ? null : (contact?.club_facebook ?? null),
+          club_website: clubId ? null : (contact?.club_website ?? null),
           notes: emptyToNull(data.get("notes")),
         };
         if (Object.entries(values).every(([k, v]) => k === "whatsapp_same_as_phone" || v === null))
@@ -365,17 +446,46 @@ function ContactDialog({ contact }: { contact?: ClubContact }) {
         if (error) return describeError(error);
         await queryClient.invalidateQueries({ queryKey: ["club-contacts"] });
         toast.success(contact ? "Saved" : "Contact added");
+        if (!contact) setClubChoice("");
         return null;
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          label="Club name"
-          name="club_name"
-          maxLength={150}
-          defaultValue={contact?.club_name ?? ""}
-          className="sm:col-span-2"
-        />
+        <div className="space-y-2 sm:col-span-2">
+          <SelectField
+            label="Club"
+            name="club_choice"
+            value={clubChoice}
+            onChange={(e) => setClubChoice(e.target.value)}
+            help="From the Club list tab. Its Facebook page and website show on the contact."
+          >
+            <option value="">
+              {contact?.club_name && !contact.club_id
+                ? `${contact.club_name} (not in the club list)`
+                : "No club"}
+            </option>
+            {(clubs.data ?? []).map((club) => (
+              <option key={club.id} value={club.id}>
+                {club.name}
+              </option>
+            ))}
+            <option value={NEW_CLUB}>+ New club…</option>
+          </SelectField>
+          {clubChoice === NEW_CLUB && (
+            <div className="grid gap-3 rounded-lg border border-border bg-muted/30 p-3 sm:grid-cols-2">
+              <Field label="New club name" name="new_club_name" required maxLength={150} />
+              <Field
+                label="Club Facebook page"
+                name="new_club_facebook"
+                maxLength={300}
+                placeholder="facebook.com/…"
+              />
+              <p className="text-xs text-muted-foreground sm:col-span-2">
+                It's added to the club list too.
+              </p>
+            </div>
+          )}
+        </div>
         <Field
           label="Person name"
           name="person_name"
@@ -432,20 +542,6 @@ function ContactDialog({ contact }: { contact?: ClubContact }) {
           maxLength={300}
           defaultValue={contact?.facebook_id ?? ""}
         />
-        <Field
-          label="Club Facebook page"
-          name="club_facebook"
-          maxLength={300}
-          placeholder="facebook.com/…"
-          defaultValue={contact?.club_facebook ?? ""}
-        />
-        <Field
-          label="Club website"
-          name="club_website"
-          maxLength={300}
-          placeholder="https://…"
-          defaultValue={contact?.club_website ?? ""}
-        />
         <TextAreaField
           label="Notes"
           name="notes"
@@ -455,6 +551,187 @@ function ContactDialog({ contact }: { contact?: ClubContact }) {
           className="sm:col-span-2"
         />
       </div>
+    </FormDialog>
+  );
+}
+
+function ClubsTab() {
+  const clubs = useClubs();
+  const contacts = useContacts();
+  const [query, setQuery] = useState("");
+  if (clubs.isPending) return <Loading />;
+  if (clubs.error) return <LoadError error={clubs.error} />;
+  const count = new Map<string, number>();
+  for (const c of contacts.data ?? [])
+    if (c.club_id) count.set(c.club_id, (count.get(c.club_id) ?? 0) + 1);
+  const q = query.trim().toLowerCase();
+  const shown = clubs.data.filter((c) => !q || c.name.toLowerCase().includes(q));
+
+  return (
+    <div>
+      <div className="mt-8 flex flex-wrap items-center gap-3">
+        <div className="relative w-full max-w-md">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <Input
+            type="search"
+            aria-label="Search clubs"
+            placeholder="Search clubs"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="h-11 pl-9"
+          />
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {clubs.data.length} {clubs.data.length === 1 ? "club" : "clubs"}
+        </p>
+      </div>
+      <div className="mt-6">
+        {clubs.data.length === 0 ? (
+          <Empty>No clubs yet. Use “Add club” to add the first one.</Empty>
+        ) : shown.length === 0 ? (
+          <Empty>No club matches “{query}”.</Empty>
+        ) : (
+          <ul className="divide-y divide-border rounded-xl border border-border bg-card shadow-sm">
+            {shown.map((club) => (
+              <ClubRow key={club.id} club={club} contacts={count.get(club.id) ?? 0} />
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ClubRow({ club, contacts }: { club: Club; contacts: number }) {
+  const queryClient = useQueryClient();
+  return (
+    <li className="flex flex-wrap items-center gap-3 p-4">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+        <Building2 className="size-5" aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        {club.facebook_url ? (
+          <a
+            href={webUrl(club.facebook_url, true)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 font-display text-lg font-semibold text-navy hover:underline"
+          >
+            {club.name}
+            <Facebook className="size-4 text-[#1877F2]" aria-label="Facebook page" />
+          </a>
+        ) : (
+          <p className="font-display text-lg font-semibold text-navy">{club.name}</p>
+        )}
+        <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+          <span>
+            {contacts} {contacts === 1 ? "contact" : "contacts"}
+          </span>
+          {!club.facebook_url && <span>No Facebook page yet</span>}
+          {club.website_url && (
+            <a
+              href={webUrl(club.website_url)}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 hover:underline"
+            >
+              <Globe className="size-3.5" aria-hidden /> {displayUrl(club.website_url)}
+            </a>
+          )}
+        </p>
+        {club.notes && (
+          <p className="mt-1 text-sm whitespace-pre-line text-muted-foreground">{club.notes}</p>
+        )}
+      </div>
+      <div className="flex shrink-0">
+        <ClubDialog club={club} />
+        <Button
+          size="sm"
+          variant="ghost"
+          className="text-destructive"
+          aria-label={`Delete ${club.name}`}
+          onClick={async () => {
+            const note = contacts
+              ? ` Its ${contacts} ${contacts === 1 ? "contact stays" : "contacts stay"}, without a club.`
+              : "";
+            if (!window.confirm(`Delete ${club.name} from the club list?${note}`)) return;
+            const { error } = await supabase.from("clubs").delete().eq("id", club.id);
+            if (error) return toast.error(describeError(error));
+            await queryClient.invalidateQueries({ queryKey: ["club-contacts"] });
+            toast.success("Deleted");
+          }}
+        >
+          <Trash2 aria-hidden />
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+function ClubDialog({ club }: { club?: Club }) {
+  const queryClient = useQueryClient();
+  return (
+    <FormDialog
+      title={club ? "Edit club" : "Add club"}
+      description="Clubs in this list are used for the club name on contacts."
+      submitLabel={club ? "Save" : "Add club"}
+      trigger={
+        club ? (
+          <Button size="sm" variant="ghost" aria-label={`Edit ${club.name}`}>
+            <Pencil aria-hidden />
+          </Button>
+        ) : (
+          <Button>
+            <Plus aria-hidden /> Add club
+          </Button>
+        )
+      }
+      onSubmit={async (data) => {
+        const name = emptyToNull(data.get("name"));
+        if (!name) return "Add the club name.";
+        const values = {
+          name,
+          facebook_url: emptyToNull(data.get("facebook_url")),
+          website_url: emptyToNull(data.get("website_url")),
+          notes: emptyToNull(data.get("notes")),
+        };
+        const { error } = club
+          ? await supabase.from("clubs").update(values).eq("id", club.id)
+          : await supabase.from("clubs").insert(values);
+        if (error)
+          return error.code === "23505"
+            ? "A club with this name is already in the list."
+            : describeError(error);
+        await queryClient.invalidateQueries({ queryKey: ["club-contacts"] });
+        toast.success(club ? "Saved" : "Club added");
+        return null;
+      }}
+    >
+      <Field label="Club name" name="name" required maxLength={150} defaultValue={club?.name} />
+      <Field
+        label="Facebook page"
+        name="facebook_url"
+        maxLength={300}
+        placeholder="facebook.com/…"
+        defaultValue={club?.facebook_url ?? ""}
+      />
+      <Field
+        label="Website (optional)"
+        name="website_url"
+        maxLength={300}
+        placeholder="https://…"
+        defaultValue={club?.website_url ?? ""}
+      />
+      <TextAreaField
+        label="Notes (optional)"
+        name="notes"
+        rows={3}
+        maxLength={2000}
+        defaultValue={club?.notes ?? ""}
+      />
     </FormDialog>
   );
 }
