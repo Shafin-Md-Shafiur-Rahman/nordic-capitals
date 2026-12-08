@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Medal, Quote, Trophy } from "lucide-react";
 
+import { FacebookPosts } from "@/components/site/FacebookPosts";
 import { HomeHero } from "@/components/site/HomeHero";
 import { Initials } from "@/components/site/Initials";
 import { PartnerList } from "@/components/site/PartnerList";
@@ -198,6 +199,8 @@ function Index() {
           ))}
         </ol>
       </section>
+
+      <FacebookPosts pageUrl={clubContact(profile).facebookUrl} />
 
       {leaders.length > 0 && (
         <section className="mx-auto max-w-6xl px-4 pt-24">
