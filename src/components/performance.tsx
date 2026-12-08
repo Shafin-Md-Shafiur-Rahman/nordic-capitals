@@ -20,6 +20,9 @@ import {
   type PlayerStat,
   type Totals,
 } from "@/lib/performance";
+import { Initials } from "@/components/site/Initials";
+import { leadershipLabels, playingRoleLabels, squadPhotoUrl } from "@/lib/players";
+import { myPlayerQuery } from "@/lib/portal";
 import { cn } from "@/lib/utils";
 
 export function ResultBadge({ match }: { match: CricketMatch }) {
@@ -57,14 +60,26 @@ function NameCell({
   s,
   names,
   highlight,
+  onOpen,
 }: {
   s: PlayerStat;
   names: Map<string, string>;
   highlight?: string | null;
+  onOpen?: (playerId: string) => void;
 }) {
   return (
     <td className={cn(td, highlight && s.player_id === highlight && "font-semibold text-navy")}>
-      {nameOf(s, names)}
+      {onOpen && s.player_id ? (
+        <button
+          type="button"
+          onClick={() => onOpen(s.player_id!)}
+          className="text-left font-medium text-navy underline-offset-2 hover:underline"
+        >
+          {nameOf(s, names)}
+        </button>
+      ) : (
+        nameOf(s, names)
+      )}
       {s.is_captain && <span className="ml-1 text-xs text-muted-foreground">(c)</span>}
       {s.is_keeper && <span className="ml-1 text-xs text-muted-foreground">(wk)</span>}
       {!s.player_id && <span className="ml-1.5 text-xs text-muted-foreground">guest</span>}
@@ -77,14 +92,18 @@ export function Scorecard({
   match,
   stats,
   onBack,
+  backLabel = "All matches",
   actions,
   highlight,
+  onOpenPlayer,
 }: {
   match: CricketMatch;
   stats: PlayerStat[];
   onBack?: () => void;
+  backLabel?: string;
   actions?: ReactNode;
   highlight?: string | null;
+  onOpenPlayer?: (playerId: string) => void;
 }) {
   const names = usePlayerNames();
   const batting = stats
@@ -114,7 +133,7 @@ export function Scorecard({
             onClick={onBack}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-navy"
           >
-            <ArrowLeft className="size-4" aria-hidden /> All matches
+            <ArrowLeft className="size-4" aria-hidden /> {backLabel}
           </button>
         )}
         {actions && <div className="ml-auto flex flex-wrap gap-2">{actions}</div>}
@@ -171,7 +190,7 @@ export function Scorecard({
             <tbody>
               {batting.map((s) => (
                 <tr key={s.id} className="group">
-                  <NameCell s={s} names={names} highlight={highlight} />
+                  <NameCell s={s} names={names} highlight={highlight} onOpen={onOpenPlayer} />
                   <td className={cn(tdNum, "font-semibold")}>
                     {s.runs}
                     {s.not_out && "*"}
@@ -210,7 +229,7 @@ export function Scorecard({
             <tbody>
               {bowling.map((s) => (
                 <tr key={s.id} className="group">
-                  <NameCell s={s} names={names} highlight={highlight} />
+                  <NameCell s={s} names={names} highlight={highlight} onOpen={onOpenPlayer} />
                   <td className={tdNum}>{ballsToOvers(s.balls_bowled)}</td>
                   <td className={tdNum}>{s.maidens}</td>
                   <td className={tdNum}>{s.runs_conceded}</td>
@@ -240,7 +259,7 @@ export function Scorecard({
             <tbody>
               {fielding.map((s) => (
                 <tr key={s.id} className="group">
-                  <NameCell s={s} names={names} highlight={highlight} />
+                  <NameCell s={s} names={names} highlight={highlight} onOpen={onOpenPlayer} />
                   <td className={tdNum}>{s.catches}</td>
                   <td className={tdNum}>{s.caught_behind}</td>
                   <td className={tdNum}>{s.run_outs}</td>
@@ -307,7 +326,7 @@ function useFiltered(tournament: string) {
 }
 
 /** Club leaderboards for batting, bowling and fielding. */
-export function Leaderboards() {
+export function Leaderboards({ onOpenPlayer }: { onOpenPlayer?: (playerId: string) => void }) {
   const [tournament, setTournament] = useState("");
   const [guests, setGuests] = useState(false);
   const names = usePlayerNames();
@@ -370,7 +389,7 @@ export function Leaderboards() {
             {batting.map((t, i) => (
               <tr key={t.key} className="group">
                 <td className={cn(td, "text-muted-foreground")}>{i + 1}</td>
-                <PlayerCell t={t} />
+                <PlayerCell t={t} onOpen={onOpenPlayer} />
                 <td className={tdNum}>{t.innings}</td>
                 <td className={cn(tdNum, "font-semibold")}>{t.runs}</td>
                 <td className={tdNum}>
@@ -406,7 +425,7 @@ export function Leaderboards() {
               {bowling.map((t, i) => (
                 <tr key={t.key} className="group">
                   <td className={cn(td, "text-muted-foreground")}>{i + 1}</td>
-                  <PlayerCell t={t} />
+                  <PlayerCell t={t} onOpen={onOpenPlayer} />
                   <td className={tdNum}>{ballsToOvers(t.ballsBowled)}</td>
                   <td className={cn(tdNum, "font-semibold")}>{t.wickets}</td>
                   <td className={tdNum}>{t.runsConceded}</td>
@@ -438,7 +457,7 @@ export function Leaderboards() {
               {fielding.map((t, i) => (
                 <tr key={t.key} className="group">
                   <td className={cn(td, "text-muted-foreground")}>{i + 1}</td>
-                  <PlayerCell t={t} />
+                  <PlayerCell t={t} onOpen={onOpenPlayer} />
                   <td className={tdNum}>{t.catches}</td>
                   <td className={tdNum}>{t.runOuts}</td>
                   <td className={tdNum}>{t.stumpings}</td>
@@ -455,17 +474,106 @@ export function Leaderboards() {
   );
 }
 
-function PlayerCell({ t }: { t: Totals }) {
+function PlayerCell({ t, onOpen }: { t: Totals; onOpen?: (playerId: string) => void }) {
   return (
     <td className={td}>
-      {t.name}
+      {onOpen && t.playerId ? (
+        <button
+          type="button"
+          onClick={() => onOpen(t.playerId!)}
+          className="text-left font-medium text-navy underline-offset-2 hover:underline"
+        >
+          {t.name}
+        </button>
+      ) : (
+        t.name
+      )}
       {!t.playerId && <span className="ml-1.5 text-xs text-muted-foreground">guest</span>}
     </td>
   );
 }
 
-/** A player's own Performance tab: totals and match by match. */
-export function PlayerPerformance({ playerId }: { playerId: string | null }) {
+/** Header card with the player's name, initials or photo, and playing role. */
+function PlayerHeader({ playerId }: { playerId: string }) {
+  const { data: p } = useQuery(myPlayerQuery(playerId));
+  if (!p) return null;
+  const name = `${p.first_name} ${p.last_name}`;
+  const photo = squadPhotoUrl(p.photo_path);
+  const details = [
+    p.leadership && leadershipLabels[p.leadership],
+    p.playing_role && playingRoleLabels[p.playing_role],
+    p.playing_style,
+  ].filter(Boolean);
+  return (
+    <div className="mb-6 flex items-center gap-5 rounded-xl bg-gradient-to-r from-[#04102e] to-navy p-6 text-white shadow-card">
+      {photo ? (
+        <img
+          src={photo}
+          alt=""
+          className="size-20 shrink-0 rounded-full object-cover ring-4 ring-white/25"
+        />
+      ) : (
+        <Initials name={name} className="size-20 bg-gold text-3xl text-navy" />
+      )}
+      <div className="min-w-0">
+        <p className="truncate font-display text-3xl font-semibold">{name}</p>
+        {details.length > 0 && <p className="truncate text-white/75">{details.join(" · ")}</p>}
+      </div>
+    </div>
+  );
+}
+
+function StatList({ title, rows }: { title: string; rows: [string, ReactNode][] }) {
+  return (
+    <section className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
+      <div className="h-1 bg-gold" aria-hidden />
+      <div className="p-5">
+        <h3 className="text-xl font-semibold text-navy">{title}</h3>
+        <dl className="mt-3">
+          {rows.map(([label, value]) => (
+            <div
+              key={label}
+              className="flex items-center justify-between gap-3 border-b border-border/70 px-1 py-2.5 last:border-b-0"
+            >
+              <dt className="text-sm">{label}</dt>
+              <dd className="text-sm font-medium tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+}
+
+function fieldingText(s: PlayerStat) {
+  const parts = [
+    s.catches && `${s.catches} ct`,
+    s.caught_behind && `${s.caught_behind} ct (wk)`,
+    s.run_outs && `${s.run_outs} RO`,
+    s.stumpings && `${s.stumpings} st`,
+  ].filter(Boolean);
+  return parts.length ? parts.join(", ") : "–";
+}
+
+function battingText(s: PlayerStat) {
+  if (!s.batted) return "DNB";
+  const boundaries = [s.fours && `${s.fours}×4`, s.sixes && `${s.sixes}×6`].filter(Boolean);
+  return `${s.runs}${s.not_out ? "*" : ""} (${s.balls_faced})${boundaries.length ? ` · ${boundaries.join(" ")}` : ""}`;
+}
+
+/**
+ * One player's performance: totals, batting and bowling details, match by match.
+ * Used on the player page, in "View as player" and from the admin leaderboards.
+ */
+export function PlayerPerformance({
+  playerId,
+  withHeader = false,
+  onBack,
+}: {
+  playerId: string | null;
+  withHeader?: boolean;
+  onBack?: () => void;
+}) {
   const [tournament, setTournament] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const names = usePlayerNames();
@@ -482,6 +590,7 @@ export function PlayerPerformance({ playerId }: { playerId: string | null }) {
         match={open}
         stats={stats.data.filter((s) => s.match_id === open.id)}
         onBack={() => setOpenId(null)}
+        backLabel="Back to performance"
         highlight={playerId}
       />
     );
@@ -496,13 +605,23 @@ export function PlayerPerformance({ playerId }: { playerId: string | null }) {
 
   return (
     <section aria-labelledby="perf-title">
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-navy"
+        >
+          <ArrowLeft className="size-4" aria-hidden /> Back to leaderboards
+        </button>
+      )}
+      {withHeader && <PlayerHeader playerId={playerId} />}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="perf-title" className="text-3xl text-navy">
             Performance
           </h2>
           <p className="mt-1 text-muted-foreground">
-            Your batting, bowling and fielding from the club's matches.
+            Batting, bowling and fielding from the club's matches.
           </p>
         </div>
         <TournamentFilter matches={matches.data} value={tournament} onChange={setTournament} />
@@ -510,30 +629,43 @@ export function PlayerPerformance({ playerId }: { playerId: string | null }) {
 
       {!t ? (
         <div className="mt-6">
-          <Empty>No match stats for you yet. They appear here once the club adds a match.</Empty>
+          <Empty>No match stats yet. They appear here once the club adds a match.</Empty>
         </div>
       ) : (
         <>
           <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4">
             <Stat label="Matches" value={t.matches} />
-            <Stat
-              label="Runs"
-              value={t.runs}
-              hint={`HS ${t.highest}${t.highestNotOut ? "*" : ""} · Avg ${fmt.avg(t.runs, t.innings - t.notOuts)} · SR ${fmt.sr(t.runs, t.ballsFaced)}`}
+            <Stat label="Runs" value={t.runs} />
+            <Stat label="Wickets" value={t.wickets} />
+            <Stat label="Catches" value={t.catches} />
+          </div>
+
+          <div className="mt-6 grid gap-4 md:grid-cols-2">
+            <StatList
+              title="Batting"
+              rows={[
+                ["Innings", t.innings],
+                ["Runs", t.runs],
+                ["Highest score", t.innings ? `${t.highest}${t.highestNotOut ? "*" : ""}` : "–"],
+                ["Average", fmt.avg(t.runs, t.innings - t.notOuts)],
+                ["Strike rate", fmt.sr(t.runs, t.ballsFaced)],
+                ["4s / 6s", `${t.fours} / ${t.sixes}`],
+                ["50s / 100s", `${t.fifties} / ${t.hundreds}`],
+                ["Not outs", t.notOuts],
+              ]}
             />
-            <Stat
-              label="Wickets"
-              value={t.wickets}
-              hint={
-                t.ballsBowled
-                  ? `Best ${t.best ? `${t.best.w}/${t.best.r}` : "–"} · Econ ${fmt.econ(t.runsConceded, t.ballsBowled)}`
-                  : "Hasn't bowled yet"
-              }
-            />
-            <Stat
-              label="Dismissals"
-              value={t.dismissals}
-              hint={`${t.catches} catches · ${t.runOuts} run outs${t.stumpings ? ` · ${t.stumpings} stumpings` : ""}`}
+            <StatList
+              title="Bowling"
+              rows={[
+                ["Overs", ballsToOvers(t.ballsBowled)],
+                ["Wickets", t.wickets],
+                ["Best", t.best ? `${t.best.w}/${t.best.r}` : "–"],
+                ["Economy", fmt.econ(t.runsConceded, t.ballsBowled)],
+                ["Average", t.wickets ? (t.runsConceded / t.wickets).toFixed(2) : "–"],
+                ["Strike rate", t.wickets ? (t.ballsBowled / t.wickets).toFixed(2) : "–"],
+                ["Maidens", t.maidens],
+                ["Run outs / stumpings", `${t.runOuts} / ${t.stumpings}`],
+              ]}
             />
           </div>
 
@@ -542,10 +674,10 @@ export function PlayerPerformance({ playerId }: { playerId: string | null }) {
               <thead>
                 <tr>
                   <th className={th}>Match</th>
-                  <th className={cn(th, "text-right")}>Batting</th>
-                  <th className={cn(th, "text-right")}>Bowling</th>
-                  <th className={cn(th, "text-right")}>Fielding</th>
                   <th className={th}>Result</th>
+                  <th className={cn(th, "text-right")}>Batting</th>
+                  <th className={cn(th, "text-right")}>Bowling (O-M-R-W)</th>
+                  <th className={cn(th, "text-right")}>Fielding</th>
                 </tr>
               </thead>
               <tbody>
@@ -563,20 +695,16 @@ export function PlayerPerformance({ playerId }: { playerId: string | null }) {
                         {formatDate(m.match_date)} · {m.tournament}
                       </span>
                     </td>
-                    <td className={tdNum}>
-                      {s.batted ? `${s.runs}${s.not_out ? "*" : ""} (${s.balls_faced})` : "DNB"}
-                    </td>
-                    <td className={tdNum}>
-                      {s.bowled
-                        ? `${s.wickets}/${s.runs_conceded} (${ballsToOvers(s.balls_bowled)})`
-                        : "–"}
-                    </td>
-                    <td className={tdNum}>
-                      {s.catches + s.caught_behind + s.run_outs + s.stumpings || "–"}
-                    </td>
                     <td className={td}>
                       <ResultBadge match={m} />
                     </td>
+                    <td className={tdNum}>{battingText(s)}</td>
+                    <td className={tdNum}>
+                      {s.bowled
+                        ? `${ballsToOvers(s.balls_bowled)}-${s.maidens}-${s.runs_conceded}-${s.wickets}`
+                        : "–"}
+                    </td>
+                    <td className={tdNum}>{fieldingText(s)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -585,7 +713,7 @@ export function PlayerPerformance({ playerId }: { playerId: string | null }) {
         </>
       )}
 
-      <TeamTopThree tournament={tournament} />
+      {!onBack && <TeamTopThree tournament={tournament} />}
     </section>
   );
 }

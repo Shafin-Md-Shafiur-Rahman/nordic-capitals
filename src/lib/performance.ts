@@ -352,6 +352,7 @@ export type Totals = {
   fours: number;
   sixes: number;
   fifties: number;
+  hundreds: number;
   ballsBowled: number;
   runsConceded: number;
   wickets: number;
@@ -384,6 +385,7 @@ export function totalsByPlayer(stats: PlayerStat[], names: Map<string, string>):
         fours: 0,
         sixes: 0,
         fifties: 0,
+        hundreds: 0,
         ballsBowled: 0,
         runsConceded: 0,
         wickets: 0,
@@ -406,7 +408,8 @@ export function totalsByPlayer(stats: PlayerStat[], names: Map<string, string>):
         t.highest = s.runs;
         t.highestNotOut = s.not_out;
       }
-      if (s.runs >= 50) t.fifties++;
+      if (s.runs >= 100) t.hundreds++;
+      else if (s.runs >= 50) t.fifties++;
     }
     t.fours += s.fours;
     t.sixes += s.sixes;
