@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { FileUp, Pencil, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, FileUp, Pencil, Trash2, Upload } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -16,7 +16,7 @@ import {
   td,
   th,
 } from "@/components/admin/ui";
-import { Leaderboards, ResultBadge, Scorecard } from "@/components/performance";
+import { Leaderboards, PlayerPerformance, ResultBadge, Scorecard } from "@/components/performance";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,6 +46,7 @@ import {
   type ImportedPlayer,
   type MatchResult,
   type MatchStatus,
+  type PlayerStat,
   type ParsedFiles,
 } from "@/lib/performance";
 import { cn } from "@/lib/utils";
@@ -70,6 +71,7 @@ const tabs: [Tab, string][] = [
 function PerformancePage() {
   const [tab, setTab] = useState<Tab>("leaders");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [playerId, setPlayerId] = useState<string | null>(null);
 
   return (
     <div className="max-w-5xl">
@@ -92,6 +94,7 @@ function PerformancePage() {
             onClick={() => {
               setTab(t);
               setOpenId(null);
+              setPlayerId(null);
             }}
             className={cn(
               "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
@@ -103,8 +106,27 @@ function PerformancePage() {
         ))}
       </div>
       <div className="mt-6">
-        {tab === "leaders" && <Leaderboards />}
-        {tab === "matches" && <MatchesTab openId={openId} setOpenId={setOpenId} />}
+        {tab === "leaders" &&
+          (playerId ? (
+            <PlayerPerformance
+              key={playerId}
+              playerId={playerId}
+              withHeader
+              onBack={() => setPlayerId(null)}
+            />
+          ) : (
+            <Leaderboards onOpenPlayer={setPlayerId} />
+          ))}
+        {tab === "matches" && (
+          <MatchesTab
+            openId={openId}
+            setOpenId={setOpenId}
+            onOpenPlayer={(id) => {
+              setPlayerId(id);
+              setTab("leaders");
+            }}
+          />
+        )}
         {tab === "import" && (
           <ImportMatch
             onSaved={(id) => {
@@ -126,9 +148,11 @@ function PerformancePage() {
 function MatchesTab({
   openId,
   setOpenId,
+  onOpenPlayer,
 }: {
   openId: string | null;
   setOpenId: (id: string | null) => void;
+  onOpenPlayer: (playerId: string) => void;
 }) {
   const queryClient = useQueryClient();
   const matches = useQuery(cricketMatchesQuery);
@@ -154,6 +178,7 @@ function MatchesTab({
         match={open}
         stats={stats.data.filter((s) => s.match_id === open.id)}
         onBack={() => setOpenId(null)}
+        onOpenPlayer={onOpenPlayer}
         actions={
           <>
             <EditMatchDialog match={open} />
@@ -408,9 +433,15 @@ function ImportMatch({ onSaved }: { onSaved: (id: string) => void }) {
   const [d, setD] = useState<Details | null>(null);
   const [choices, setChoices] = useState<Record<number, Choice>>({});
   const [saving, setSaving] = useState(false);
+  const [saveAnyway, setSaveAnyway] = useState(false);
+  const { data: savedStats } = useQuery(cricketStatsQuery);
 
   const teams = useMemo(() => teamsIn(files), [files]);
   const ours = useMemo(() => (teamId ? playersOf(files, teamId) : []), [files, teamId]);
+  const duplicate = useMemo(
+    () => findDuplicate(ours, d, matches ?? [], savedStats ?? []),
+    [ours, d, matches, savedStats],
+  );
 
   function prepare(next: ParsedFiles, team: string) {
     const all = teamsIn(next);
@@ -475,6 +506,7 @@ function ImportMatch({ onSaved }: { onSaved: (id: string) => void }) {
     setTeamId("");
     setD(null);
     setChoices({});
+    setSaveAnyway(false);
   }
 
   async function save(e: FormEvent) {
@@ -482,20 +514,8 @@ function ImportMatch({ onSaved }: { onSaved: (id: string) => void }) {
     if (!d) return;
     const row = detailsToRow(d);
     if (!row.tournament || !row.opponent) return toast.error("Add the tournament and opponent.");
-    const dup = (matches ?? []).find(
-      (m) =>
-        (row.source_reference && m.source_reference === row.source_reference) ||
-        (row.match_date &&
-          m.match_date === row.match_date &&
-          m.opponent.toLowerCase() === row.opponent.toLowerCase()),
-    );
-    if (
-      dup &&
-      !window.confirm(
-        `A match against ${dup.opponent} on ${formatDate(dup.match_date)} is already saved. Save this one too?`,
-      )
-    )
-      return;
+    if (duplicate && !saveAnyway)
+      return toast.error("This match is already saved. See the warning above.");
     setSaving(true);
     const players = ours.map((p: ImportedPlayer) => ({
       ...p,
@@ -602,6 +622,30 @@ function ImportMatch({ onSaved }: { onSaved: (id: string) => void }) {
 
       {d && teamId && (
         <>
+          {duplicate && (
+            <div
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+            >
+              <p className="flex items-center gap-2 font-semibold">
+                <AlertTriangle className="size-4" aria-hidden /> Duplicate: this match is already
+                saved
+              </p>
+              <p className="mt-1">
+                vs {duplicate.match.opponent} · {formatDate(duplicate.match.match_date)} ·{" "}
+                {duplicate.match.tournament}. {duplicate.reason}
+              </p>
+              <label className="mt-3 flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  checked={saveAnyway}
+                  onChange={(e) => setSaveAnyway(e.target.checked)}
+                />
+                It's a different match, save it anyway
+              </label>
+            </div>
+          )}
           <section className="rounded-xl border border-border bg-card p-5 shadow-card">
             <h2 className="text-lg font-semibold text-navy">2. Match details</h2>
             <p className="mb-4 text-sm text-muted-foreground">
@@ -677,7 +721,7 @@ function ImportMatch({ onSaved }: { onSaved: (id: string) => void }) {
             <Button type="button" variant="outline" onClick={reset}>
               Cancel
             </Button>
-            <Button type="submit" disabled={saving || !ours.length}>
+            <Button type="submit" disabled={saving || !ours.length || (!!duplicate && !saveAnyway)}>
               {saving ? "Saving…" : "Save match"}
             </Button>
           </div>
@@ -685,6 +729,57 @@ function ImportMatch({ onSaved }: { onSaved: (id: string) => void }) {
       )}
     </form>
   );
+}
+
+/**
+ * Finds a saved match that these files repeat: the same CricHeroes players with the
+ * same runs, balls, wickets and runs conceded, or the same link, or the same date and
+ * opponent.
+ */
+function findDuplicate(
+  ours: ImportedPlayer[],
+  d: Details | null,
+  matches: CricketMatch[],
+  stats: PlayerStat[],
+): { match: CricketMatch; reason: string } | null {
+  if (!ours.length) return null;
+  const byMatch = new Map<string, PlayerStat[]>();
+  for (const s of stats) byMatch.set(s.match_id, [...(byMatch.get(s.match_id) ?? []), s]);
+  const key = (p: {
+    source_player_id: number | null;
+    runs: number;
+    balls_faced: number;
+    balls_bowled: number;
+    runs_conceded: number;
+    wickets: number;
+  }) =>
+    [p.source_player_id, p.runs, p.balls_faced, p.balls_bowled, p.runs_conceded, p.wickets].join(
+      ":",
+    );
+  const mine = new Set(ours.map(key));
+  for (const m of matches) {
+    const saved = (byMatch.get(m.id) ?? []).filter((s) => s.source_player_id != null);
+    if (!saved.length) continue;
+    const same = saved.filter((s) =>
+      mine.has(key({ ...s, source_player_id: Number(s.source_player_id) })),
+    );
+    if (same.length === saved.length && same.length === ours.length)
+      return { match: m, reason: "Every player's runs, balls and wickets are the same." };
+  }
+  if (d) {
+    const link = d.source_reference.trim();
+    const byLink = link && matches.find((m) => m.source_reference === link);
+    if (byLink) return { match: byLink, reason: "The CricHeroes match link is the same." };
+    const byDay =
+      d.match_date &&
+      matches.find(
+        (m) =>
+          m.match_date === d.match_date &&
+          m.opponent.trim().toLowerCase() === d.opponent.trim().toLowerCase(),
+      );
+    if (byDay) return { match: byDay, reason: "The date and opponent are the same." };
+  }
+  return null;
 }
 
 function PlayerSelect({
