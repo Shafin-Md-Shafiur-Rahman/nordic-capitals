@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Eye, EyeOff, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -21,10 +22,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { describeError, emptyToNull, unwrap } from "@/lib/admin";
 import { sortByHierarchy } from "@/lib/management";
 import {
-  managementQuery,
+  adminManagementQuery,
   removeSiteMedia,
   uploadSiteMedia,
-  type ManagementMember,
+  type AdminManagementMember as ManagementMember,
 } from "@/lib/site-content";
 
 export const Route = createFileRoute("/admin/management")({
@@ -61,7 +62,7 @@ function useLinkablePlayers() {
 }
 
 function ManagementPage() {
-  const { data, isPending, error } = useQuery(managementQuery);
+  const { data, isPending, error } = useQuery(adminManagementQuery);
   const { data: players = [] } = useLinkablePlayers();
   const playerName = new Map(players.map((p) => [p.id, `${p.first_name} ${p.last_name}`]));
 
@@ -70,7 +71,12 @@ function ManagementPage() {
       <PageHeader
         title="Management"
         description="The managing board on the club page. They are listed by role, President first, then vice presidents, team leadership, managers and advisers. The Captain and Vice-captain here are linked to the squad page: change either one and the other follows."
-        actions={<MemberDialog nextOrder={(data?.length ?? 0) + 1} players={players} />}
+        actions={
+          <>
+            <SyncButton linkedCount={data?.filter((m) => m.player_id).length ?? 0} />
+            <MemberDialog nextOrder={(data?.length ?? 0) + 1} players={players} />
+          </>
+        }
       />
       <div className="mt-8">
         {isPending ? (
@@ -100,8 +106,10 @@ function ManagementPage() {
                     </p>
                   )}
                   <ContactIcons {...member} className="mt-2" />
+                  <VisibilitySwitches member={member} />
                 </div>
                 <div className="flex flex-col gap-1">
+                  {member.player_id && <SyncButton member={member} />}
                   <MemberDialog member={member} nextOrder={member.sort_order} players={players} />
                   <DeleteButton member={member} />
                 </div>
@@ -269,6 +277,131 @@ function fillFromPlayer(input: HTMLInputElement, players: LinkablePlayer[]) {
   set("email", player.email);
   set("phone", player.phone);
   set("whatsapp", player.whatsapp ?? player.phone);
+}
+
+type SyncResult = { updated: number; fields: string[] };
+
+/**
+ * Copies name, photo, email, phone and WhatsApp from linked player profiles,
+ * replacing what was typed here. With `member`, just that one person.
+ */
+function SyncButton({
+  member,
+  linkedCount = 0,
+}: {
+  member?: ManagementMember;
+  linkedCount?: number;
+}) {
+  const queryClient = useQueryClient();
+  const [pending, setPending] = useState(false);
+
+  async function sync() {
+    const who = member ? member.name : `all ${linkedCount} linked members`;
+    if (
+      !window.confirm(
+        `Update ${who} from their player profile? Name, photo, email, phone and WhatsApp typed here are replaced by what's in the profile.`,
+      )
+    )
+      return;
+    setPending(true);
+    const { data, error } = await supabase.rpc(
+      "sync_management_from_players",
+      member ? { p_member_id: member.id } : {},
+    );
+    setPending(false);
+    if (error) return toast.error(describeError(error));
+    const result = data as unknown as SyncResult;
+    await queryClient.invalidateQueries({ queryKey: ["site"] });
+    toast.success(
+      result.updated === 0
+        ? "Already up to date"
+        : `${result.updated} ${result.updated === 1 ? "member" : "members"} updated: ${result.fields.join(", ")}`,
+    );
+  }
+
+  if (member)
+    return (
+      <Button
+        size="sm"
+        variant="ghost"
+        aria-label={`Sync ${member.name} from player profile`}
+        title="Sync from player profile"
+        disabled={pending}
+        onClick={sync}
+      >
+        <RefreshCw className={pending ? "animate-spin" : undefined} aria-hidden />
+      </Button>
+    );
+  return (
+    <Button variant="secondary" disabled={pending || linkedCount === 0} onClick={sync}>
+      <RefreshCw className={pending ? "animate-spin" : undefined} aria-hidden /> Sync from player
+      profiles
+    </Button>
+  );
+}
+
+const visibilityFields = [
+  { key: "hide_photo", label: "Photo" },
+  { key: "hide_email", label: "Email" },
+  { key: "hide_phone", label: "Phone" },
+  { key: "hide_whatsapp", label: "WhatsApp" },
+  { key: "hide_facebook", label: "Facebook" },
+] as const;
+
+/** Show or hide each detail on the public club page. Saves straight away. */
+function VisibilitySwitches({ member }: { member: ManagementMember }) {
+  const queryClient = useQueryClient();
+  const hiddenCount = visibilityFields.filter((f) => member[f.key]).length;
+
+  async function toggle(key: (typeof visibilityFields)[number]["key"], label: string) {
+    const hide = !member[key];
+    const { error } = await supabase
+      .from("management_members")
+      .update({ [key]: hide } as Partial<Record<typeof key, boolean>>)
+      .eq("id", member.id);
+    if (error) return toast.error(describeError(error));
+    await queryClient.invalidateQueries({ queryKey: ["site"] });
+    toast.success(`${label} ${hide ? "hidden on" : "shown on"} the website`);
+  }
+
+  return (
+    <div className="mt-3">
+      <p className="text-xs font-semibold text-muted-foreground">
+        On the website
+        {hiddenCount > 0 && (
+          <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">
+            {hiddenCount} hidden
+          </span>
+        )}
+      </p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {visibilityFields.map(({ key, label }) => {
+          const hidden = member[key];
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => toggle(key, label)}
+              aria-pressed={!hidden}
+              title={hidden ? `${label} is hidden. Click to show it.` : `Click to hide ${label}.`}
+              className={
+                hidden
+                  ? "inline-flex items-center gap-1 rounded-full border border-border bg-secondary px-2 py-0.5 text-xs text-muted-foreground line-through"
+                  : "inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs text-emerald-800"
+              }
+            >
+              {hidden ? (
+                <EyeOff className="size-3" aria-hidden />
+              ) : (
+                <Eye className="size-3" aria-hidden />
+              )}
+              {label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 function DeleteButton({ member }: { member: ManagementMember }) {

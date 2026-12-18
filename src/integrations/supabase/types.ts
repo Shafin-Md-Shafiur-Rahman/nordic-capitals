@@ -1416,6 +1416,11 @@ export type Database = {
           created_at: string;
           email: string | null;
           facebook_url: string | null;
+          hide_email: boolean;
+          hide_facebook: boolean;
+          hide_phone: boolean;
+          hide_photo: boolean;
+          hide_whatsapp: boolean;
           id: string;
           name: string;
           phone: string | null;
@@ -1432,6 +1437,11 @@ export type Database = {
           created_at?: string;
           email?: string | null;
           facebook_url?: string | null;
+          hide_email?: boolean;
+          hide_facebook?: boolean;
+          hide_phone?: boolean;
+          hide_photo?: boolean;
+          hide_whatsapp?: boolean;
           id?: string;
           name: string;
           phone?: string | null;
@@ -1447,6 +1457,11 @@ export type Database = {
           created_at?: string;
           email?: string | null;
           facebook_url?: string | null;
+          hide_email?: boolean;
+          hide_facebook?: boolean;
+          hide_phone?: boolean;
+          hide_photo?: boolean;
+          hide_whatsapp?: boolean;
           id?: string;
           name?: string;
           phone?: string | null;
@@ -1868,6 +1883,13 @@ export type Database = {
             referencedRelation: "management_members";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "public_speeches_management_member_id_fkey";
+            columns: ["management_member_id"];
+            isOneToOne: false;
+            referencedRelation: "management_public";
+            referencedColumns: ["id"];
+          },
         ];
       };
       public_squad: {
@@ -2183,6 +2205,13 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
+            foreignKeyName: "work_task_assignees_management_member_id_fkey";
+            columns: ["management_member_id"];
+            isOneToOne: false;
+            referencedRelation: "management_public";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "work_task_assignees_player_id_fkey";
             columns: ["player_id"];
             isOneToOne: false;
@@ -2365,6 +2394,13 @@ export type Database = {
             referencedRelation: "management_members";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "work_tasks_management_member_id_fkey";
+            columns: ["management_member_id"];
+            isOneToOne: false;
+            referencedRelation: "management_public";
+            referencedColumns: ["id"];
+          },
         ];
       };
     };
@@ -2410,6 +2446,73 @@ export type Database = {
             columns: ["category_id"];
             isOneToOne: false;
             referencedRelation: "logistics_categories";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      management_public: {
+        Row: {
+          created_at: string | null;
+          email: string | null;
+          facebook_url: string | null;
+          id: string | null;
+          name: string | null;
+          phone: string | null;
+          photo_hidden: boolean | null;
+          photo_path: string | null;
+          player_id: string | null;
+          player_photo_path: string | null;
+          role: string | null;
+          sort_order: number | null;
+          updated_at: string | null;
+          whatsapp: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string | null;
+          email?: never;
+          facebook_url?: never;
+          id?: string | null;
+          name?: string | null;
+          phone?: never;
+          photo_hidden?: boolean | null;
+          photo_path?: never;
+          player_id?: string | null;
+          player_photo_path?: never;
+          role?: string | null;
+          sort_order?: number | null;
+          updated_at?: string | null;
+          whatsapp?: never;
+        };
+        Update: {
+          created_at?: string | null;
+          email?: never;
+          facebook_url?: never;
+          id?: string | null;
+          name?: string | null;
+          phone?: never;
+          photo_hidden?: boolean | null;
+          photo_path?: never;
+          player_id?: string | null;
+          player_photo_path?: never;
+          role?: string | null;
+          sort_order?: number | null;
+          updated_at?: string | null;
+          whatsapp?: never;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "management_members_player_id_fkey";
+            columns: ["player_id"];
+            isOneToOne: false;
+            referencedRelation: "player_balances";
+            referencedColumns: ["player_id"];
+          },
+          {
+            foreignKeyName: "management_members_player_id_fkey";
+            columns: ["player_id"];
+            isOneToOne: false;
+            referencedRelation: "players";
             referencedColumns: ["id"];
           },
         ];
@@ -2603,6 +2706,10 @@ export type Database = {
       submit_form: {
         Args: { p_answers: Json; p_form_id: string };
         Returns: string;
+      };
+      sync_management_from_players: {
+        Args: { p_member_id?: string };
+        Returns: Json;
       };
       upcoming_birthdays: {
         Args: { p_limit?: number };
