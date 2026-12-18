@@ -187,14 +187,14 @@ function PortalLayout() {
   );
 }
 
-/** Number of open tasks, shown on the To do tab. */
+/** Tasks not finished yet (open, done or received), shown on the To do tab. */
 function OpenTaskCount({ playerId }: { playerId: string | null }) {
   const { data } = useMyTasks(playerId);
-  const open = data?.filter((t) => t.status === "open").length ?? 0;
+  const open = data?.filter((t) => t.status !== "finished").length ?? 0;
   if (!open) return null;
   return (
     <span
-      aria-label={`${open} open`}
+      aria-label={`${open} not finished`}
       className="rounded-full bg-gold px-1.5 text-xs leading-5 font-bold text-navy"
     >
       {open}

@@ -285,6 +285,7 @@ const builtInPurposes = new Set([
   "birthday",
   "work_task_assigned",
   "work_task_rework",
+  "work_task_reminder",
   "birthday_reminder",
 ]);
 

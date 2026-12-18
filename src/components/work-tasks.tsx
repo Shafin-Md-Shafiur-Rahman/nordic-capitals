@@ -4,6 +4,7 @@ import {
   CheckCheck,
   CheckCircle2,
   ClipboardCheck,
+  BellRing,
   ListTodo,
   PackageCheck,
   RotateCcw,
@@ -199,6 +200,44 @@ export function useInvalidateTasks() {
 }
 
 /** Sends the work back to the people on it, with feedback they get by email. */
+/** Emails everyone on an open task again, as a reminder. */
+export function ReminderButton({ task }: { task: Pick<TaskBase, "id" | "title"> }) {
+  const [sending, setSending] = useState(false);
+  async function send() {
+    if (!window.confirm(`Email a reminder about "${task.title}" to everyone on it?`)) return;
+    setSending(true);
+    try {
+      const result = await callFunction<{
+        sent: number;
+        skipped: string[];
+        failed: { name: string }[];
+      }>("send-email", {
+        action: "task_reminder",
+        taskIds: [task.id],
+        siteUrl: window.location.origin,
+      });
+      const problems = [
+        result.skipped.length && `no email address for ${result.skipped.join(", ")}`,
+        result.failed.length && `not sent to ${result.failed.map((f) => f.name).join(", ")}`,
+      ].filter(Boolean);
+      if (problems.length)
+        toast.warning(`Reminder emailed to ${result.sent}; ${problems.join("; ")}.`);
+      else if (result.sent === 0)
+        toast.warning("No reminder sent: nobody on it has an email address.");
+      else toast.success(`Reminder emailed to ${result.sent}.`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "The reminder wasn't sent.");
+    } finally {
+      setSending(false);
+    }
+  }
+  return (
+    <Button variant="outline" size="sm" disabled={sending} onClick={send}>
+      <BellRing aria-hidden /> {sending ? "Sending…" : "Send reminder"}
+    </Button>
+  );
+}
+
 export function ReworkButton({ task }: { task: Pick<TaskBase, "id" | "title"> }) {
   const invalidate = useInvalidateTasks();
   const [notify, setNotify] = useState(true);
