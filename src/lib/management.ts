@@ -51,13 +51,13 @@ function withinTier(a: ManagementMember, b: ManagementMember) {
 }
 
 /** All members in hierarchy order. */
-export function sortByHierarchy(members: ManagementMember[]) {
+export function sortByHierarchy<T extends ManagementMember>(members: T[]) {
   return [...members].sort((a, b) => tierIndex(a.role) - tierIndex(b.role) || withinTier(a, b));
 }
 
 /** Members grouped into tiers, top of the hierarchy first. Empty tiers are left out. */
-export function groupByHierarchy(members: ManagementMember[]) {
-  const groups: { tier: Tier; members: ManagementMember[] }[] = [];
+export function groupByHierarchy<T extends ManagementMember>(members: T[]) {
+  const groups: { tier: Tier; members: T[] }[] = [];
   for (const member of sortByHierarchy(members)) {
     const i = tierIndex(member.role);
     const tier = i < tiers.length ? tiers[i] : otherTier;

@@ -47,7 +47,22 @@ async function list<T>(
   return data ?? [];
 }
 
-export type ManagementMember = Tables<"management_members">;
+type PublicManagementRow = Tables<"management_public">;
+/** A board member as the public site sees them: hidden details are empty. */
+export type ManagementMember = Omit<
+  PublicManagementRow,
+  "id" | "name" | "role" | "sort_order" | "created_at" | "updated_at" | "photo_hidden"
+> & {
+  id: string;
+  name: string;
+  role: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+  photo_hidden?: boolean | null;
+};
+/** The full row with its hide switches, for the admin Management page. */
+export type AdminManagementMember = Tables<"management_members">;
 export type MediaPartner = Tables<"media_partners">;
 export type Sponsor = Tables<"sponsors">;
 export type ClubEvent = Tables<"events">;
@@ -201,6 +216,20 @@ export const managementQuery = queryOptions({
   staleTime: 60 * 1000,
   queryFn: () =>
     list<ManagementMember>("management", () =>
+      supabase
+        .from("management_public")
+        .select("*")
+        .order("sort_order")
+        .order("name")
+        .returns<ManagementMember[]>(),
+    ),
+});
+
+/** Admin only: every detail, with the hide switches. */
+export const adminManagementQuery = queryOptions({
+  queryKey: ["site", "management", "admin"],
+  queryFn: () =>
+    list<AdminManagementMember>("management", () =>
       supabase.from("management_members").select("*").order("sort_order").order("name"),
     ),
 });

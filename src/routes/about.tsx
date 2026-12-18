@@ -156,6 +156,8 @@ function AboutPage() {
 
 /** Board photo, or the linked player's profile photo, or initials. */
 function memberPhotoUrl(member: ManagementMember, player?: SquadPlayer) {
+  // Hidden by an admin: initials, not even the squad photo.
+  if (member.photo_hidden) return null;
   return (
     siteMediaUrl(member.photo_path) ??
     squadPhotoUrl(member.player_photo_path) ??

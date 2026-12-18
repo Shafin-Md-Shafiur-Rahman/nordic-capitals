@@ -1416,6 +1416,11 @@ export type Database = {
           created_at: string;
           email: string | null;
           facebook_url: string | null;
+          hide_email: boolean;
+          hide_facebook: boolean;
+          hide_phone: boolean;
+          hide_photo: boolean;
+          hide_whatsapp: boolean;
           id: string;
           name: string;
           phone: string | null;
@@ -1432,6 +1437,11 @@ export type Database = {
           created_at?: string;
           email?: string | null;
           facebook_url?: string | null;
+          hide_email?: boolean;
+          hide_facebook?: boolean;
+          hide_phone?: boolean;
+          hide_photo?: boolean;
+          hide_whatsapp?: boolean;
           id?: string;
           name: string;
           phone?: string | null;
@@ -1447,6 +1457,11 @@ export type Database = {
           created_at?: string;
           email?: string | null;
           facebook_url?: string | null;
+          hide_email?: boolean;
+          hide_facebook?: boolean;
+          hide_phone?: boolean;
+          hide_photo?: boolean;
+          hide_whatsapp?: boolean;
           id?: string;
           name?: string;
           phone?: string | null;
@@ -2414,6 +2429,26 @@ export type Database = {
           },
         ];
       };
+      management_public: {
+        Row: {
+          created_at: string | null;
+          email: string | null;
+          facebook_url: string | null;
+          id: string | null;
+          name: string | null;
+          phone: string | null;
+          photo_hidden: boolean | null;
+          photo_path: string | null;
+          player_id: string | null;
+          player_photo_path: string | null;
+          role: string | null;
+          sort_order: number | null;
+          updated_at: string | null;
+          whatsapp: string | null;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
       player_balances: {
         Row: {
           loan_outstanding: number | null;
@@ -2603,6 +2638,10 @@ export type Database = {
       submit_form: {
         Args: { p_answers: Json; p_form_id: string };
         Returns: string;
+      };
+      sync_management_from_players: {
+        Args: { p_member_id?: string };
+        Returns: Json;
       };
       upcoming_birthdays: {
         Args: { p_limit?: number };
