@@ -17,6 +17,9 @@
 //       delay (default 30 s, so it arrives after the approval email). Answers
 //       straight away; the email goes out in the background.
 //
+//   { action: "task_reminder", taskIds, siteUrl? }
+//       Emails the "Task reminder" template to everyone on the tasks again.
+//
 // Public action (no sign-in; the register page calls it right after sign-up):
 //   { action: "registration_received", email }
 //       Sends the "Registration received" template to a registration made in
@@ -1053,9 +1056,21 @@ async function contactReply(
 // Work to do: email the people a task was just given to.
 // ---------------------------------------------------------------------------
 
-async function taskAssigned(taskIds: unknown, siteUrl: unknown, reworkNote?: unknown) {
-  // With a note, this is the "Task needs rework" email instead.
-  const rework = typeof reworkNote === "string" && reworkNote.trim() !== "";
+async function taskAssigned(
+  taskIds: unknown,
+  siteUrl: unknown,
+  reworkNote?: unknown,
+  reminder = false,
+) {
+  // With a note, this is the "Task needs rework" email instead; with
+  // reminder, the "Task reminder" email for work not done yet.
+  const rework = !reminder && typeof reworkNote === "string" && reworkNote.trim() !== "";
+  const purpose = reminder
+    ? "work_task_reminder"
+    : rework
+      ? "work_task_rework"
+      : "work_task_assigned";
+  const templateName = reminder ? "Task reminder" : rework ? "Task needs rework" : "Task assigned";
   const ids = Array.isArray(taskIds)
     ? taskIds.filter((id): id is string => typeof id === "string" && UUID.test(id)).slice(0, 200)
     : [];
@@ -1065,21 +1080,21 @@ async function taskAssigned(taskIds: unknown, siteUrl: unknown, reworkNote?: unk
     admin
       .from("work_tasks")
       .select(
-        "id, title, description, due_date, is_group, work_task_assignees(player_id, players(first_name, last_name, email, user_id), management_members(role))",
+        "id, title, description, due_date, is_group, status, work_task_assignees(player_id, players(first_name, last_name, email, user_id), management_members(role))",
       )
       .in("id", ids),
     admin
       .from("message_templates")
       .select("subject, body, body_html")
       .eq("channel", "email")
-      .eq("purpose", rework ? "work_task_rework" : "work_task_assigned")
+      .eq("purpose", purpose)
       .maybeSingle(),
   ]);
   if (error) throw error;
   if (!template)
     return json(
       {
-        error: `The ${rework ? "Task needs rework" : "Task assigned"} email template is missing.`,
+        error: `The ${templateName} email template is missing.`,
       },
       400,
     );
@@ -1098,6 +1113,8 @@ async function taskAssigned(taskIds: unknown, siteUrl: unknown, reworkNote?: unk
   const failed: { name: string; error: string }[] = [];
 
   for (const task of tasks ?? []) {
+    // A reminder only goes out for work nobody has marked done yet.
+    if (reminder && task.status !== "open") continue;
     // deno-lint-ignore no-explicit-any
     const members = (task.work_task_assignees ?? []).map((a: any) => ({
       id: a.player_id as string,
@@ -1110,7 +1127,13 @@ async function taskAssigned(taskIds: unknown, siteUrl: unknown, reworkNote?: unk
     await sendPush(
       members.map((m) => m.userId),
       {
-        title: rework ? "Rework needed" : task.is_group ? "New group task" : "New task for you",
+        title: reminder
+          ? "Task reminder"
+          : rework
+            ? "Rework needed"
+            : task.is_group
+              ? "New group task"
+              : "New task for you",
         body: task.title + (task.due_date ? ` · due ${task.due_date}` : ""),
         url: "/portal",
         tag: `task-${task.id}`,
@@ -1150,7 +1173,11 @@ async function taskAssigned(taskIds: unknown, siteUrl: unknown, reworkNote?: unk
           to: person.email,
           subject: fill(
             template.subject ??
-              (rework ? "Rework needed: {{task_title}}" : "New task: {{task_title}}"),
+              (reminder
+                ? "Reminder: {{task_title}}"
+                : rework
+                  ? "Rework needed: {{task_title}}"
+                  : "New task: {{task_title}}"),
             values,
             false,
           ),
@@ -1501,7 +1528,9 @@ Deno.serve(async (req) => {
             ? await callerCan(userId, "communication")
             : body.action === "contact_reply"
               ? await callerCan(userId, "inbox")
-              : body.action === "task_assigned" || body.action === "task_rework"
+              : body.action === "task_assigned" ||
+                  body.action === "task_rework" ||
+                  body.action === "task_reminder"
                 ? await callerCan(userId, "tasks")
                 : await callerCan(userId, "notifications");
     if (!allowed) return json({ error: "You don't have permission to send email." }, 403);
@@ -1511,6 +1540,8 @@ Deno.serve(async (req) => {
         return await taskAssigned(body.taskIds, body.siteUrl);
       case "task_rework":
         return await taskAssigned(body.taskIds, body.siteUrl, body.note);
+      case "task_reminder":
+        return await taskAssigned(body.taskIds, body.siteUrl, undefined, true);
       case "contact_reply":
         return await contactReply(caller.user, body.messageId, body.body);
       case "communication_people":

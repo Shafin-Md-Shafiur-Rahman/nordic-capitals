@@ -28,6 +28,7 @@ import {
   TaskStatusBadge,
   TaskTypeBadge,
   useInvalidateTasks,
+  ReminderButton,
   type AdminWorkTask,
   type TaskStatus,
 } from "@/components/work-tasks";
@@ -310,6 +311,7 @@ function TaskItem({ task: t }: { task: AdminWorkTask }) {
       </div>
       <div className="flex flex-wrap items-center gap-2 border-t border-border bg-secondary/40 px-4 py-3">
         <ReviewButtons task={t} />
+        {t.status === "open" && t.work_task_assignees.length > 0 && <ReminderButton task={t} />}
         <div className="ml-auto flex gap-1">
           <TaskDialog
             task={t}

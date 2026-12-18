@@ -570,7 +570,7 @@ function AdminError({ error, reset }: ErrorComponentProps) {
 
 /**
  * Items waiting for an admin: new registrations, expense claims, unread contact
- * messages and finished work waiting for review. Shown as a count next to the
+ * messages and every work task not finished yet. Shown as a count next to the
  * menu entry. Refreshes every minute and after any change.
  */
 function usePendingCounts(account: Account) {
@@ -606,7 +606,7 @@ function usePendingCounts(account: Account) {
           ? supabase
               .from("work_tasks")
               .select("id", { count: "exact", head: true })
-              .eq("status", "done")
+              .neq("status", "finished")
           : null,
         playerId ? supabase.rpc("player_work_tasks", { p_player_id: playerId }) : null,
       ]);
@@ -614,9 +614,10 @@ function usePendingCounts(account: Account) {
       if (r?.count) counts["/admin/registrations"] = r.count;
       if (c?.count) counts["/admin/claims"] = c.count;
       if (m?.count) counts["/admin/inbox"] = m.count;
-      // Work waiting for review plus work given to me that I haven't done yet.
-      const myOpen = (mine?.data ?? []).filter((x) => x.status === "open").length;
-      if ((t?.count ?? 0) + myOpen) counts["/admin/tasks"] = (t?.count ?? 0) + myOpen;
+      // Every task not finished yet. Without the Tasks menu: just my own.
+      const myOpen = (mine?.data ?? []).filter((x) => x.status !== "finished").length;
+      const tasksOpen = tasks ? (t?.count ?? 0) : myOpen;
+      if (tasksOpen) counts["/admin/tasks"] = tasksOpen;
       return counts;
     },
   });
