@@ -140,12 +140,35 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="en">
       <head>
         <HeadContent />
+        <SeoLinks />
       </head>
       <body className="site-light">
         {children}
         <Scripts />
       </body>
     </html>
+  );
+}
+
+const SITE_URL = "https://nordiccapitals.fi";
+// Pages only for signed-in people: kept out of Google.
+const PRIVATE_PAGES = /^\/(admin|app|portal|signin|reset-password)(\/|$)/;
+
+/**
+ * One address per page for Google: the canonical link is the page's final
+ * address on nordiccapitals.fi, with the trailing slash GitHub Pages redirects
+ * to. Private pages get noindex instead.
+ */
+function SeoLinks() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const path = pathname.startsWith(base) ? `/${pathname.slice(base.length)}` : pathname;
+  if (PRIVATE_PAGES.test(path)) return <meta name="robots" content="noindex, nofollow" />;
+  const url = `${SITE_URL}${path.endsWith("/") ? path : `${path}/`}`;
+  return (
+    <>
+      <link rel="canonical" href={url} />
+      <meta property="og:url" content={url} />
+    </>
   );
 }
 
