@@ -48,6 +48,7 @@ jobs:
           rm -f dist/client/_headers
           cp dist/client/index.html dist/client/404.html
           touch dist/client/.nojekyll
+          node scripts/sitemap.mjs
 
       - uses: actions/upload-pages-artifact@v3
         with:
