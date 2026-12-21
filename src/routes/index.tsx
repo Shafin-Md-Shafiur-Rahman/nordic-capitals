@@ -343,17 +343,17 @@ function PresidentCard({ speech }: { speech: ShownSpeech }) {
   );
 }
 
-const SPEECH_PREVIEW = 500;
-
 /**
- * A speech cut to its first 500 characters (at a word break) so the cards stay
- * the same size, with "See more" to read it all.
+ * A speech cut to its first characters (at a word break; how many is set on
+ * the admin Public speech page, 300 to start) so the cards stay the same size,
+ * with "See more" to read it all.
  */
 function SpeechText({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
-  const long = text.length > SPEECH_PREVIEW;
-  const cut = text.slice(0, SPEECH_PREVIEW);
-  const preview = `${cut.slice(0, Math.max(cut.lastIndexOf(" "), SPEECH_PREVIEW - 40)).trimEnd()}…`;
+  const limit = useClubProfile()?.speechPreviewChars ?? 300;
+  const long = text.length > limit;
+  const cut = text.slice(0, limit);
+  const preview = `${cut.slice(0, Math.max(cut.lastIndexOf(" "), limit - 40)).trimEnd()}…`;
   return (
     <>
       <span>{long && !open ? preview : text}</span>

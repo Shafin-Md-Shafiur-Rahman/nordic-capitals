@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Crown, Quote } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { describeError, emptyToNull } from "@/lib/admin";
+import { useClubProfile } from "@/lib/club-profile";
 import {
   findPresident,
   managementQuery,
@@ -72,8 +73,9 @@ function SpeechesPage() {
     <div className="max-w-5xl">
       <PageHeader
         title="Public speech"
-        description="Speeches on the home page: the President's in the big card, then this season's achievements, then up to three wishes for Nordic Capitals in one row. A card shows only when it has a person and a speech. Long speeches show their first 500 characters with See more."
+        description="Speeches on the home page: the President's in the big card, then this season's achievements, then up to three wishes for Nordic Capitals in one row. A card shows only when it has a person and a speech."
       />
+      <PreviewLengthForm />
       <div className="mt-8 space-y-6">
         {bySlot.get(1) && (
           <SpeechForm slot={bySlot.get(1)!} members={members.data} president={president} />
@@ -102,6 +104,64 @@ function SpeechesPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** How much of a long speech shows on the home page before "See more". */
+function PreviewLengthForm() {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const profile = useClubProfile();
+  const current = profile?.speechPreviewChars ?? 300;
+  const [value, setValue] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const shown = value ?? String(current);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const chars = Number(shown);
+    if (!Number.isInteger(chars) || chars < 100 || chars > 2000)
+      return toast.error("Choose a number from 100 to 2000.");
+    setSaving(true);
+    const { error } = await supabase.rpc("set_speech_preview_chars", { p_chars: chars });
+    setSaving(false);
+    if (error) return toast.error(describeError(error));
+    await queryClient.invalidateQueries({ queryKey: ["club-profile"] });
+    // The site reads the club profile from the root loader: run it again.
+    await router.invalidate();
+    setValue(null);
+    toast.success(`Speeches now show ${chars} characters before See more`);
+  }
+
+  return (
+    <form
+      onSubmit={save}
+      className="mt-6 flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4"
+    >
+      <div className="space-y-1.5">
+        <Label htmlFor="speech-preview" className="text-sm font-semibold">
+          Characters before “See more”
+        </Label>
+        <input
+          id="speech-preview"
+          type="number"
+          min={100}
+          max={2000}
+          step={10}
+          inputMode="numeric"
+          value={shown}
+          onChange={(e) => setValue(e.target.value)}
+          className="field-control h-10 w-32"
+        />
+      </div>
+      <Button type="submit" disabled={saving || shown === String(current)}>
+        {saving ? "Saving…" : "Save"}
+      </Button>
+      <p className="basis-full text-xs text-muted-foreground sm:basis-auto">
+        Longer speeches on the home page are cut at a whole word near this length, with See more to
+        read the rest. 100 to 2000; now {current}.
+      </p>
+    </form>
   );
 }
 

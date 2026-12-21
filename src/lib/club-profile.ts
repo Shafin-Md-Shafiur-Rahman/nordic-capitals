@@ -27,6 +27,8 @@ export type ClubProfile = {
   contact: ClubContact;
   /** The season (year) the site shows first, set by admins. */
   activeSeason: number;
+  /** Characters of a home page speech shown before "See more". */
+  speechPreviewChars: number;
 };
 
 export const DEFAULT_CLUB_NAME = "Nordic Capitals";
@@ -71,7 +73,7 @@ export const clubProfileQuery = queryOptions({
     const { data, error } = await supabase
       .from("club_profile")
       .select(
-        "club_name, logo_path, favicon_path, banner_path, email, phone, facebook_url, instagram_url, website_url, business_id, founded_on, active_season",
+        "club_name, logo_path, favicon_path, banner_path, email, phone, facebook_url, instagram_url, website_url, business_id, founded_on, active_season, speech_preview_chars",
       )
       .eq("id", 1)
       .maybeSingle();
@@ -85,6 +87,7 @@ export const clubProfileQuery = queryOptions({
         bannerUrl: null,
         contact: DEFAULT_CONTACT,
         activeSeason: new Date().getFullYear(),
+        speechPreviewChars: 300,
       };
     }
     return {
@@ -102,6 +105,7 @@ export const clubProfileQuery = queryOptions({
         foundedOn: data.founded_on,
       },
       activeSeason: data.active_season,
+      speechPreviewChars: data.speech_preview_chars,
     };
   },
 });
