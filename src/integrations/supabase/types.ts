@@ -1852,6 +1852,7 @@ export type Database = {
           management_member_id: string | null;
           person_name: string | null;
           photo_path: string | null;
+          position: number;
           slot: number;
           speech: string | null;
           updated_at: string;
@@ -1862,6 +1863,7 @@ export type Database = {
           management_member_id?: string | null;
           person_name?: string | null;
           photo_path?: string | null;
+          position?: number;
           slot: number;
           speech?: string | null;
           updated_at?: string;
@@ -1871,6 +1873,7 @@ export type Database = {
           management_member_id?: string | null;
           person_name?: string | null;
           photo_path?: string | null;
+          position?: number;
           slot?: number;
           speech?: string | null;
           updated_at?: string;

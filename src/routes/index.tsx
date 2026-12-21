@@ -166,8 +166,12 @@ function Index() {
       )}
 
       {speeches.others.length > 0 && (
-        <section aria-label="From the club's leaders" className="mx-auto max-w-6xl px-4 pt-24">
-          <ul className="grid gap-6 md:grid-cols-3">
+        <section aria-label="Wishes for Nordic Capitals" className="mx-auto max-w-6xl px-4 pt-24">
+          <SectionHeading title="Wishes for Nordic Capitals" />
+          <p className="mt-3 max-w-2xl text-muted-foreground">
+            Words of support from the people and partners who cheer the club on.
+          </p>
+          <ul className="mt-8 grid gap-6 md:grid-cols-3">
             {speeches.others.map((s) => (
               <SpeechCard key={s.slot} speech={s} />
             ))}
