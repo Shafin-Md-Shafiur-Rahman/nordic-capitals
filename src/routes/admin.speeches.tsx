@@ -72,7 +72,7 @@ function SpeechesPage() {
     <div className="max-w-5xl">
       <PageHeader
         title="Public speech"
-        description="Speeches on the home page: the President's in the big card, then this season's achievements, then up to three wishes for Nordic Capitals in one row. A card shows only when it has a person and a speech. Long speeches show their first 500 characters with See more."
+        description="Speeches on the home page: the President's in the big card, then this season's achievements, then up to three wishes for Nordic Capitals in one row. A card shows only when it has a person and a speech. Long speeches show their first 300 characters with See more."
       />
       <div className="mt-8 space-y-6">
         {bySlot.get(1) && (

@@ -343,10 +343,10 @@ function PresidentCard({ speech }: { speech: ShownSpeech }) {
   );
 }
 
-const SPEECH_PREVIEW = 500;
+const SPEECH_PREVIEW = 300;
 
 /**
- * A speech cut to its first 500 characters (at a word break) so the cards stay
+ * A speech cut to its first 300 characters (at a word break) so the cards stay
  * the same size, with "See more" to read it all.
  */
 function SpeechText({ text }: { text: string }) {
