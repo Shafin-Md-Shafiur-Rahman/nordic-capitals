@@ -337,6 +337,7 @@ export type Database = {
           instagram_url: string | null;
           logo_path: string | null;
           phone: string | null;
+          speech_preview_chars: number;
           updated_at: string;
           website_url: string | null;
         };
@@ -354,6 +355,7 @@ export type Database = {
           instagram_url?: string | null;
           logo_path?: string | null;
           phone?: string | null;
+          speech_preview_chars?: number;
           updated_at?: string;
           website_url?: string | null;
         };
@@ -370,6 +372,7 @@ export type Database = {
           instagram_url?: string | null;
           logo_path?: string | null;
           phone?: string | null;
+          speech_preview_chars?: number;
           updated_at?: string;
           website_url?: string | null;
         };
@@ -2695,6 +2698,10 @@ export type Database = {
           p_subscription_id: string;
         };
         Returns: number;
+      };
+      set_speech_preview_chars: {
+        Args: { p_chars: number };
+        Returns: undefined;
       };
       submit_contact_message: {
         Args: {
