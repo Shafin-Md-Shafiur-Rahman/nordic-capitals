@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Crown, Quote } from "lucide-react";
+import { ChevronLeft, ChevronRight, Crown, Quote } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -43,6 +43,7 @@ const SPEECH_MAX = 1500;
 const OTHER = "__other";
 
 function SpeechesPage() {
+  const queryClient = useQueryClient();
   const speeches = useQuery(speechesQuery);
   const members = useQuery(managementQuery);
   if (speeches.isPending || members.isPending) return <Loading />;
@@ -50,42 +51,75 @@ function SpeechesPage() {
 
   const president = findPresident(members.data);
   const bySlot = new Map(speeches.data.map((s) => [s.slot, s]));
+  // Speeches 2-4 in the order they show on the home page.
+  const others = speeches.data
+    .filter((s) => s.slot !== 1)
+    .sort((a, b) => a.position - b.position || a.slot - b.slot);
+
+  async function swap(a: PublicSpeech, b: PublicSpeech) {
+    // Distinct positions even if two were equal before.
+    const [pa, pb] = a.position === b.position ? [b.slot, a.slot] : [b.position, a.position];
+    const results = await Promise.all([
+      supabase.from("public_speeches").update({ position: pa }).eq("slot", a.slot),
+      supabase.from("public_speeches").update({ position: pb }).eq("slot", b.slot),
+    ]);
+    const failed = results.find((r) => r.error);
+    if (failed?.error) return toast.error(describeError(failed.error));
+    await queryClient.invalidateQueries({ queryKey: ["site", "speeches"] });
+  }
 
   return (
     <div className="max-w-5xl">
       <PageHeader
         title="Public speech"
-        description="Speeches on the home page: the President's first, in the big card, then up to three more people in one row. A card shows only when it has a person and a speech."
+        description="Speeches on the home page: the President's in the big card, then this season's achievements, then up to three wishes for Nordic Capitals in one row. A card shows only when it has a person and a speech. Long speeches show their first 500 characters with See more."
       />
       <div className="mt-8 space-y-6">
         {bySlot.get(1) && (
           <SpeechForm slot={bySlot.get(1)!} members={members.data} president={president} />
         )}
-        <div className="grid gap-6 lg:grid-cols-3">
-          {[2, 3, 4].map((n) =>
-            bySlot.get(n) ? (
+        <div>
+          <h2 className="font-display text-xl text-navy">Wishes for Nordic Capitals</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            The row under this season's achievements on the home page. Use the arrows to choose
+            which one shows first, second and third.
+          </p>
+          <div className="mt-4 grid gap-6 lg:grid-cols-3">
+            {others.map((speech, i) => (
               <SpeechForm
-                key={n}
-                slot={bySlot.get(n)!}
+                key={speech.slot}
+                slot={speech}
                 members={members.data}
                 president={president}
+                place={i + 1}
+                onMove={{
+                  left: i > 0 ? () => swap(speech, others[i - 1]) : undefined,
+                  right: i < others.length - 1 ? () => swap(speech, others[i + 1]) : undefined,
+                }}
               />
-            ) : null,
-          )}
+            ))}
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
+const ordinal = (n: number) => ["first", "second", "third"][n - 1] ?? `#${n}`;
+
 function SpeechForm({
   slot,
   members,
   president,
+  place,
+  onMove,
 }: {
   slot: PublicSpeech;
   members: ManagementMember[];
   president: ManagementMember | null;
+  /** 1, 2 or 3: where it shows in the row. */
+  place?: number;
+  onMove?: { left?: () => void; right?: () => void };
 }) {
   const queryClient = useQueryClient();
   const fixed = slot.slot === 1;
@@ -155,9 +189,37 @@ function SpeechForm({
           <Quote className="size-5 text-muted-foreground" aria-hidden />
         )}
         <h2 className="font-display text-lg font-semibold text-navy">
-          {fixed ? "President's speech" : `Speech ${slot.slot - 1}`}
+          {fixed ? "President's speech" : `Shown ${ordinal(place ?? slot.slot - 1)}`}
         </h2>
         {fixed && <span className="text-xs text-muted-foreground">The big card on top</span>}
+        {onMove && (
+          <div className="ml-auto flex gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8"
+              aria-label="Show earlier"
+              title="Show earlier"
+              disabled={!onMove.left}
+              onClick={onMove.left}
+            >
+              <ChevronLeft aria-hidden />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8"
+              aria-label="Show later"
+              title="Show later"
+              disabled={!onMove.right}
+              onClick={onMove.right}
+            >
+              <ChevronRight aria-hidden />
+            </Button>
+          </div>
+        )}
       </div>
 
       <div className={fixed ? "mt-5 grid gap-6 md:grid-cols-[16rem_1fr]" : "mt-4 space-y-4"}>

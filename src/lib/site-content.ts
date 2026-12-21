@@ -94,7 +94,7 @@ export const speechesQuery = queryOptions({
   staleTime: 60 * 1000,
   queryFn: () =>
     list<PublicSpeech>("speeches", () =>
-      supabase.from("public_speeches").select("*").order("slot"),
+      supabase.from("public_speeches").select("*").order("position").order("slot"),
     ),
 });
 
@@ -138,6 +138,7 @@ export function homeSpeeches(speeches: PublicSpeech[], members: ManagementMember
       };
     })
     .filter((s): s is ShownSpeech => s !== null);
+  // speeches arrive in their chosen order (position), so others keep it.
   return {
     president: shown.find((s) => s.slot === 1) ?? null,
     others: shown.filter((s) => s.slot !== 1),

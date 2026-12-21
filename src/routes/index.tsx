@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Medal, Quote, Trophy } from "lucide-react";
+import { useState } from "react";
 
 import { FacebookPosts } from "@/components/site/FacebookPosts";
 import { HomeHero } from "@/components/site/HomeHero";
@@ -122,16 +123,9 @@ function Index() {
         </dl>
       </section>
 
-      {(speeches.president || speeches.others.length > 0) && (
-        <section aria-label="From the club's leaders" className="mx-auto max-w-6xl px-4 pt-24">
-          {speeches.president && <PresidentCard speech={speeches.president} />}
-          {speeches.others.length > 0 && (
-            <ul className="mt-6 grid gap-6 md:grid-cols-3">
-              {speeches.others.map((s) => (
-                <SpeechCard key={s.slot} speech={s} />
-              ))}
-            </ul>
-          )}
+      {speeches.president && (
+        <section aria-label="From the club's president" className="mx-auto max-w-6xl px-4 pt-24">
+          <PresidentCard speech={speeches.president} />
         </section>
       )}
 
@@ -166,6 +160,20 @@ function Index() {
                 <p className="mt-4 font-display text-2xl font-semibold text-navy">{a.title}</p>
                 <p className="mt-1 font-medium">{a.competition}</p>
               </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {speeches.others.length > 0 && (
+        <section aria-label="Wishes for Nordic Capitals" className="mx-auto max-w-6xl px-4 pt-24">
+          <SectionHeading title="Wishes for Nordic Capitals" />
+          <p className="mt-3 max-w-2xl text-muted-foreground">
+            Words of support from the people and partners who cheer the club on.
+          </p>
+          <ul className="mt-8 grid gap-6 md:grid-cols-3">
+            {speeches.others.map((s) => (
+              <SpeechCard key={s.slot} speech={s} />
             ))}
           </ul>
         </section>
@@ -316,8 +324,8 @@ function PresidentCard({ speech }: { speech: ShownSpeech }) {
           <p className="text-sm font-semibold tracking-[0.2em] text-gold uppercase">
             A message from our {speech.designation}
           </p>
-          <blockquote className="mt-4 text-lg leading-relaxed whitespace-pre-line text-white/90 sm:text-xl">
-            {speech.speech}
+          <blockquote className="mt-4 flex flex-col text-lg leading-relaxed whitespace-pre-line text-white/90 sm:text-xl">
+            <SpeechText text={speech.speech} />
           </blockquote>
           <Link
             to="/about"
@@ -335,6 +343,34 @@ function PresidentCard({ speech }: { speech: ShownSpeech }) {
   );
 }
 
+const SPEECH_PREVIEW = 500;
+
+/**
+ * A speech cut to its first 500 characters (at a word break) so the cards stay
+ * the same size, with "See more" to read it all.
+ */
+function SpeechText({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > SPEECH_PREVIEW;
+  const cut = text.slice(0, SPEECH_PREVIEW);
+  const preview = `${cut.slice(0, Math.max(cut.lastIndexOf(" "), SPEECH_PREVIEW - 40)).trimEnd()}…`;
+  return (
+    <>
+      <span>{long && !open ? preview : text}</span>
+      {long && (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="mt-3 self-start text-sm font-semibold text-gold underline-offset-4 hover:underline"
+        >
+          {open ? "See less" : "See more"}
+        </button>
+      )}
+    </>
+  );
+}
+
 /** One of the three other speeches, in a medium navy card. */
 function SpeechCard({ speech }: { speech: ShownSpeech }) {
   return (
@@ -348,9 +384,9 @@ function SpeechCard({ speech }: { speech: ShownSpeech }) {
           </p>
         </div>
       </div>
-      <blockquote className="mt-5 flex-1 leading-relaxed whitespace-pre-line text-white/85">
+      <blockquote className="mt-5 flex flex-1 flex-col leading-relaxed whitespace-pre-line text-white/85">
         <Quote className="mb-2 size-5 text-gold/70" aria-hidden />
-        {speech.speech}
+        <SpeechText text={speech.speech} />
       </blockquote>
     </li>
   );
