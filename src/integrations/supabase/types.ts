@@ -159,6 +159,40 @@ export type Database = {
         };
         Relationships: [];
       };
+      bank_transactions: {
+        Row: {
+          amount: number;
+          booked_on: string;
+          counterparty: string | null;
+          currency: string;
+          description: string | null;
+          id: string;
+          imported_at: string;
+          reference: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          booked_on: string;
+          counterparty?: string | null;
+          currency?: string;
+          description?: string | null;
+          id: string;
+          imported_at?: string;
+          reference?: string | null;
+        };
+        Update: {
+          amount?: number;
+          booked_on?: string;
+          counterparty?: string | null;
+          currency?: string;
+          description?: string | null;
+          id?: string;
+          imported_at?: string;
+          reference?: string | null;
+        };
+        Relationships: [];
+      };
       birthday_reminders: {
         Row: {
           attempts: number;
