@@ -131,6 +131,34 @@ export type Database = {
           },
         ];
       };
+      bank_balance: {
+        Row: {
+          account_name: string;
+          amount: number;
+          currency: string;
+          fetched_at: string;
+          iban: string | null;
+          id: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_name: string;
+          amount: number;
+          currency?: string;
+          fetched_at?: string;
+          iban?: string | null;
+          id?: number;
+        };
+        Update: {
+          account_name?: string;
+          amount?: number;
+          currency?: string;
+          fetched_at?: string;
+          iban?: string | null;
+          id?: number;
+        };
+        Relationships: [];
+      };
       birthday_reminders: {
         Row: {
           attempts: number;

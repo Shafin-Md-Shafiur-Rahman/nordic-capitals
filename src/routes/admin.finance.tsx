@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Check, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
+import { Check, Landmark, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -58,6 +58,7 @@ function FinancePage() {
         title="Financial"
         description="Club income and expenses. Player payments are recorded on each player's profile."
       />
+      <BankBalanceCard />
       <Tabs
         value={tab}
         onValueChange={(value) => void navigate({ search: { tab: value as Tab }, replace: true })}
@@ -86,6 +87,56 @@ function FinancePage() {
         </TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Bank balance
+// ---------------------------------------------------------------------------
+
+/**
+ * The club's Holvi balance. A scheduled task reads it from Holvi once a day at
+ * midnight (Helsinki time) and saves it to bank_balance; this card only shows it.
+ */
+function BankBalanceCard() {
+  const { data, isPending, error } = useQuery({
+    queryKey: ["admin", "bank-balance"],
+    queryFn: async () =>
+      unwrap(await supabase.from("bank_balance").select("*").eq("id", 1).maybeSingle()),
+  });
+  if (isPending || error || !data) return null;
+  const fetched = new Date(data.fetched_at);
+  // Over a day and a half old means a daily update was missed.
+  const stale = Date.now() - fetched.getTime() > 36 * 60 * 60 * 1000;
+  return (
+    <section
+      aria-labelledby="bank-balance-title"
+      className="mt-6 flex flex-wrap items-center gap-4 rounded-2xl border border-navy/15 bg-[linear-gradient(135deg,oklch(0.96_0.03_262)_0%,oklch(0.99_0.01_90)_55%,oklch(0.95_0.05_85)_100%)] p-5 shadow-card"
+    >
+      <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-navy text-gold shadow-md shadow-navy/30">
+        <Landmark className="size-6" aria-hidden />
+      </span>
+      <div className="min-w-0">
+        <h2 id="bank-balance-title" className="text-sm font-semibold text-navy/70">
+          Current bank balance
+        </h2>
+        <p className="font-display text-3xl font-semibold text-navy tabular-nums">
+          {formatMoney(Number(data.amount))}
+        </p>
+        <p className={stale ? "text-sm font-semibold text-destructive" : "text-sm text-navy/60"}>
+          {data.account_name} · Holvi · updated{" "}
+          {fetched.toLocaleString("en-GB", {
+            timeZone: "Europe/Helsinki",
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
+          {stale && " · the daily update didn't run, so this may be out of date"}
+        </p>
+      </div>
+    </section>
   );
 }
 
