@@ -17,6 +17,7 @@ import { useEffect } from "react";
 
 import { ReferenceLine } from "@/components/ReferenceLine";
 import { Initials } from "@/components/site/Initials";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { canUse, canUseDashboard, getAccount, hasPlayerPage } from "@/lib/account";
@@ -47,8 +48,10 @@ export const Route = createFileRoute("/portal")({
   ),
 });
 
+// On phones the tabs sit in an even grid, icon above label; from sm up they
+// line up in one row.
 const tab =
-  "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-navy data-[status=active]:bg-card data-[status=active]:text-navy data-[status=active]:shadow-card";
+  "relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[0.7rem] leading-tight font-semibold text-muted-foreground transition-colors hover:text-navy data-[status=active]:bg-card data-[status=active]:text-navy data-[status=active]:shadow-card sm:flex-row sm:gap-2 sm:px-4 sm:text-sm [&>svg]:size-5 sm:[&>svg]:size-4";
 
 function PortalLayout() {
   const { account } = Route.useRouteContext();
@@ -135,7 +138,17 @@ function PortalLayout() {
         <>
           <nav
             aria-label="Player page"
-            className="mt-6 inline-flex flex-wrap gap-1 rounded-xl bg-muted p-1 ring-1 ring-border"
+            className={cn(
+              "mt-6 grid gap-1 rounded-xl bg-muted p-1 ring-1 ring-border sm:inline-flex sm:flex-wrap",
+              // 5 or 6 tabs: 3 a row; 7 or 8: 4 a row.
+              5 +
+                Number(canUse(account, "my_profile")) +
+                Number(canUse(account, "my_payments")) +
+                Number(canUse(account, "submit_expenses")) >
+                6
+                ? "grid-cols-4"
+                : "grid-cols-3",
+            )}
           >
             <Link to="/portal" activeOptions={{ exact: true }} className={tab}>
               <Home className="size-4" aria-hidden /> Home
@@ -195,7 +208,7 @@ function OpenTaskCount({ playerId }: { playerId: string | null }) {
   return (
     <span
       aria-label={`${open} not finished`}
-      className="rounded-full bg-gold px-1.5 text-xs leading-5 font-bold text-navy"
+      className="absolute top-1 right-1 rounded-full bg-gold px-1.5 text-[0.65rem] leading-4 font-bold text-navy sm:static sm:text-xs sm:leading-5"
     >
       {open}
     </span>
