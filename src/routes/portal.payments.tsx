@@ -103,38 +103,26 @@ export function PaymentsPage() {
 
 /** Players can't read the club's bank details (admins only), so point to the reminder. */
 /**
- * A card that tilts gently towards the pointer, like a 3D bank card, with a
- * soft light following it. Stays flat for people who prefer reduced motion.
+ * A card with a soft gold light that follows the mouse. Stays still for
+ * people who prefer reduced motion.
  */
-function TiltCard({ owes, children }: { owes: boolean; children: ReactNode }) {
+function GlowCard({ owes, children }: { owes: boolean; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   function move(e: React.PointerEvent<HTMLElement>) {
     const el = ref.current;
     if (!el || e.pointerType !== "mouse") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const r = el.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5;
-    const y = (e.clientY - r.top) / r.height - 0.5;
-    el.style.setProperty("--rx", `${(-y * 6).toFixed(2)}deg`);
-    el.style.setProperty("--ry", `${(x * 8).toFixed(2)}deg`);
-    el.style.setProperty("--gx", `${((x + 0.5) * 100).toFixed(0)}%`);
-    el.style.setProperty("--gy", `${((y + 0.5) * 100).toFixed(0)}%`);
-  }
-  function leave() {
-    const el = ref.current;
-    if (!el) return;
-    el.style.setProperty("--rx", "0deg");
-    el.style.setProperty("--ry", "0deg");
+    el.style.setProperty("--gx", `${(((e.clientX - r.left) / r.width) * 100).toFixed(0)}%`);
+    el.style.setProperty("--gy", `${(((e.clientY - r.top) / r.height) * 100).toFixed(0)}%`);
   }
   return (
     <section
       ref={ref}
       aria-labelledby="pay-title"
       onPointerMove={move}
-      onPointerLeave={leave}
-      style={{ transform: "perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))" }}
       className={cn(
-        "relative mt-4 overflow-hidden rounded-2xl border p-4 transition-transform duration-200 ease-out will-change-transform motion-safe:animate-[pay-in_0.6s_ease-out] sm:p-6",
+        "relative mt-4 overflow-hidden rounded-2xl border p-4 motion-safe:animate-[pay-in_0.6s_ease-out] sm:p-6",
         "bg-[linear-gradient(135deg,oklch(0.96_0.03_262)_0%,oklch(0.99_0.01_90)_55%,oklch(0.95_0.05_85)_100%)]",
         "shadow-[0_18px_40px_-18px_rgb(1_21_85/0.45),0_2px_6px_rgb(1_21_85/0.08)]",
         owes ? "border-gold" : "border-navy/15",
@@ -195,7 +183,7 @@ type PayRow = { label: string; value: string; shown: string };
 /** The "How to pay" card itself: bank details with copy buttons. */
 export function PayDetailsCard({ owes, rows }: { owes: boolean; rows: PayRow[] }) {
   return (
-    <TiltCard owes={owes}>
+    <GlowCard owes={owes}>
       <div className="flex items-start gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-navy text-gold shadow-md shadow-navy/30">
           <Landmark className="size-5" aria-hidden />
@@ -250,6 +238,6 @@ export function PayDetailsCard({ owes, rows }: { owes: boolean; rows: PayRow[] }
       ) : (
         <p className="mt-3 text-sm">The club's bank details aren't set yet. Ask an admin.</p>
       )}
-    </TiltCard>
+    </GlowCard>
   );
 }
