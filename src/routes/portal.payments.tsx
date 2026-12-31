@@ -1,13 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { Copy } from "lucide-react";
+import { toast } from "sonner";
 
 import {
   formatDate,
+  formatIban,
   formatMonth,
   formatMoney,
   formatReference,
   transactionKindLabels,
+  unwrap,
 } from "@/lib/admin";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { cn, copyText } from "@/lib/utils";
 import { myPaymentsQuery, myPlayerQuery } from "@/lib/portal";
 import { usePortalSubject } from "@/lib/portal-subject";
 import { PaymentSummary, paymentTotals } from "@/components/PaymentSummary";
@@ -47,7 +54,7 @@ export function PaymentsPage() {
           </div>
         )}
       </PaymentSummary>
-      {totals.owes > 0 && <PayInstructions />}
+      <PayInstructions owes={totals.owes > 0} />
 
       <h3 className="mt-8 text-xl text-navy">History</h3>
       {data.charges.length === 0 && data.transactions.length === 0 ? (
@@ -95,21 +102,77 @@ export function PaymentsPage() {
 }
 
 /** Players can't read the club's bank details (admins only), so point to the reminder. */
-function PayInstructions() {
+type PaymentDetails = { account_name: string | null; iban: string | null; bic: string | null };
+
+/**
+ * How to pay: the club's account (from the admin Payment account settings) and
+ * the player's own reference number, each with a copy button.
+ */
+function PayInstructions({ owes }: { owes: boolean }) {
   const subject = usePortalSubject();
   const { data: me } = useQuery(myPlayerQuery(subject.playerId));
+  const { data: bank } = useQuery({
+    queryKey: ["portal", "club-payment-details"],
+    queryFn: async () =>
+      unwrap(await supabase.rpc("club_payment_details")) as unknown as PaymentDetails | null,
+  });
   const reference = me?.reference_number ?? null;
+  const rows = [
+    { label: "Account name", value: bank?.account_name, shown: bank?.account_name },
+    {
+      label: "Account number (IBAN)",
+      value: bank?.iban?.replace(/\s/g, ""),
+      shown: formatIban(bank?.iban),
+    },
+    { label: "BIC", value: bank?.bic, shown: bank?.bic },
+    {
+      label: "Your reference number",
+      value: reference,
+      shown: reference ? formatReference(reference) : null,
+    },
+  ].filter((r): r is { label: string; value: string; shown: string } => !!r.value && !!r.shown);
+
   return (
-    <p className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
-      Pay by bank transfer to the club's account
-      {reference && (
-        <>
-          {" "}
-          and use your reference number{" "}
-          <strong className="tabular-nums">{formatReference(reference)}</strong>
-        </>
+    <section
+      aria-labelledby="pay-title"
+      className={cn(
+        "mt-4 rounded-xl border p-4 sm:p-5",
+        owes ? "border-amber-300 bg-amber-50" : "border-border bg-card",
       )}
-      . The club's bank details are in your payment reminder, or ask an admin.
-    </p>
+    >
+      <h3 id="pay-title" className="font-semibold text-navy">
+        How to pay
+      </h3>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Pay by bank transfer to the club's account. Always use your own reference number, so the
+        payment is matched to you.
+      </p>
+      {rows.length > 0 ? (
+        <dl className="mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+          {rows.map((r) => (
+            <div key={r.label} className="flex items-center justify-between gap-3 px-3 py-2.5">
+              <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">{r.label}</dt>
+                <dd className="font-semibold break-all text-navy tabular-nums">{r.shown}</dd>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={`Copy ${r.label}`}
+                onClick={async () => {
+                  if (await copyText(r.value)) toast.success(`${r.label} copied`);
+                  else toast.error("Couldn't copy. Select the text and copy it instead.");
+                }}
+              >
+                <Copy aria-hidden /> Copy
+              </Button>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="mt-3 text-sm">The club's bank details aren't set yet. Ask an admin.</p>
+      )}
+    </section>
   );
 }
