@@ -2582,6 +2582,7 @@ export type Database = {
         Returns: number;
       };
       check_cron_secret: { Args: { p_secret: string }; Returns: boolean };
+      club_payment_details: { Args: Record<PropertyKey, never>; Returns: Json };
       complete_work_task: {
         Args: { p_note: string; p_task_id: string };
         Returns: undefined;
