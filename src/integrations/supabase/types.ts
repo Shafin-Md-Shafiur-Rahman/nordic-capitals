@@ -131,6 +131,68 @@ export type Database = {
           },
         ];
       };
+      bank_balance: {
+        Row: {
+          account_name: string;
+          amount: number;
+          currency: string;
+          fetched_at: string;
+          iban: string | null;
+          id: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_name: string;
+          amount: number;
+          currency?: string;
+          fetched_at?: string;
+          iban?: string | null;
+          id?: number;
+        };
+        Update: {
+          account_name?: string;
+          amount?: number;
+          currency?: string;
+          fetched_at?: string;
+          iban?: string | null;
+          id?: number;
+        };
+        Relationships: [];
+      };
+      bank_transactions: {
+        Row: {
+          amount: number;
+          booked_on: string;
+          counterparty: string | null;
+          currency: string;
+          description: string | null;
+          id: string;
+          imported_at: string;
+          reference: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          booked_on: string;
+          counterparty?: string | null;
+          currency?: string;
+          description?: string | null;
+          id: string;
+          imported_at?: string;
+          reference?: string | null;
+        };
+        Update: {
+          amount?: number;
+          booked_on?: string;
+          counterparty?: string | null;
+          currency?: string;
+          description?: string | null;
+          id?: string;
+          imported_at?: string;
+          reference?: string | null;
+        };
+        Relationships: [];
+      };
       birthday_reminders: {
         Row: {
           attempts: number;

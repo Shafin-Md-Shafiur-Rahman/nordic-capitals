@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Check, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
+import { Check, Landmark, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -36,7 +36,7 @@ import {
   unwrap,
 } from "@/lib/admin";
 
-const tabs = ["income", "expenses", "instalments", "categories"] as const;
+const tabs = ["bank", "income", "expenses", "instalments", "categories"] as const;
 type Tab = (typeof tabs)[number];
 
 export const Route = createFileRoute("/admin/finance")({
@@ -49,7 +49,7 @@ export const Route = createFileRoute("/admin/finance")({
 });
 
 function FinancePage() {
-  const { tab = "income" } = Route.useSearch();
+  const { tab = "bank" } = Route.useSearch();
   const navigate = useNavigate({ from: "/admin/finance" });
 
   return (
@@ -64,11 +64,16 @@ function FinancePage() {
         className="mt-8"
       >
         <TabsList className="h-auto flex-wrap">
+          <TabsTrigger value="bank">Bank transactions</TabsTrigger>
           <TabsTrigger value="income">Income</TabsTrigger>
           <TabsTrigger value="expenses">Expenses</TabsTrigger>
           <TabsTrigger value="instalments">Instalments</TabsTrigger>
           <TabsTrigger value="categories">Categories</TabsTrigger>
         </TabsList>
+        <TabsContent value="bank">
+          <BankBalanceCard />
+          <BankTransactions />
+        </TabsContent>
         <TabsContent value="income">
           <EntriesTab kind="income" />
         </TabsContent>
@@ -85,6 +90,113 @@ function FinancePage() {
           </div>
         </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Bank balance
+// ---------------------------------------------------------------------------
+
+/**
+ * The club's Holvi balance. A scheduled task reads it from Holvi once a day at
+ * midnight (Helsinki time) and saves it to bank_balance; this card only shows it.
+ */
+function BankBalanceCard() {
+  const { data, isPending, error } = useQuery({
+    queryKey: ["admin", "bank-balance"],
+    queryFn: async () =>
+      unwrap(await supabase.from("bank_balance").select("*").eq("id", 1).maybeSingle()),
+  });
+  if (isPending || error || !data) return null;
+  const fetched = new Date(data.fetched_at);
+  // Over a day and a half old means a daily update was missed.
+  const stale = Date.now() - fetched.getTime() > 36 * 60 * 60 * 1000;
+  return (
+    <section
+      aria-labelledby="bank-balance-title"
+      className="mt-6 flex flex-wrap items-center gap-4 rounded-2xl border border-navy/15 bg-[linear-gradient(135deg,oklch(0.96_0.03_262)_0%,oklch(0.99_0.01_90)_55%,oklch(0.95_0.05_85)_100%)] p-5 shadow-card"
+    >
+      <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-navy text-gold shadow-md shadow-navy/30">
+        <Landmark className="size-6" aria-hidden />
+      </span>
+      <div className="min-w-0">
+        <h2 id="bank-balance-title" className="text-sm font-semibold text-navy/70">
+          Current bank balance
+        </h2>
+        <p className="font-display text-3xl font-semibold text-navy tabular-nums">
+          {formatMoney(Number(data.amount))}
+        </p>
+        <p className={stale ? "text-sm font-semibold text-destructive" : "text-sm text-navy/60"}>
+          {data.account_name} · Holvi · updated{" "}
+          {fetched.toLocaleString("en-GB", {
+            timeZone: "Europe/Helsinki",
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
+          {stale && " · the daily update didn't run, so this may be out of date"}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/** Holvi transactions saved by the nightly task, newest first. */
+function BankTransactions() {
+  const { data, isPending, error } = useQuery({
+    queryKey: ["admin", "bank-transactions"],
+    queryFn: async () =>
+      unwrap(
+        await supabase
+          .from("bank_transactions")
+          .select("*")
+          .order("booked_on", { ascending: false })
+          .order("imported_at", { ascending: false })
+          .limit(500),
+      ),
+  });
+  if (isPending) return <Loading />;
+  if (error) return <LoadError error={error} />;
+  return (
+    <div>
+      <SectionTitle>Transactions</SectionTitle>
+      {data.length === 0 ? (
+        <Empty>No bank transactions yet. New ones come in every night at midnight.</Empty>
+      ) : (
+        <DataTable caption="Bank transactions">
+          <thead>
+            <tr>
+              <th className={th}>Date</th>
+              <th className={th}>From / to</th>
+              <th className={th}>Description</th>
+              <th className={th}>Reference</th>
+              <th className={`${th} text-right`}>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((t) => {
+              const amount = Number(t.amount);
+              return (
+                <tr key={t.id}>
+                  <td className={`${td} whitespace-nowrap`}>{formatDate(t.booked_on)}</td>
+                  <td className={td}>{t.counterparty ?? "—"}</td>
+                  <td className={`${td} text-muted-foreground`}>{t.description ?? ""}</td>
+                  <td className={`${td} tabular-nums`}>{t.reference ?? ""}</td>
+                  <td
+                    className={`${tdNum} font-semibold ${amount < 0 ? "text-destructive" : "text-emerald-700"}`}
+                  >
+                    {amount < 0 ? "−" : "+"}
+                    {formatMoney(Math.abs(amount))}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </DataTable>
+      )}
     </div>
   );
 }
