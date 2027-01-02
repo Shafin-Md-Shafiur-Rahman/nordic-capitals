@@ -324,8 +324,9 @@ function PresidentCard({ speech }: { speech: ShownSpeech }) {
           <p className="text-sm font-semibold tracking-[0.2em] text-gold uppercase">
             A message from our {speech.designation}
           </p>
-          <blockquote className="mt-4 flex flex-col text-lg leading-relaxed whitespace-pre-line text-white/90 sm:text-xl">
-            <SpeechText text={speech.speech} />
+          {/* The President's message is always shown in full. */}
+          <blockquote className="mt-4 text-lg leading-relaxed whitespace-pre-line text-white/90 sm:text-xl">
+            {speech.speech}
           </blockquote>
           <Link
             to="/about"
@@ -344,7 +345,7 @@ function PresidentCard({ speech }: { speech: ShownSpeech }) {
 }
 
 /**
- * A speech cut to its first characters (at a word break; how many is set on
+ * One of the other speeches cut to its first characters (at a word break; how many is set on
  * the admin Public speech page, 300 to start) so the cards stay the same size,
  * with "See more" to read it all.
  */
